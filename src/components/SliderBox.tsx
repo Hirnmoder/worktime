@@ -1,0 +1,385 @@
+import { InfoIcon, Link2Icon, Unlink2Icon } from "lucide-react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
+import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useI18n } from "@/i18n/i18n";
+import { decimalSeparator, formatNumber, parseNumber, type Parts } from "@/lib/format";
+
+export interface SliderBoxProps {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  /** Default visible range; grows automatically when the value exceeds it. */
+  max: number;
+  min?: number;
+  /** Absolute upper limit (e.g. 24 hours per day); typed values are clamped to it. */
+  hardMax?: number;
+  /** Drag/keyboard step. Defaults to a "nice" step for the visible range. */
+  step?: number;
+  format: (value: number) => Parts;
+  /** Accent colour (CSS colour, e.g. "var(--prime-cyan)"). */
+  accent: string;
+  /** Shows the link toggle. Linked = calculated from other inputs. */
+  link?: { linked: boolean; onToggle: () => void };
+  /** Small text under the value. */
+  hint?: ReactNode;
+  /** Tooltip content behind an info icon (e.g. the list of holidays). */
+  info?: ReactNode;
+  /** Extra button in the top-left corner (e.g. a gear for detailed settings). */
+  action?: { label: string; icon: ReactNode; onClick: () => void };
+  /** "sm" for compact settings rows. */
+  size?: "default" | "sm";
+  className?: string;
+}
+
+const DRAG_THRESHOLD_PX = 4;
+const FINE_FACTOR = 10;
+
+/** Rounds up to a "nice" number (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8 × 10^n). */
+export function niceCeil(x: number): number {
+  if (x <= 0) return 1;
+  const magnitude = 10 ** Math.floor(Math.log10(x));
+  for (const m of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) {
+    if (m * magnitude >= x - 1e-9) return m * magnitude;
+  }
+  return 10 * magnitude;
+}
+
+/** A 1/2/5 × 10^n step close to `x`. */
+export function niceStep(x: number): number {
+  if (x <= 0) return 1;
+  const magnitude = 10 ** Math.floor(Math.log10(x));
+  const m = x / magnitude;
+  return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * magnitude;
+}
+
+/** Number of decimals needed to represent `step` exactly (0.25 → 2, 0.5 → 1, 10 → 0). */
+export function decimalsOf(step: number): number {
+  let d = 0;
+  while (d < 10 && Math.abs(Math.round(step * 10 ** d) - step * 10 ** d) > 1e-9) d++;
+  return d;
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * The number to display: eases towards `target` frame by frame (so values that
+ * change because of *other* sliders glide), while `jump` sets it immediately
+ * (for changes made on this slider itself).
+ */
+function useAnimatedNumber(target: number): [number, (v: number) => void] {
+  const [shown, setShown] = useState(target);
+
+  useEffect(() => {
+    if (Object.is(shown, target)) return undefined;
+    const frame = requestAnimationFrame(() => {
+      // Jump straight to/from "not available" (NaN) values; there is nothing to ease.
+      if (!Number.isFinite(shown) || !Number.isFinite(target) || prefersReducedMotion()) {
+        return setShown(target);
+      }
+      const next = shown + (target - shown) * 0.28;
+      const done = Math.abs(target - next) <= Math.max(Math.abs(target) * 1e-4, 1e-6);
+      setShown(done ? target : next);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [shown, target]);
+
+  return [Number.isFinite(target) ? shown : target, setShown];
+}
+
+interface DragState {
+  pointerId: number;
+  startX: number;
+  lastX: number;
+  width: number;
+  max: number;
+  /** Unsnapped running value, so small (and Shift) moves accumulate. */
+  raw: number;
+  active: boolean;
+}
+
+export function SliderBox({
+  label,
+  value,
+  onChange,
+  max,
+  min = 0,
+  hardMax = Number.POSITIVE_INFINITY,
+  step: stepProp,
+  format,
+  accent,
+  link,
+  hint,
+  info,
+  action,
+  size = "default",
+  className,
+}: SliderBoxProps) {
+  const { t, locale } = useI18n();
+  const labelId = useId();
+  const drag = useRef<DragState | null>(null);
+  const [dragMax, setDragMax] = useState<number | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+
+  // Visible range: frozen while dragging so the scale does not move under the pointer.
+  const rangeMax = Math.min(hardMax, dragMax ?? (value > max ? niceCeil(value * 1.25) : max));
+  const stepFor = (top: number) => stepProp ?? niceStep((top - min) / 200);
+  const step = stepFor(rangeMax);
+  // Shift always slows the drag down; it only refines the step for sliders without an
+  // explicit step (an explicit step such as "1 day" must stay valid).
+  const fineStepFor = (top: number) => stepProp ?? stepFor(top) / FINE_FACTOR;
+  /** NaN means "not available" (e.g. pay per hour with zero work hours). */
+  const unavailable = !Number.isFinite(value);
+
+  const [shown, jumpTo] = useAnimatedNumber(value);
+
+  const fill = rangeMax > min ? Math.min(1, Math.max(0, (shown - min) / (rangeMax - min))) : 0;
+  const parts = unavailable ? { value: "—" } : format(shown);
+  const valueText = unavailable
+    ? "—"
+    : [format(value).value, format(value).unit].filter(Boolean).join(" ");
+
+  function emit(next: number) {
+    if (next === value || !Number.isFinite(next)) return;
+    jumpTo(next);
+    onChange(next);
+  }
+
+  function snap(v: number, s: number, top: number): number {
+    const clamped = Math.min(top, Math.max(min, v));
+    return Number((Math.round(clamped / s) * s).toFixed(decimalsOf(s)));
+  }
+
+  function onPointerDown(e: PointerEvent<HTMLDivElement>) {
+    if (editing || unavailable || e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("button")) return;
+    drag.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      lastX: e.clientX,
+      width: e.currentTarget.getBoundingClientRect().width || 1,
+      max: rangeMax,
+      raw: value,
+      active: false,
+    };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }
+
+  function onPointerMove(e: PointerEvent<HTMLDivElement>) {
+    const d = drag.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    if (!d.active) {
+      if (Math.abs(e.clientX - d.startX) < DRAG_THRESHOLD_PX) return;
+      d.active = true;
+      setDragMax(d.max);
+    }
+    // Relative drag: the value moves with the pointer from where it was, it never jumps.
+    // One box width corresponds to the whole visible range.
+    const dx = e.clientX - d.lastX;
+    d.lastX = e.clientX;
+    const speed = e.shiftKey ? 1 / FINE_FACTOR : 1;
+    d.raw = Math.min(d.max, Math.max(min, d.raw + (dx / d.width) * (d.max - min) * speed));
+    emit(snap(d.raw, e.shiftKey ? fineStepFor(d.max) : stepFor(d.max), d.max));
+  }
+
+  function endDrag(e: PointerEvent<HTMLDivElement>) {
+    if (drag.current?.pointerId !== e.pointerId) return;
+    drag.current = null;
+    setDragMax(null);
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+  }
+
+  function startEdit() {
+    setDraft(formatNumber(value, locale, Math.max(decimalsOf(step), countDecimals(value)), false));
+    setEditing(true);
+  }
+
+  function commitEdit() {
+    const parsed = parseNumber(draft, decimalSeparator(locale));
+    setEditing(false);
+    if (parsed !== undefined) emit(Math.min(hardMax, Math.max(min, parsed)));
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (editing || unavailable) return;
+    const big = step * 10;
+    const actions: Record<string, () => number> = {
+      ArrowRight: () => value + step,
+      ArrowUp: () => value + step,
+      ArrowLeft: () => value - step,
+      ArrowDown: () => value - step,
+      PageUp: () => value + big,
+      PageDown: () => value - big,
+      Home: () => min,
+      End: () => rangeMax,
+    };
+    if (e.key === "Enter" || e.key === "F2") {
+      e.preventDefault();
+      startEdit();
+    } else if (actions[e.key]) {
+      e.preventDefault();
+      // Keyboard steps may grow the range, so clamp only to the hard limit.
+      emit(snap(actions[e.key](), step, Math.min(hardMax, Math.max(rangeMax, value + big))));
+    }
+  }
+
+  const unlinked = link !== undefined && !link.linked;
+  const style = { "--accent": accent } as CSSProperties;
+
+  return (
+    <div
+      // A native <input type="range"> cannot host this layout (label, value, link toggle).
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+      role="slider"
+      tabIndex={unavailable ? -1 : 0}
+      aria-labelledby={labelId}
+      aria-valuemin={min}
+      aria-valuemax={rangeMax}
+      aria-valuenow={unavailable ? undefined : value}
+      aria-disabled={unavailable || undefined}
+      aria-valuetext={valueText}
+      data-dragging={dragMax !== null || undefined}
+      data-unlinked={unlinked || undefined}
+      data-size={size}
+      style={style}
+      className={cn(
+        "group/slider relative isolate h-36 cursor-ew-resize aria-disabled:cursor-default aria-disabled:opacity-60 data-[size=sm]:h-28 touch-pan-y overflow-hidden rounded-2xl border bg-card select-none",
+        "transition-[border-color,box-shadow] duration-200 outline-none",
+        "hover:border-[color-mix(in_oklch,var(--accent)_45%,transparent)]",
+        "focus-visible:border-(--accent) focus-visible:ring-3 focus-visible:ring-[color-mix(in_oklch,var(--accent)_35%,transparent)]",
+        "data-dragging:border-(--accent)",
+        "data-unlinked:border-dashed data-unlinked:border-[color-mix(in_oklch,var(--accent)_70%,transparent)]",
+        className,
+      )}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onDoubleClick={(e) => {
+        if (!editing && !unavailable && !(e.target as HTMLElement).closest("button")) startEdit();
+      }}
+      onKeyDown={onKeyDown}
+    >
+      {/* fill */}
+      <div
+        aria-hidden
+        className="absolute inset-y-0 left-0 -z-10 bg-linear-to-r from-[color-mix(in_oklch,var(--accent)_4%,transparent)] to-[color-mix(in_oklch,var(--accent)_26%,transparent)]"
+        style={{ width: `${fill * 100}%` }}
+      />
+      {/* leading edge */}
+      <div
+        aria-hidden
+        className="absolute inset-y-0 -z-10 w-0.5 bg-(--accent) shadow-[0_0_14px_2px_var(--accent)] transition-opacity group-hover/slider:opacity-100 group-data-dragging/slider:opacity-100"
+        style={{ left: `calc(${fill * 100}% - 1px)`, opacity: fill > 0 ? 0.75 : 0 }}
+      />
+
+      <div className="flex h-full flex-col items-center justify-between px-3 pt-3 pb-2.5">
+        <span
+          id={labelId}
+          className="max-w-[calc(100%-3.5rem)] truncate text-center text-xs font-medium tracking-wide text-muted-foreground uppercase"
+        >
+          {label}
+        </span>
+
+        {editing ? (
+          <input
+            // oxlint-disable-next-line jsx-a11y/no-autofocus -- edit mode is entered explicitly by the user
+            autoFocus
+            inputMode="decimal"
+            aria-label={label}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onFocus={(e) => e.target.select()}
+            onBlur={commitEdit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commitEdit();
+              if (e.key === "Escape") setEditing(false);
+            }}
+            className="w-4/5 rounded-lg border border-(--accent) bg-background/60 px-2 py-1 text-center font-mono text-3xl font-semibold tabular-nums outline-none"
+          />
+        ) : (
+          <span
+            className={cn(
+              "flex items-baseline gap-1.5 font-mono font-semibold tracking-tight tabular-nums",
+              size === "sm" ? "text-2xl" : "text-3xl sm:text-4xl",
+            )}
+          >
+            {parts.value}
+            {parts.unit && (
+              <span className="font-sans text-base font-medium text-muted-foreground">
+                {parts.unit}
+              </span>
+            )}
+          </span>
+        )}
+
+        <span className="h-4 text-xs text-muted-foreground">{hint}</span>
+      </div>
+
+      {(info || action) && (
+        <div className="absolute top-2 left-2 flex items-center gap-0.5">
+          {action && (
+            <button
+              type="button"
+              onClick={action.onClick}
+              aria-label={action.label}
+              title={action.label}
+              className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-[color-mix(in_oklch,var(--accent)_20%,transparent)] hover:text-(--accent) [&_svg]:size-3.5"
+            >
+              {action.icon}
+            </button>
+          )}
+          {info && (
+            <Tooltip>
+              <TooltipTrigger
+                className="rounded-md p-1 text-muted-foreground hover:text-foreground"
+                aria-label={label}
+              >
+                <InfoIcon className="size-3.5" />
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="block">
+                {info}
+              </TooltipContent>
+            </Tooltip>
+          )}
+        </div>
+      )}
+
+      {link && (
+        <button
+          type="button"
+          onClick={link.onToggle}
+          aria-pressed={link.linked}
+          aria-label={link.linked ? t("linked") : t("unlinked")}
+          title={link.linked ? t("linked") : t("unlinked")}
+          className={cn(
+            "absolute top-2 right-2 rounded-md p-1 transition-colors",
+            link.linked
+              ? "text-muted-foreground hover:text-foreground"
+              : "bg-[color-mix(in_oklch,var(--accent)_20%,transparent)] text-(--accent)",
+          )}
+        >
+          {link.linked ? <Link2Icon className="size-3.5" /> : <Unlink2Icon className="size-3.5" />}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function countDecimals(v: number): number {
+  const s = String(v);
+  const i = s.indexOf(".");
+  return i === -1 ? 0 : Math.min(4, s.length - i - 1);
+}

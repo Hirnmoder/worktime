@@ -1,0 +1,585 @@
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { ChevronRightIcon, GripVerticalIcon, TriangleAlertIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { dateAtYearFraction } from "@/domain/calendar";
+import { periodsPerYear, type GroupTotal, type Slice } from "@/domain/compute";
+import {
+  SORT_MODES,
+  TIMEFRAMES,
+  type AppState,
+  type SliceGroup,
+  type SortMode,
+  type Timeframe,
+} from "@/domain/model";
+import { useI18n } from "@/i18n/i18n";
+import type { MessageKey } from "@/i18n/messages";
+import {
+  NBSP,
+  formatDayRange,
+  formatDuration,
+  formatMoney,
+  formatNumber,
+  formatPercent,
+  moneyDecimals,
+} from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { useStore } from "@/state/store";
+import { CHART_COLOR, CHART_DOT, Section, childShade } from "../Section";
+import { Sunburst, type SunburstGroup } from "../Sunburst";
+
+const GROUP_LABEL: Record<SliceGroup, MessageKey> = {
+  taxes: "taxes",
+  recurring: "recurring",
+  oneOff: "oneOff",
+  savings: "savings",
+  free: "free",
+};
+
+const TIMEFRAME_LABEL: Record<Timeframe, MessageKey> = {
+  day: "day",
+  week: "week",
+  month: "month",
+  year: "year",
+};
+
+const SORT_LABEL: Record<SortMode, MessageKey> = {
+  custom: "sortCustom",
+  shareDesc: "sortShareDesc",
+  shareAsc: "sortShareAsc",
+};
+
+type ExpenseList = "recurring" | "oneOff" | "savings";
+const isExpenseList = (g: SliceGroup): g is ExpenseList =>
+  g === "recurring" || g === "oneOff" || g === "savings";
+
+/** Reorders `items` to follow `ids` (unlisted items keep their relative order at the end). */
+function reorderById<T extends { id: string }>(items: T[], ids: string[]): T[] {
+  const index = new Map(ids.map((id, i) => [id, i]));
+  return items.toSorted((a, b) => (index.get(a.id) ?? Infinity) - (index.get(b.id) ?? Infinity));
+}
+
+function applyOrder(s: AppState, list: ExpenseList, ids: string[]) {
+  if (list === "oneOff") s.expenses.oneOff = reorderById(s.expenses.oneOff, ids);
+  else s.expenses[list] = reorderById(s.expenses[list], ids);
+}
+
+interface Entry {
+  label: string;
+  share: number;
+  yearly: number;
+  cumulativeEnd: number;
+  color: string;
+}
+
+export function BreakdownSection() {
+  const { state, time, breakdown, update } = useStore();
+  const { t, locale, language } = useI18n();
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<ReadonlySet<SliceGroup>>(new Set());
+  const { timeframe, sort } = state.view;
+  const { currency, year } = state.settings;
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  /* ---------------------------------------------------------- figures */
+
+  const perTimeframe = periodsPerYear(timeframe, time);
+  const moneyFor = (yearly: number) => {
+    if (perTimeframe <= 0) return "—";
+    const v = yearly / perTimeframe;
+    return formatMoney(v, currency, locale, moneyDecimals(v));
+  };
+
+  /** Time figure for a share of the salary in the selected timeframe. */
+  const timeFor = (share: number, cumulativeEnd: number): string => {
+    switch (timeframe) {
+      case "day":
+        return formatDuration(share * time.hoursPerDay, language);
+      case "week":
+        return formatDuration(share * time.hoursPerWeek, language);
+      case "month": {
+        // Below one work day, hours and minutes say more than "0.1 days".
+        const days = (share * time.workDaysPerYear.value) / 12;
+        return days >= 1
+          ? `${formatNumber(days, locale, 1, true, 1)}${NBSP}${t("unitDays")}`
+          : formatDuration(days * time.hoursPerDay, language);
+      }
+      case "year": {
+        const start = Math.min(1, cumulativeEnd - share);
+        const end = Math.min(1, Math.max(start, cumulativeEnd - 1e-9));
+        return formatDayRange(
+          dateAtYearFraction(year, start),
+          dateAtYearFraction(year, end),
+          locale,
+        );
+      }
+    }
+  };
+
+  const percent = (share: number) => formatPercent(share, locale);
+
+  // Everything the list, chart and tooltip need, by group or child id.
+  const entries = new Map<string, Entry>();
+  for (const g of breakdown.groups) {
+    const color = CHART_COLOR[g.group];
+    entries.set(g.group, { ...g, label: t(GROUP_LABEL[g.group]), color });
+    g.children.forEach((c, i) =>
+      entries.set(c.id, {
+        ...c,
+        label: c.name ?? t(GROUP_LABEL[g.group]),
+        color: childShade(color, i, g.children.length),
+      }),
+    );
+  }
+  const entry = (id: string): Entry =>
+    entries.get(id) ?? { label: "", share: 0, yearly: 0, cumulativeEnd: 0, color: "transparent" };
+
+  // Chart shares are normalised so a deficit cannot overflow the circle.
+  const total = Math.max(
+    1,
+    breakdown.groups.reduce((sum, g) => sum + g.share, 0),
+  );
+  const chartGroups: SunburstGroup[] = breakdown.groups
+    .filter((g) => g.yearly > 0)
+    .map((g) => ({
+      id: g.group,
+      share: g.share / total,
+      color: entry(g.group).color,
+      children: g.children
+        .filter((c) => c.yearly > 0)
+        .map((c) => ({ id: c.id, share: c.share / total, color: entry(c.id).color })),
+    }));
+
+  const centerTop =
+    timeframe === "day"
+      ? formatDuration(time.hoursPerDay, language)
+      : timeframe === "week"
+        ? formatDuration(time.hoursPerWeek, language)
+        : timeframe === "month"
+          ? `${formatNumber(time.workDaysPerYear.value / 12, locale, 1, true, 1)}${NBSP}${t("unitDays")}`
+          : String(year);
+
+  /* ---------------------------------------------------------- ordering */
+
+  /** Freezes the displayed (possibly sorted) order as the custom order, so nothing jumps. */
+  function freezeDisplayedOrder(s: AppState) {
+    s.view.groupOrder = breakdown.groups.map((g) => g.group);
+    for (const g of breakdown.groups) {
+      if (isExpenseList(g.group))
+        applyOrder(
+          s,
+          g.group,
+          g.children.map((c) => c.id),
+        );
+    }
+    s.view.sort = "custom";
+  }
+
+  function onGroupDragEnd({ active, over }: DragEndEvent) {
+    if (!over || active.id === over.id) return;
+    const order = breakdown.groups.map((g) => g.group);
+    const from = order.indexOf(active.id as SliceGroup);
+    const to = order.indexOf(over.id as SliceGroup);
+    update((s) => {
+      freezeDisplayedOrder(s);
+      s.view.groupOrder = arrayMove(order, from, to);
+    });
+  }
+
+  function onChildDragEnd(group: GroupTotal, { active, over }: DragEndEvent) {
+    const list = group.group;
+    if (!over || active.id === over.id || !isExpenseList(list)) return;
+    const ids = group.children.map((c) => c.id);
+    const moved = arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id)));
+    update((s) => {
+      freezeDisplayedOrder(s);
+      applyOrder(s, list, moved);
+    });
+  }
+
+  function toggle(group: SliceGroup) {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(group)) next.delete(group);
+      else next.add(group);
+      return next;
+    });
+  }
+
+  /* ---------------------------------------------------------- render */
+
+  const groupOfHovered =
+    hovered === null
+      ? null
+      : (breakdown.groups.find(
+          (g) => g.group === hovered || g.children.some((c) => c.id === hovered),
+        )?.group ?? null);
+
+  const tooltip = (id: string) => {
+    const e = entry(id);
+    return (
+      <div className="flex flex-col gap-1 whitespace-nowrap">
+        <div className="flex items-center justify-between gap-4 font-medium">
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="size-2 shrink-0 rounded-full" style={{ background: e.color }} />
+            <span className="truncate">{e.label}</span>
+          </span>
+          <span className="shrink-0 font-mono text-muted-foreground tabular-nums">
+            {percent(e.share)}
+          </span>
+        </div>
+        <div className="flex justify-between gap-4 font-mono tabular-nums">
+          <span>{moneyFor(e.yearly)}</span>
+          <span className="text-muted-foreground">{timeFor(e.share, e.cumulativeEnd)}</span>
+        </div>
+      </div>
+    );
+  };
+
+  const sortItems = Object.fromEntries(SORT_MODES.map((m) => [m, t(SORT_LABEL[m])]));
+
+  return (
+    <Section
+      title={t("breakdown")}
+      accent={CHART_DOT}
+      actions={
+        <ToggleGroup
+          variant="outline"
+          size="sm"
+          spacing={0}
+          value={[timeframe]}
+          onValueChange={(v: string[]) => {
+            const next = v[0] as Timeframe | undefined;
+            if (next)
+              update((s) => {
+                s.view.timeframe = next;
+              });
+          }}
+        >
+          {TIMEFRAMES.map((tf) => (
+            <ToggleGroupItem
+              key={tf}
+              value={tf}
+              className="px-3 data-pressed:bg-primary data-pressed:text-primary-foreground"
+            >
+              {t(TIMEFRAME_LABEL[tf])}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      }
+    >
+      <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4">
+        <Sunburst
+          groups={chartGroups}
+          highlight={hovered}
+          onHover={setHovered}
+          tooltip={tooltip}
+          label={t("breakdown")}
+          center={
+            <>
+              <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums">
+                {centerTop}
+              </span>
+              <span className="font-mono text-sm text-muted-foreground tabular-nums">
+                {moneyFor(breakdown.basis)}
+              </span>
+            </>
+          }
+        />
+
+        {breakdown.deficit > 0 && (
+          <p className="flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
+            <TriangleAlertIcon className="size-4 shrink-0 text-destructive" />
+            {t("deficit", { amount: formatMoney(breakdown.deficit, currency, locale, 0) })}
+          </p>
+        )}
+
+        <div className="flex justify-end">
+          <Select
+            items={sortItems}
+            value={sort}
+            onValueChange={(v) => {
+              if (v)
+                update((s) => {
+                  s.view.sort = v;
+                });
+            }}
+          >
+            <SelectTrigger size="sm" aria-label={t("sortCustom")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SORT_MODES.map((m) => (
+                <SelectItem key={m} value={m}>
+                  {sortItems[m]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          modifiers={[restrictToVerticalAxis, restrictToParentElement]}
+          onDragEnd={onGroupDragEnd}
+        >
+          <SortableContext
+            items={breakdown.groups.map((g) => g.group)}
+            strategy={verticalListSortingStrategy}
+          >
+            <ul className="flex flex-col gap-0.5 text-sm">
+              {breakdown.groups.map((g) => {
+                const open = expanded.has(g.group);
+                const e = entry(g.group);
+                return (
+                  <SortableItem key={g.group} id={g.group} dragLabel={t("dragToReorder")}>
+                    {(handle) => (
+                      <>
+                        <LegendRow
+                          handle={handle}
+                          lit={hovered === g.group || groupOfHovered === g.group}
+                          onHover={(on) => setHovered(on ? g.group : null)}
+                          toggle={
+                            g.children.length > 0 ? (
+                              <button
+                                type="button"
+                                aria-expanded={open}
+                                aria-label={`${open ? t("collapse") : t("expand")}: ${e.label}`}
+                                onClick={() => toggle(g.group)}
+                                className="flex size-5 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+                              >
+                                <ChevronRightIcon
+                                  className={cn("size-4 transition-transform", open && "rotate-90")}
+                                />
+                              </button>
+                            ) : (
+                              <span className="size-5" />
+                            )
+                          }
+                          color={e.color}
+                          label={
+                            <>
+                              {e.label}
+                              {g.children.length > 0 && (
+                                <span className="ml-1.5 text-xs text-muted-foreground">
+                                  ({g.children.length})
+                                </span>
+                              )}
+                            </>
+                          }
+                          percent={percent(g.share)}
+                          money={moneyFor(g.yearly)}
+                          time={timeFor(g.share, g.cumulativeEnd)}
+                          strong
+                        />
+                        {open && g.children.length > 0 && (
+                          <ChildList
+                            group={g}
+                            sensors={sensors}
+                            onDragEnd={(ev) => onChildDragEnd(g, ev)}
+                            dragLabel={t("dragToReorder")}
+                            render={(c, childHandle) => {
+                              const ce = entry(c.id);
+                              return (
+                                <LegendRow
+                                  handle={childHandle}
+                                  lit={hovered === c.id || hovered === g.group}
+                                  onHover={(on) => setHovered(on ? c.id : null)}
+                                  color={ce.color}
+                                  label={ce.label}
+                                  percent={percent(c.share)}
+                                  money={moneyFor(c.yearly)}
+                                  time={timeFor(c.share, c.cumulativeEnd)}
+                                />
+                              );
+                            }}
+                          />
+                        )}
+                      </>
+                    )}
+                  </SortableItem>
+                );
+              })}
+            </ul>
+          </SortableContext>
+        </DndContext>
+      </div>
+    </Section>
+  );
+}
+
+function ChildList({
+  group,
+  sensors,
+  onDragEnd,
+  dragLabel,
+  render,
+}: {
+  group: GroupTotal;
+  sensors: ReturnType<typeof useSensors>;
+  onDragEnd: (event: DragEndEvent) => void;
+  dragLabel: string;
+  render: (child: Slice, handle: ReactNode) => ReactNode;
+}) {
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      modifiers={[restrictToVerticalAxis, restrictToParentElement]}
+      onDragEnd={onDragEnd}
+    >
+      <SortableContext
+        items={group.children.map((c) => c.id)}
+        strategy={verticalListSortingStrategy}
+      >
+        <ul className="mt-0.5 mb-1.5 ml-2.5 flex flex-col gap-0.5 border-l border-border/70 pl-4">
+          {group.children.map((c) => (
+            <SortableItem key={c.id} id={c.id} dragLabel={dragLabel}>
+              {(handle) => render(c, handle)}
+            </SortableItem>
+          ))}
+        </ul>
+      </SortableContext>
+    </DndContext>
+  );
+}
+
+function SortableItem({
+  id,
+  dragLabel,
+  children,
+}: {
+  id: string;
+  dragLabel: string;
+  children: (handle: ReactNode) => ReactNode;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id });
+  // The grip sits in the left gutter and only fades in while the row is hovered or
+  // focused (always faintly visible on touch screens, which have no hover).
+  const handle = (
+    <button
+      type="button"
+      ref={setActivatorNodeRef}
+      {...attributes}
+      {...listeners}
+      aria-label={dragLabel}
+      title={dragLabel}
+      className="absolute top-1.5 -left-4 flex h-5 w-4 cursor-grab touch-none items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 active:cursor-grabbing pointer-coarse:opacity-50"
+    >
+      <GripVerticalIcon className="size-3.5" />
+    </button>
+  );
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn("group/row relative", isDragging && "z-10 rounded-lg bg-popover shadow-lg")}
+    >
+      {children(handle)}
+    </li>
+  );
+}
+
+function LegendRow({
+  handle,
+  toggle,
+  lit,
+  onHover,
+  color,
+  label,
+  percent,
+  money,
+  time,
+  strong = false,
+}: {
+  handle: ReactNode;
+  toggle?: ReactNode;
+  lit: boolean;
+  onHover: (on: boolean) => void;
+  color: string;
+  label: ReactNode;
+  percent: string;
+  money: string;
+  time: string;
+  strong?: boolean;
+}) {
+  return (
+    <div
+      onPointerEnter={() => onHover(true)}
+      onPointerLeave={() => onHover(false)}
+      className={cn(
+        "grid grid-cols-[auto_1fr_auto] items-center gap-x-2 rounded-lg px-1 py-1 transition-colors",
+        lit && "bg-accent/70",
+      )}
+    >
+      {handle}
+      {toggle ?? null}
+      <span className={cn("flex min-w-0 items-center gap-2", !toggle && "col-span-2")}>
+        <span
+          aria-hidden
+          className="size-2.5 shrink-0 rounded-full"
+          style={{ background: color }}
+        />
+        <span className={cn("truncate", strong ? "font-medium" : "text-foreground/85")}>
+          {label}
+        </span>
+        <span className="font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+          {percent}
+        </span>
+      </span>
+      <span
+        className={cn(
+          "text-right font-mono whitespace-nowrap tabular-nums",
+          strong && "font-medium",
+        )}
+      >
+        {money}
+      </span>
+      <span
+        className={cn(
+          "col-span-2 col-start-2 text-right font-mono text-xs whitespace-nowrap tabular-nums",
+          strong ? "text-muted-foreground" : "text-muted-foreground/55",
+        )}
+      >
+        {time}
+      </span>
+    </div>
+  );
+}

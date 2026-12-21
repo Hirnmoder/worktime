@@ -1,0 +1,82 @@
+import { Label } from "@/components/ui/label";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { LANGUAGES, type Language } from "@/domain/model";
+import { useI18n } from "@/i18n/i18n";
+import { useStore } from "@/state/store";
+import { ACCENT, Section } from "../Section";
+import { CurrencyField } from "../CurrencyField";
+import { SliderBox } from "../SliderBox";
+
+export function SettingsSection() {
+  const { state, update } = useStore();
+  const { t } = useI18n();
+
+  return (
+    <Section title={t("settings")} accent={ACCENT.settings}>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <div className="flex h-28 flex-col items-center justify-between rounded-2xl border bg-card px-3 pt-3 pb-4">
+          <Label
+            htmlFor="currency"
+            className="text-xs tracking-wide text-muted-foreground uppercase"
+          >
+            {t("currency")}
+          </Label>
+          <CurrencyField
+            id="currency"
+            value={state.settings.currency}
+            onChange={(currency) =>
+              update((s) => {
+                s.settings.currency = currency;
+              })
+            }
+          />
+        </div>
+
+        <SliderBox
+          size="sm"
+          label={t("year")}
+          value={state.settings.year}
+          min={2000}
+          max={2040}
+          hardMax={2200}
+          step={1}
+          accent={ACCENT.settings}
+          format={(v) => ({ value: String(Math.round(v)) })}
+          onChange={(v) =>
+            update((s) => {
+              s.settings.year = Math.round(v);
+            })
+          }
+        />
+
+        <div className="col-span-2 flex h-28 flex-col items-center justify-between rounded-2xl border bg-card px-3 pt-3 pb-4 md:col-span-1">
+          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            {t("language")}
+          </span>
+          <ToggleGroup
+            variant="outline"
+            spacing={0}
+            value={[state.settings.language]}
+            onValueChange={(v: string[]) => {
+              const next = v[0] as Language | undefined;
+              if (next)
+                update((s) => {
+                  s.settings.language = next;
+                });
+            }}
+          >
+            {LANGUAGES.map((lang) => (
+              <ToggleGroupItem
+                key={lang}
+                value={lang}
+                className="h-11 px-5 font-mono text-lg uppercase data-pressed:bg-primary data-pressed:text-primary-foreground"
+              >
+                {lang}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+      </div>
+    </Section>
+  );
+}

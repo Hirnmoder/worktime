@@ -1,0 +1,376 @@
+import { describe, expect, it } from "vitest";
+import {
+  countWeekdaysInYear,
+  dateAtYearFraction,
+  easterSunday,
+  isoDay,
+  nthWeekdayOfMonth,
+  workWeekdays,
+} from "./calendar";
+import {
+  PAY_PERIODS,
+  computeBreakdown,
+  computeTime,
+  normalizeGroupOrder,
+  payPer,
+  yearlyFromFrequency,
+  yearlyGrossFor,
+  yearlyOneOff,
+} from "./compute";
+import { holidaysFor, holidaysOnWorkdays, type RegionId } from "./holidays";
+import { createDefaultState, parseAppState, type AppState } from "./model";
+import { typicalYearlySalary } from "./currency";
+import {
+  averageDayHours,
+  isStandardWeek,
+  setDayCount,
+  standardWeek,
+  withWeeklyHours,
+} from "./workweek";
+
+const days = (region: RegionId, year: number) =>
+  holidaysFor(region, year).map((h) => isoDay(h.date));
+
+function state(patch: (s: AppState) => void = () => {}): AppState {
+  const s = createDefaultState("de-DE", new Date("2026-06-01"));
+  s.time.region = "DE-NW";
+  patch(s);
+  return s;
+}
+
+describe("calendar", () => {
+  it.each([
+    [2000, "2000-04-23"],
+    [2024, "2024-03-31"],
+    [2025, "2025-04-20"],
+    [2026, "2026-04-05"],
+    [2027, "2027-03-28"],
+    [2038, "2038-04-25"],
+  ])("computes Easter %i", (year, expected) => {
+    expect(isoDay(easterSunday(year))).toBe(expected);
+  });
+
+  it("finds nth and last weekdays of a month", () => {
+    expect(isoDay(nthWeekdayOfMonth(2026, 1, 1, 3))).toBe("2026-01-19");
+    expect(isoDay(nthWeekdayOfMonth(2026, 5, 1, -1))).toBe("2026-05-25");
+    expect(isoDay(nthWeekdayOfMonth(2026, 11, 4, 4))).toBe("2026-11-26");
+  });
+
+  it("counts work weekdays", () => {
+    expect([...workWeekdays(5)].toSorted((a, b) => a - b)).toEqual([1, 2, 3, 4, 5]);
+    expect([...workWeekdays(4)].toSorted((a, b) => a - b)).toEqual([1, 2, 3, 4]);
+    expect(countWeekdaysInYear(2026, workWeekdays(5))).toBe(261);
+    expect(countWeekdaysInYear(2024, workWeekdays(5))).toBe(262);
+    expect(countWeekdaysInYear(2026, workWeekdays(7))).toBe(365);
+  });
+
+  it("maps year fractions to dates", () => {
+    expect(isoDay(dateAtYearFraction(2026, 0))).toBe("2026-01-01");
+    expect(isoDay(dateAtYearFraction(2026, 0.5))).toBe("2026-07-02");
+    expect(isoDay(dateAtYearFraction(2026, 1))).toBe("2026-12-31");
+  });
+});
+
+describe("holidays", () => {
+  it("lists North Rhine-Westphalia 2026", () => {
+    expect(days("DE-NW", 2026)).toEqual([
+      "2026-01-01",
+      "2026-04-03",
+      "2026-04-06",
+      "2026-05-01",
+      "2026-05-14",
+      "2026-05-25",
+      "2026-06-04",
+      "2026-10-03",
+      "2026-11-01",
+      "2026-12-25",
+      "2026-12-26",
+    ]);
+    expect(holidaysOnWorkdays("DE-NW", 2026, workWeekdays(5))).toHaveLength(8);
+  });
+
+  it("handles state and year specific German holidays", () => {
+    expect(days("DE-SN", 2025)).toContain("2025-11-19"); // Repentance Day
+    expect(days("DE-SN", 2026)).toContain("2026-11-18");
+    expect(days("DE-BE", 2025)).toContain("2025-05-08");
+    expect(days("DE-BE", 2026)).not.toContain("2026-05-08");
+    expect(days("DE-BE", 2018)).not.toContain("2018-03-08");
+    expect(days("DE-BE", 2019)).toContain("2019-03-08");
+    expect(days("DE-HH", 2017)).toContain("2017-10-31");
+    expect(days("DE-HH", 2017).filter((d) => d === "2017-10-31")).toHaveLength(1);
+    expect(days("DE-BY", 2016)).not.toContain("2016-10-31");
+    expect(days("DE-BY", 2026)).toContain("2026-08-15");
+  });
+
+  it("lists Austria and Switzerland", () => {
+    expect(days("AT", 2026)).toHaveLength(13);
+    expect(days("AT", 2026)).not.toContain("2026-04-03"); // no Good Friday since 2019
+    expect(days("CH", 2026)).toEqual([
+      "2026-01-01",
+      "2026-04-03",
+      "2026-04-06",
+      "2026-05-14",
+      "2026-05-25",
+      "2026-08-01",
+      "2026-12-25",
+      "2026-12-26",
+    ]);
+  });
+
+  it("applies US observed-day rules", () => {
+    expect(days("US", 2026)).toEqual([
+      "2026-01-01",
+      "2026-01-19",
+      "2026-02-16",
+      "2026-05-25",
+      "2026-06-19",
+      "2026-07-03", // July 4 is a Saturday
+      "2026-09-07",
+      "2026-10-12",
+      "2026-11-11",
+      "2026-11-26",
+      "2026-12-25",
+    ]);
+    // Jan 1 2022 was a Saturday: observed Dec 31 2021, so 2022 has no New Year holiday.
+    expect(days("US", 2021)).toContain("2021-12-31");
+    expect(days("US", 2022)).not.toContain("2022-01-01");
+    expect(days("US", 2022)).toContain("2022-06-20"); // Juneteenth on Sunday
+    expect(days("US", 2020)).not.toContain("2020-06-19"); // before 2021
+  });
+
+  it("returns no holidays for OTHER", () => {
+    expect(holidaysFor("OTHER", 2026)).toEqual([]);
+  });
+});
+
+describe("time figures", () => {
+  it("derives work days from the calendar", () => {
+    const t = computeTime(state());
+    expect(t.weekendDays.value).toBe(104);
+    expect(t.publicHolidays.value).toBe(8);
+    expect(t.workDaysPerYear.value).toBe(365 - 104 - 8 - 30);
+    expect(t.hoursPerWeek).toBe(40);
+    expect(t.workHoursPerYear).toBe(223 * 8);
+  });
+
+  it("uses overrides when unlinked", () => {
+    const t = computeTime(
+      state((s) => {
+        s.time.overrides.publicHolidays = 12;
+        s.time.overrides.workDaysPerYear = 200;
+      }),
+    );
+    expect(t.publicHolidays).toEqual({ computed: 8, value: 12, linked: false });
+    expect(t.workDaysPerYear.computed).toBe(365 - 104 - 12 - 30);
+    expect(t.workDaysPerYear.value).toBe(200);
+    expect(t.workHoursPerYear).toBe(1600);
+  });
+
+  it("lists all holidays and flags those on work days", () => {
+    const t = computeTime(state());
+    expect(t.holidays).toHaveLength(11);
+    expect(t.holidays.filter((h) => h.onWorkday)).toHaveLength(8);
+    expect(t.holidays.find((h) => isoDay(h.date) === "2026-10-03")?.onWorkday).toBe(false);
+  });
+
+  it("uses the manual holiday count for OTHER", () => {
+    const t = computeTime(
+      state((s) => {
+        s.time.region = "OTHER";
+        s.time.manualHolidays = 5;
+      }),
+    );
+    expect(t.publicHolidays).toEqual({ computed: 5, value: 5, linked: true });
+  });
+});
+
+describe("money", () => {
+  it("derives pay per period, with bonus", () => {
+    const s = state();
+    const t = computeTime(s);
+    expect(payPer("year", s, t)).toBe(64_000);
+    expect(payPer("month", s, t)).toBeCloseTo(5333.33, 2);
+    expect(payPer("hour", s, t)).toBeCloseTo(64_000 / 1784, 6);
+    expect(payPer("second", s, t)).toBeCloseTo(64_000 / 1784 / 3600, 9);
+  });
+
+  it("applies the tax rate for net values", () => {
+    const s = state((x) => {
+      x.money.showNet = true;
+      x.money.withBonus = false;
+    });
+    expect(payPer("year", s, computeTime(s))).toBeCloseTo(60_000 * 0.62, 6);
+  });
+
+  it.each(PAY_PERIODS)("inverts pay per %s back to the base salary", (period) => {
+    for (const toggles of [
+      { showNet: false, withBonus: false },
+      { showNet: true, withBonus: true },
+    ]) {
+      const s = state((x) => Object.assign(x.money, toggles));
+      const t = computeTime(s);
+      expect(yearlyGrossFor(period, payPer(period, s, t), s, t)).toBeCloseTo(60_000, 6);
+    }
+  });
+
+  it("reports no hourly pay when there is no work time", () => {
+    const s = state((x) => {
+      x.time.weekHours = standardWeek(5, 0);
+    });
+    const t = computeTime(s);
+    expect(payPer("hour", s, t)).toBeNaN();
+    expect(payPer("month", s, t)).toBeCloseTo(5333.33, 2);
+    expect(yearlyGrossFor("hour", 50, s, t)).toBeUndefined();
+  });
+
+  it("normalises expense frequencies", () => {
+    expect(yearlyFromFrequency(100, "monthly", 2026)).toBe(1200);
+    expect(yearlyFromFrequency(100, "quarterly", 2026)).toBe(400);
+    expect(yearlyFromFrequency(70, "weekly", 2026)).toBe(3650);
+    expect(yearlyOneOff({ amount: 900, spread: true, years: 3 })).toBe(300);
+    expect(yearlyOneOff({ amount: 900, spread: false, years: 3 })).toBe(900);
+  });
+});
+
+describe("breakdown", () => {
+  it("splits gross into taxes, expenses, savings and free money", () => {
+    const b = computeBreakdown(state());
+    expect(b.basis).toBe(64_000);
+    expect(b.groups.map((g) => g.group)).toEqual([
+      "taxes",
+      "recurring",
+      "oneOff",
+      "savings",
+      "free",
+    ]);
+    expect(b.groups[0].yearly).toBeCloseTo(64_000 * 0.38, 6);
+    expect(b.groups.at(-1)?.cumulativeEnd).toBeCloseTo(1, 9);
+    expect(b.deficit).toBe(0);
+  });
+
+  it("nests children inside their group's cumulative range", () => {
+    const b = computeBreakdown(state());
+    const recurring = b.groups[1];
+    expect(recurring.children).toHaveLength(4);
+    expect(recurring.children.at(-1)?.cumulativeEnd).toBeCloseTo(recurring.cumulativeEnd, 9);
+    expect(recurring.children[0].cumulativeEnd - recurring.children[0].share).toBeCloseTo(
+      b.groups[0].cumulativeEnd,
+      9,
+    );
+  });
+
+  it("follows the custom group order", () => {
+    const b = computeBreakdown(
+      state((s) => {
+        s.view.groupOrder = ["recurring", "taxes", "savings", "oneOff", "free"];
+      }),
+    );
+    expect(b.groups.map((g) => g.group)).toEqual([
+      "recurring",
+      "taxes",
+      "savings",
+      "oneOff",
+      "free",
+    ]);
+  });
+
+  it("sorts groups and children by share", () => {
+    const b = computeBreakdown(
+      state((s) => {
+        s.view.sort = "shareDesc";
+      }),
+    );
+    const yearly = b.groups.map((g) => g.yearly);
+    expect(yearly).toEqual(yearly.toSorted((x, y) => y - x));
+    const rent = b.groups.find((g) => g.group === "recurring")?.children.map((c) => c.yearly);
+    expect(rent).toEqual(rent?.toSorted((x, y) => y - x));
+  });
+
+  it("repairs a broken stored order", () => {
+    expect(normalizeGroupOrder(["free", "free", "bogus", "taxes"])).toEqual([
+      "free",
+      "taxes",
+      "recurring",
+      "oneOff",
+      "savings",
+    ]);
+  });
+
+  it("reports a deficit when expenses exceed the salary", () => {
+    const b = computeBreakdown(
+      state((s) => {
+        s.money.yearlyGross = 10_000;
+        s.money.bonus = 0;
+      }),
+    );
+    expect(b.deficit).toBeGreaterThan(0);
+    expect(b.groups.find((g) => g.group === "free")?.yearly).toBe(0);
+  });
+});
+
+describe("state validation", () => {
+  it("accepts the default state and rejects broken data", () => {
+    const s = state();
+    expect(parseAppState(JSON.parse(JSON.stringify(s)))).toEqual(s);
+    expect(() => parseAppState({ ...s, money: { ...s.money, yearlyGross: -1 } })).toThrow(
+      /yearlyGross|too small|>=0/i,
+    );
+    expect(() => parseAppState({ ...s, time: { ...s.time, region: "XX" } })).toThrow(
+      /region|option|expected/i,
+    );
+  });
+});
+
+describe("work week", () => {
+  const MO_TH8_FR4 = [null, 8, 8, 8, 8, 4, null];
+
+  it("computes exact yearly hours for uneven weeks", () => {
+    const t = computeTime(
+      state((s) => {
+        s.time.weekHours = [...MO_TH8_FR4];
+      }),
+    );
+    expect(t.hoursPerWeek).toBe(36);
+    expect(t.hoursPerDay).toBeCloseTo(7.2, 9);
+    expect(t.workDaysPerYear.value).toBe(223);
+    // 2026: Mon–Thu 209 days × 8 + 52 Fridays × 4 − holidays (52 h) − 30 vacation × 7.2
+    expect(t.workHoursPerYear).toBeCloseTo(1672 + 208 - 52 - 216, 6);
+  });
+
+  it("scales all work days to a new weekly total, keeping days off", () => {
+    expect(withWeeklyHours(MO_TH8_FR4, 18)).toEqual([null, 4, 4, 4, 4, 2, null]);
+    expect(withWeeklyHours(standardWeek(5, 0), 40)).toEqual(standardWeek(5, 8));
+  });
+
+  it("adds and removes days Monday-first", () => {
+    expect(setDayCount(standardWeek(5, 8), 6)).toEqual(standardWeek(6, 8));
+    expect(setDayCount(standardWeek(5, 8), 3)).toEqual(standardWeek(3, 8));
+    const tueThu = [null, null, 6, null, 6, null, null];
+    expect(setDayCount(tueThu, 3)).toEqual([null, 6, 6, null, 6, null, null]);
+    expect(setDayCount(tueThu, 1)).toEqual([null, null, 6, null, null, null, null]);
+    expect(setDayCount(tueThu, 0)).toEqual([null, null, 6, null, null, null, null]);
+  });
+
+  it("recognises standard weeks", () => {
+    expect(isStandardWeek(standardWeek(5, 8))).toBe(true);
+    expect(isStandardWeek(MO_TH8_FR4)).toBe(false);
+    expect(isStandardWeek([null, null, 8, 8, 8, 8, 8])).toBe(false);
+    expect(averageDayHours(MO_TH8_FR4)).toBeCloseTo(7.2, 9);
+  });
+
+  it("migrates data saved with hoursPerDay/daysPerWeek", () => {
+    const s = JSON.parse(JSON.stringify(state()));
+    delete s.time.weekHours;
+    s.time.hoursPerDay = 7;
+    s.time.daysPerWeek = 4;
+    expect(parseAppState(s).time.weekHours).toEqual(standardWeek(4, 7));
+  });
+});
+
+describe("currency scale", () => {
+  it("knows typical salaries and falls back to EUR", () => {
+    expect(typicalYearlySalary("eur")).toBe(54_000);
+    expect(typicalYearlySalary("KRW")).toBeGreaterThan(10_000_000);
+    expect(typicalYearlySalary("kr")).toBe(54_000);
+  });
+});

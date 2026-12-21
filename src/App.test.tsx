@@ -1,12 +1,192 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { createDefaultState } from "./domain/model";
+
+// en-US → region US, 2026: 365 − 104 weekend − 11 holidays − 15 vacation = 235 work days.
+const initial = () => createDefaultState("en-US", new Date("2026-06-01T12:00:00Z"));
+
+const slider = (name: string) => screen.getByRole("slider", { name });
+const now = (name: string) => Number(slider(name).getAttribute("aria-valuenow"));
+
+async function typeInto(name: string, text: string) {
+  const user = userEvent.setup();
+  await user.dblClick(slider(name));
+  const input = within(slider(name)).getByRole("textbox");
+  await user.clear(input);
+  await user.type(input, `${text}{Enter}`);
+}
 
 describe("App", () => {
-  it("renders the header and export/import actions", () => {
-    render(<App />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("WorkTime");
-    expect(screen.getByRole("button", { name: /export/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /import/i })).toBeInTheDocument();
+  beforeEach(() => localStorage.clear());
+
+  it("renders all sections", () => {
+    render(<App initial={initial()} />);
+    for (const heading of [
+      "Global settings",
+      "Time",
+      "Earnings",
+      "Expenses",
+      "Where your salary goes",
+    ]) {
+      expect(screen.getByRole("heading", { name: heading })).toBeInTheDocument();
+    }
+    expect(now("Work days per year")).toBe(235);
+    expect(now("Per year")).toBe(64_000); // 60k base + 4k bonus
+  });
+
+  it("propagates a typed yearly salary to all linked money sliders", async () => {
+    render(<App initial={initial()} />);
+    await typeInto("Per year", "120000");
+    expect(now("Per year")).toBe(120_000);
+    expect(now("Per month")).toBeCloseTo(10_000, 6);
+    expect(now("Base salary (gross)")).toBeCloseTo(116_000, 6);
+    expect(now("Per hour")).toBeCloseTo(120_000 / (235 * 8), 6);
+  });
+
+  it("drives the yearly salary from the hourly slider", async () => {
+    render(<App initial={initial()} />);
+    await typeInto("Per hour", "50");
+    expect(now("Per hour")).toBeCloseTo(50, 6);
+    expect(now("Per year")).toBeCloseTo(50 * 235 * 8, 6);
+  });
+
+  it("changes values with the keyboard", () => {
+    render(<App initial={initial()} />);
+    fireEvent.keyDown(slider("Hours per day"), { key: "ArrowRight" });
+    expect(now("Hours per day")).toBe(8.25);
+    expect(now("Hours per week")).toBe(41.25);
+  });
+
+  it("unlinks work days when overridden and links them again", async () => {
+    render(<App initial={initial()} />);
+    await typeInto("Work days per year", "200");
+    expect(now("Work days per year")).toBe(200);
+    expect(now("Work hours per year")).toBe(1600);
+
+    const toggle = within(slider("Work days per year")).getByRole("button");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(toggle);
+    expect(now("Work days per year")).toBe(235);
+  });
+
+  it("switches the UI language", async () => {
+    render(<App initial={initial()} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "de" }));
+    expect(screen.getByRole("heading", { name: "Zeit" })).toBeInTheDocument();
+    expect(slider("Arbeitstage pro Jahr")).toBeInTheDocument();
+  });
+
+  it("autosaves to localStorage", async () => {
+    render(<App initial={initial()} />);
+    fireEvent.keyDown(slider("Vacation days"), { key: "ArrowRight" });
+    await new Promise((r) => setTimeout(r, 400));
+    const saved = JSON.parse(localStorage.getItem("worktime:state") ?? "{}");
+    expect(saved.time.vacationDays).toBe(15.5);
+  });
+
+  describe("dragging", () => {
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        right: 200,
+        bottom: 144,
+        width: 200,
+        height: 144,
+        toJSON: () => ({}),
+      });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    const drag = (name: string, from: number, to: number, shiftKey = false) => {
+      const el = slider(name);
+      fireEvent.pointerDown(el, { pointerId: 1, clientX: from, button: 0 });
+      // Move in small steps like a real pointer.
+      for (let x = from + 2; x <= to; x += 2) {
+        fireEvent.pointerMove(el, { pointerId: 1, clientX: x, shiftKey });
+      }
+      fireEvent.pointerUp(el, { pointerId: 1, clientX: to });
+    };
+
+    it("moves relative to the current value instead of jumping to the pointer", () => {
+      render(<App initial={initial()} />);
+      // Hours per day: 8 of 0–12 over 200 px; starting at the far right must not jump to 12.
+      drag("Hours per day", 190, 200);
+      expect(now("Hours per day")).toBe(8.5); // 8 + 10/200 × 12 = 8.6 → step 0.25
+    });
+
+    it("keeps fixed steps when dragging finely with Shift", () => {
+      render(<App initial={initial()} />);
+      drag("Days per week", 0, 120, true); // 120/200 × 6 / 10 = +0.36 → stays 5
+      expect(now("Days per week")).toBe(5);
+      drag("Days per week", 0, 200, true); // +0.6 → 6
+      expect(now("Days per week")).toBe(6);
+    });
+  });
+
+  it("shows no hourly pay without work time", async () => {
+    render(<App initial={initial()} />);
+    await typeInto("Hours per day", "0");
+    expect(slider("Per hour")).toHaveAttribute("aria-disabled", "true");
+    expect(slider("Per hour")).toHaveAttribute("aria-valuetext", "—");
+    expect(within(slider("Per hour")).getByText("no work time")).toBeInTheDocument();
+  });
+
+  it("lists breakdown groups collapsed and expands them on demand", async () => {
+    render(<App initial={initial()} />);
+    const user = userEvent.setup();
+    expect(screen.queryByText("Rent", { selector: "aside span" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Expand: Recurring" }));
+    expect(screen.getByText("Rent", { selector: "aside span" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Collapse: Recurring" }));
+    expect(screen.queryByText("Rent", { selector: "aside span" })).not.toBeInTheDocument();
+  });
+
+  it("picks a currency from the list and accepts typed codes", async () => {
+    render(<App initial={initial()} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Choose currency" }));
+    await user.click(await screen.findByRole("menuitem", { name: /JPY/ }));
+    expect(screen.getByLabelText("Currency")).toHaveValue("JPY");
+    expect(slider("Per year")).toHaveAttribute("aria-valuetext", "64,000 ¥");
+
+    const input = screen.getByLabelText("Currency");
+    await user.clear(input);
+    await user.type(input, "GBP");
+    expect(slider("Per year")).toHaveAttribute("aria-valuetext", "64,000 £");
+  });
+
+  it("edits the work week per weekday from the gear dialog", async () => {
+    render(<App initial={initial()} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit work week" }));
+    const dialog = await screen.findByRole("dialog");
+
+    const friday = within(dialog).getByRole("textbox", { name: "Fri h" });
+    await user.clear(friday);
+    await user.type(friday, "4{Enter}");
+    await user.click(within(dialog).getByRole("switch", { name: "Wed" }));
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+
+    // Mon, Tue, Thu at 8 h + Fri at 4 h.
+    expect(now("Days per week")).toBe(4);
+    expect(now("Hours per week")).toBe(28);
+    expect(now("Hours per day")).toBeCloseTo(7, 9);
+    expect(within(slider("Days per week")).getByText("Mon Tue Thu Fri")).toBeInTheDocument();
+    expect(within(slider("Hours per day")).getByText("average")).toBeInTheDocument();
+  });
+
+  it("scales salary ranges to the currency", async () => {
+    render(<App initial={initial()} />);
+    expect(Number(slider("Base salary (gross)").getAttribute("aria-valuemax"))).toBe(200_000);
+    const user = userEvent.setup();
+    const input = screen.getByLabelText("Currency");
+    await user.clear(input);
+    await user.type(input, "KRW");
+    expect(Number(slider("Base salary (gross)").getAttribute("aria-valuemax"))).toBe(150_000_000);
   });
 });

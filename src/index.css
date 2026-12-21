@@ -24,6 +24,8 @@
   --color-prime-green: var(--prime-green);
   --color-prime-cyan: var(--prime-cyan);
   --color-prime-magenta: var(--prime-magenta);
+  --color-prime-orange: var(--prime-orange);
+  --color-prime-violet: var(--prime-violet);
 
   --color-chart-6: var(--chart-6);
   --color-chart-5: var(--chart-5);
@@ -71,13 +73,19 @@
 :root {
   color-scheme: dark;
 
-  /* Prime colours: high chroma, no pastels. Yellow/green need higher lightness to read as pure. */
-  --prime-blue: oklch(0.62 0.22 262);
-  --prime-red: oklch(0.63 0.25 25);
-  --prime-yellow: oklch(0.89 0.19 98);
-  --prime-green: oklch(0.78 0.23 148);
-  --prime-cyan: oklch(0.8 0.15 215);
-  --prime-magenta: oklch(0.66 0.29 330);
+  /*
+   * Prime colours: saturated and clearly "primary", but slightly deepened
+   * (jewel tones) for an elegant look. All values are inside the sRGB gamut,
+   * so browsers render them exactly instead of clipping.
+   */
+  --prime-blue: oklch(0.59 0.19 260); /* #3077ec */
+  --prime-red: oklch(0.6 0.2 25); /* #de3b3d */
+  --prime-yellow: oklch(0.83 0.155 93); /* #eac436 */
+  --prime-green: oklch(0.68 0.17 152); /* #20b561 */
+  --prime-cyan: oklch(0.7 0.12 222); /* #29aed4 */
+  --prime-magenta: oklch(0.6 0.22 335); /* #c939b3 */
+  --prime-orange: oklch(0.72 0.17 52); /* #f58028 */
+  --prime-violet: oklch(0.6 0.2 295); /* #8c5ee8 */
 
   /* Surfaces: near-black with a faint cool (blue) tint; never warm/brown. */
   --background: oklch(0.13 0.008 265);
