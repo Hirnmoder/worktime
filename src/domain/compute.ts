@@ -1,7 +1,14 @@
 import { addDays, countWeekdaysInYear, daysInYear, utcDate, weekday } from "./calendar";
 import { holidaysFor, type Holiday } from "./holidays";
 import {
+  TAX_COMPONENTS,
+  computeGermanTax,
+  type GermanTaxResult,
+  type TaxComponent,
+} from "./germanTax";
+import {
   SLICE_GROUPS,
+  initialGermanTax,
   type AppState,
   type Frequency,
   type SliceGroup,
@@ -137,16 +144,83 @@ export function yearlyGrossTotal(state: AppState): number {
   return m.yearlyGross + (m.withBonus ? m.bonus : 0);
 }
 
+/** German taxes & social security for a yearly gross (defaults if not configured yet). */
+export function germanTaxFor(state: AppState, time: TimeFigures, gross: number): GermanTaxResult {
+  const { year } = state.settings;
+  return computeGermanTax({
+    gross,
+    year,
+    workDays: time.workDaysPerYear.value,
+    settings: state.money.germanTax ?? initialGermanTax(state),
+    deductions: state.expenses.deductible.map((d) => ({
+      category: d.category,
+      yearly: yearlyFromFrequency(d.amount, d.frequency, year),
+    })),
+  });
+}
+
+/** Tax-deductible expenses per year. */
+export function yearlyDeductible(state: AppState): number {
+  const { year } = state.settings;
+  return state.expenses.deductible.reduce(
+    (acc, d) => acc + yearlyFromFrequency(d.amount, d.frequency, year),
+    0,
+  );
+}
+
+/**
+ * What a manual tax rate applies to: gross minus tax-deductible expenses. A
+ * rough stand-in for a tax system (the rate usually includes social security,
+ * which deductions do not actually reduce).
+ */
+export function manualTaxBase(state: AppState, basis = yearlyGrossTotal(state)): number {
+  return Math.max(0, basis - yearlyDeductible(state));
+}
+
+/** The manual rate in % that results in `taxes` for `basis` (inverse of the % mode). */
+export function rateForTaxes(state: AppState, taxes: number, basis = yearlyGrossTotal(state)) {
+  const base = manualTaxBase(state, basis);
+  return base > 0 ? Math.min(100, (taxes / base) * 100) : 0;
+}
+
+/** Yearly taxes & social security for a gross basis, according to the tax mode. */
+export function yearlyTaxes(
+  state: AppState,
+  time: TimeFigures,
+  basis = yearlyGrossTotal(state),
+): number {
+  const m = state.money;
+  if (m.taxAuto) return germanTaxFor(state, time, basis).total;
+  // A fixed amount stays fixed; a rate applies to the gross minus deductions.
+  return m.taxUnit === "percent" ? (manualTaxBase(state, basis) * m.taxRate) / 100 : m.taxAmount;
+}
+
 /** Yearly amount as currently displayed (gross or net, with or without bonus). */
-export function yearlyDisplayed(state: AppState): number {
-  const factor = state.money.showNet ? 1 - state.money.taxRate / 100 : 1;
-  return yearlyGrossTotal(state) * factor;
+export function yearlyDisplayed(state: AppState, time: TimeFigures): number {
+  const basis = yearlyGrossTotal(state);
+  return state.money.showNet ? basis - yearlyTaxes(state, time, basis) : basis;
 }
 
 /** Pay per period; NaN ("not available") when there is no work time to divide by. */
 export function payPer(period: PayPeriod, state: AppState, time: TimeFigures): number {
   const n = periodsPerYear(period, time);
-  return n > 0 ? yearlyDisplayed(state) / n : Number.NaN;
+  return n > 0 ? yearlyDisplayed(state, time) / n : Number.NaN;
+}
+
+/** Gross basis whose net (basis − taxes) equals `net`, by bisection; net grows with gross. */
+function grossForNet(net: number, state: AppState, time: TimeFigures): number | undefined {
+  const netOf = (b: number) => b - yearlyTaxes(state, time, b);
+  if (netOf(0) >= net) return 0;
+  let hi = Math.max(1, net * 2);
+  for (let i = 0; i < 60 && netOf(hi) < net; i++) hi *= 2;
+  if (netOf(hi) < net) return undefined;
+  let lo = 0;
+  for (let i = 0; i < 80 && hi - lo > 1e-4; i++) {
+    const mid = (lo + hi) / 2;
+    if (netOf(mid) < net) lo = mid;
+    else hi = mid;
+  }
+  return hi;
 }
 
 /**
@@ -160,10 +234,24 @@ export function yearlyGrossFor(
   time: TimeFigures,
 ): number | undefined {
   const n = periodsPerYear(period, time);
-  const netFactor = state.money.showNet ? 1 - state.money.taxRate / 100 : 1;
-  if (n <= 0 || netFactor <= 0) return undefined;
-  const total = (value * n) / netFactor;
-  return Math.max(0, total - (state.money.withBonus ? state.money.bonus : 0));
+  if (n <= 0) return undefined;
+  const m = state.money;
+  const displayed = value * n;
+  let total: number | undefined;
+  if (!m.showNet) total = displayed;
+  else if (m.taxAuto) total = grossForNet(displayed, state, time);
+  else if (m.taxUnit === "percent") {
+    // net = total − r·(total − D)  ⇒  total = (net − r·D) / (1 − r); no tax below D.
+    const r = m.taxRate / 100;
+    const deductible = yearlyDeductible(state);
+    if (r >= 1) total = undefined;
+    else {
+      total = (displayed - r * deductible) / (1 - r);
+      if (total < deductible) total = displayed;
+    }
+  } else total = displayed + m.taxAmount;
+  if (total === undefined) return undefined;
+  return Math.max(0, total - (m.withBonus ? m.bonus : 0));
 }
 
 /* -------------------------------------------------------------- expenses */
@@ -190,8 +278,10 @@ export function yearlyOneOff(item: { amount: number; spread: boolean; years: num
 export interface Slice {
   id: string;
   group: SliceGroup;
-  /** Item name; undefined for taxes/free (translated by the UI). */
+  /** Item name; undefined for tax components (translated by the UI via `component`). */
   name?: string;
+  /** Tax component of a taxes child (German calculation only). */
+  component?: TaxComponent;
   /** Yearly amount. */
   yearly: number;
   /** Share of the basis (yearly gross incl. bonus if toggled). */
@@ -205,7 +295,7 @@ export interface GroupTotal {
   yearly: number;
   share: number;
   cumulativeEnd: number;
-  /** Expense rows of the group in display order (empty for taxes and free). */
+  /** Expense rows / tax components of the group in display order (empty for free). */
   children: Slice[];
 }
 
@@ -219,24 +309,40 @@ export interface Breakdown {
   deficit: number;
 }
 
-/** The stored custom order, repaired: unknown/duplicate entries dropped, missing groups appended. */
+/**
+ * The stored custom order, repaired: unknown/duplicate entries dropped, missing
+ * groups (e.g. added in a newer version) inserted after their default predecessor.
+ */
 export function normalizeGroupOrder(order: readonly string[]): SliceGroup[] {
-  const known = order.filter(
+  const result = order.filter(
     (g, i): g is SliceGroup =>
       (SLICE_GROUPS as readonly string[]).includes(g) && order.indexOf(g) === i,
   );
-  return [...known, ...SLICE_GROUPS.filter((g) => !known.includes(g))];
+  SLICE_GROUPS.forEach((g, i) => {
+    if (result.includes(g)) return;
+    const after = i > 0 ? result.indexOf(SLICE_GROUPS[i - 1]) : -1;
+    result.splice(after + 1, 0, g);
+  });
+  return result;
 }
 
-export function computeBreakdown(state: AppState): Breakdown {
+export function computeBreakdown(state: AppState, time: TimeFigures): Breakdown {
   const { year } = state.settings;
   const { sort } = state.view;
   const basis = yearlyGrossTotal(state);
-  const taxes = (basis * state.money.taxRate) / 100;
+  const german = state.money.taxAuto ? germanTaxFor(state, time, basis) : null;
+  const taxes = german ? german.total : yearlyTaxes(state, time, basis);
   const net = basis - taxes;
 
   const rows: Record<SliceGroup, Omit<Slice, "share" | "cumulativeEnd">[]> = {
-    taxes: [],
+    taxes: german
+      ? TAX_COMPONENTS.filter((c) => german.amounts[c] > 0).map((component) => ({
+          id: `tax:${component}`,
+          group: "taxes",
+          component,
+          yearly: german.amounts[component],
+        }))
+      : [],
     recurring: state.expenses.recurring.map((e) => ({
       id: e.id,
       group: "recurring",
@@ -249,6 +355,12 @@ export function computeBreakdown(state: AppState): Breakdown {
       name: e.name,
       yearly: yearlyOneOff(e),
     })),
+    deductible: state.expenses.deductible.map((e) => ({
+      id: e.id,
+      group: "deductible",
+      name: e.name,
+      yearly: yearlyFromFrequency(e.amount, e.frequency, year),
+    })),
     savings: state.expenses.savings.map((e) => ({
       id: e.id,
       group: "savings",
@@ -258,11 +370,13 @@ export function computeBreakdown(state: AppState): Breakdown {
     free: [],
   };
   const sum = (list: { yearly: number }[]) => list.reduce((acc, r) => acc + r.yearly, 0);
-  const spent = taxes + sum(rows.recurring) + sum(rows.oneOff) + sum(rows.savings);
+  const spent =
+    taxes + sum(rows.recurring) + sum(rows.oneOff) + sum(rows.deductible) + sum(rows.savings);
   const totals: Record<SliceGroup, number> = {
     taxes,
     recurring: sum(rows.recurring),
     oneOff: sum(rows.oneOff),
+    deductible: sum(rows.deductible),
     savings: sum(rows.savings),
     free: Math.max(0, basis - spent),
   };

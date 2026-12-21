@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { cn } from "@/lib/utils";
+
+/** Half the tooltip's max width (max-w-72) plus a margin, to keep it on screen. */
+const TOOLTIP_HALF_WIDTH = 152;
+/** Below this distance to the viewport bottom the tooltip opens above the pointer. */
+const TOOLTIP_FLIP_SPACE = 180;
 
 /**
  * Two-level sunburst drawn as plain SVG.
@@ -23,7 +30,11 @@ export interface SunburstGroup {
   children: SunburstChild[];
 }
 
-interface Sector {
+function flipUp(y: number): boolean {
+  return y > window.innerHeight - TOOLTIP_FLIP_SPACE;
+}
+
+export interface Sector {
   id: string;
   /** Group id (equals id for group sectors). */
   group: string;
@@ -41,7 +52,10 @@ const C = SIZE / 2;
 const R_HOLE = 84;
 const R_SPLIT = 113;
 const R_OUTER = 152;
-const RING_GAP = 3;
+/** Gap between neighbouring slices and between the rings. */
+const GAP = 2.5;
+/** Corner radius of the slices (shrinks automatically for thin slices). */
+const CORNER = 5;
 const EASE = 0.2;
 const EPSILON = 1e-4;
 
@@ -50,19 +64,41 @@ function point(r: number, f: number): string {
   return `${(C - r * Math.sin(a)).toFixed(3)} ${(C - r * Math.cos(a)).toFixed(3)}`;
 }
 
-/** Annular sector path, anticlockwise from f0 to f1. */
-function sectorPath({ f0, f1, r0, r1 }: Sector): string {
+/**
+ * Rounded annular sector, anticlockwise from f0 to f1.
+ *
+ * The slice is shrunk by the corner radius (plus half the gap) on every side and
+ * then outlined in its own colour with a round line join of twice that radius:
+ * the outline grows it back to full size with rounded corners. Thin slices get
+ * a smaller radius so they never bulge beyond their real extent.
+ */
+export function roundedSector({ f0, f1, r0, r1 }: Sector): { d: string; stroke: number } {
   const span = Math.min(f1 - f0, 1 - 1e-5);
-  if (span <= 0) return "";
-  const end = f0 + span;
-  const large = span > 0.5 ? 1 : 0;
-  return [
-    `M ${point(r1, f0)}`,
-    `A ${r1} ${r1} 0 ${large} 0 ${point(r1, end)}`,
-    `L ${point(r0, end)}`,
-    `A ${r0} ${r0} 0 ${large} 1 ${point(r0, f0)}`,
-    "Z",
-  ].join(" ");
+  if (span <= 0) return { d: "", stroke: 0 };
+  const half = GAP / 2;
+  const innerArc = 2 * Math.PI * r0 * span;
+  const corner = Math.max(0, Math.min(CORNER, (r1 - r0) / 2 - half, innerArc / 2 - half));
+  const inset = half + corner;
+  const ri = r0 + inset;
+  const ro = r1 - inset;
+  // Angular inset (in turns) for a straight offset of `inset` at a given radius.
+  const da = (r: number) => inset / (2 * Math.PI * r);
+  const a0o = f0 + da(ro);
+  const a1o = f0 + span - da(ro);
+  const a0i = f0 + da(ri);
+  const a1i = Math.max(a0i, f0 + span - da(ri));
+  if (ro <= ri || a1o <= a0o) return { d: "", stroke: 0 };
+  const large = (a: number, b: number) => (b - a > 0.5 ? 1 : 0);
+  return {
+    d: [
+      `M ${point(ro, a0o)}`,
+      `A ${ro} ${ro} 0 ${large(a0o, a1o)} 0 ${point(ro, a1o)}`,
+      `L ${point(ri, a1i)}`,
+      `A ${ri} ${ri} 0 ${large(a0i, a1i)} 1 ${point(ri, a0i)}`,
+      "Z",
+    ].join(" "),
+    stroke: corner * 2,
+  };
 }
 
 function layout(groups: SunburstGroup[]): Sector[] {
@@ -88,7 +124,7 @@ function layout(groups: SunburstGroup[]): Sector[] {
           color: c.color,
           f0: cf,
           f1: cf + c.share,
-          r0: R_SPLIT + RING_GAP,
+          r0: R_SPLIT,
           r1: R_OUTER,
         });
         cf += c.share;
@@ -169,7 +205,6 @@ export function Sunburst({
   label: string;
 }) {
   const sectors = useEasedSectors(layout(groups));
-  const containerRef = useRef<HTMLDivElement>(null);
   const [pointer, setPointer] = useState<{ x: number; y: number; id: string } | null>(null);
 
   const highlightGroup =
@@ -186,7 +221,7 @@ export function Sunburst({
   };
 
   return (
-    <div ref={containerRef} className="relative mx-auto aspect-square w-full max-w-sm">
+    <div className="relative mx-auto aspect-square w-full max-w-sm">
       <svg
         viewBox={`0 0 ${SIZE} ${SIZE}`}
         role="img"
@@ -194,37 +229,55 @@ export function Sunburst({
         className="size-full overflow-visible"
       >
         <circle cx={C} cy={C} r={R_HOLE - 10} className="fill-muted/25" />
-        {sectors.map((s) => (
-          <path
-            key={s.id}
-            d={sectorPath(s)}
-            style={{ fill: s.color, opacity: isLit(s) ? 1 : 0.28 }}
-            className="cursor-pointer stroke-card transition-opacity duration-200 [stroke-linejoin:round] [stroke-width:2]"
-            onPointerEnter={() => onHover(s.id)}
-            onPointerMove={(e) => {
-              const rect = containerRef.current?.getBoundingClientRect();
-              if (rect) setPointer({ x: e.clientX - rect.left, y: e.clientY - rect.top, id: s.id });
-            }}
-            onPointerLeave={() => {
-              onHover(null);
-              setPointer(null);
-            }}
-          />
-        ))}
+        {sectors.map((s) => {
+          const { d, stroke } = roundedSector(s);
+          return (
+            <path
+              key={s.id}
+              d={d}
+              style={{
+                fill: s.color,
+                stroke: s.color,
+                strokeWidth: stroke,
+                strokeLinejoin: "round",
+                opacity: isLit(s) ? 1 : 0.28,
+              }}
+              className="cursor-pointer transition-opacity duration-200"
+              onPointerEnter={() => onHover(s.id)}
+              onPointerMove={(e) => setPointer({ x: e.clientX, y: e.clientY, id: s.id })}
+              onPointerLeave={() => {
+                onHover(null);
+                setPointer(null);
+              }}
+            />
+          );
+        })}
       </svg>
 
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
         {center}
       </div>
 
-      {pointer && (
-        <div
-          className="pointer-events-none absolute z-10 w-max max-w-72 -translate-x-1/2 rounded-lg border bg-popover px-3 py-2 text-xs shadow-xl"
-          style={{ left: pointer.x, top: pointer.y + 18 }}
-        >
-          {tooltip(pointer.id)}
-        </div>
-      )}
+      {/* Portalled with fixed positioning: section wrappers clip overflow (collapse animation). */}
+      {pointer &&
+        createPortal(
+          <div
+            className={cn(
+              "pointer-events-none fixed z-50 w-max max-w-72 -translate-x-1/2 rounded-lg border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-xl",
+              flipUp(pointer.y) && "-translate-y-full",
+            )}
+            style={{
+              left: Math.min(
+                Math.max(pointer.x, TOOLTIP_HALF_WIDTH),
+                window.innerWidth - TOOLTIP_HALF_WIDTH,
+              ),
+              top: flipUp(pointer.y) ? pointer.y - 14 : pointer.y + 18,
+            }}
+          >
+            {tooltip(pointer.id)}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

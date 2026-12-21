@@ -17,13 +17,15 @@ import { useI18n } from "@/i18n/i18n";
 import { WEEK_ORDER, isStandardWeek, setDayCount, withWeeklyHours } from "@/domain/workweek";
 import { NBSP, formatNumber } from "@/lib/format";
 import { useStore } from "@/state/store";
-import { ACCENT, Section, SliderGrid } from "../Section";
+import { ACCENT, Section, SliderGrid, SummaryBadge, useSectionCollapse } from "../Section";
 import { SliderBox } from "../SliderBox";
+import { RegionMismatchAlert } from "../RegionMismatchAlert";
 import { WorkWeekDialog } from "../WorkWeekDialog";
 
 export function TimeSection() {
   const { state, time, update } = useStore();
   const { t, locale, regionName, holidayName } = useI18n();
+  const collapse = useSectionCollapse("time");
   const accent = ACCENT.time;
   const region = state.time.region;
   const week = state.time.weekHours;
@@ -104,6 +106,21 @@ export function TimeSection() {
     <Section
       title={t("time")}
       accent={accent}
+      collapse={{
+        ...collapse,
+        summary: (
+          <>
+            <SummaryBadge>
+              {t("hoursPerDayBadge", { hours: formatNumber(time.hoursPerDay, locale, 2, true, 0) })}
+            </SummaryBadge>
+            <SummaryBadge>
+              {t("workDaysBadge", {
+                days: formatNumber(time.workDaysPerYear.value, locale, 1, true, 0),
+              })}
+            </SummaryBadge>
+          </>
+        ),
+      }}
       actions={
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           {t("region")}
@@ -141,6 +158,7 @@ export function TimeSection() {
         </div>
       }
     >
+      <RegionMismatchAlert fix="region" />
       <SliderGrid>
         <SliderBox
           label={t("hoursPerDay")}

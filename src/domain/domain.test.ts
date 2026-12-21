@@ -14,11 +14,21 @@ import {
   normalizeGroupOrder,
   payPer,
   yearlyFromFrequency,
+  germanTaxFor,
   yearlyGrossFor,
+  yearlyTaxes,
   yearlyOneOff,
 } from "./compute";
 import { holidaysFor, holidaysOnWorkdays, type RegionId } from "./holidays";
-import { createDefaultState, parseAppState, type AppState } from "./model";
+import {
+  createDefaultState,
+  defaultGermanTax,
+  germanStateOfRegion,
+  initialGermanTax,
+  parseAppState,
+  preferredLocale,
+  type AppState,
+} from "./model";
 import { typicalYearlySalary } from "./currency";
 import {
   averageDayHours,
@@ -232,12 +242,18 @@ describe("money", () => {
   });
 });
 
+/** Breakdown with the time figures derived from the same state. */
+function breakdownOf(s: AppState) {
+  return computeBreakdown(s, computeTime(s));
+}
+
 describe("breakdown", () => {
   it("splits gross into taxes, expenses, savings and free money", () => {
-    const b = computeBreakdown(state());
+    const b = breakdownOf(state());
     expect(b.basis).toBe(64_000);
     expect(b.groups.map((g) => g.group)).toEqual([
       "taxes",
+      "deductible",
       "recurring",
       "oneOff",
       "savings",
@@ -249,18 +265,19 @@ describe("breakdown", () => {
   });
 
   it("nests children inside their group's cumulative range", () => {
-    const b = computeBreakdown(state());
-    const recurring = b.groups[1];
+    const b = breakdownOf(state());
+    const index = b.groups.findIndex((g) => g.group === "recurring");
+    const recurring = b.groups[index];
     expect(recurring.children).toHaveLength(4);
     expect(recurring.children.at(-1)?.cumulativeEnd).toBeCloseTo(recurring.cumulativeEnd, 9);
     expect(recurring.children[0].cumulativeEnd - recurring.children[0].share).toBeCloseTo(
-      b.groups[0].cumulativeEnd,
+      b.groups[index - 1].cumulativeEnd,
       9,
     );
   });
 
-  it("follows the custom group order", () => {
-    const b = computeBreakdown(
+  it("follows the custom group order, slotting in groups missing from older data", () => {
+    const b = breakdownOf(
       state((s) => {
         s.view.groupOrder = ["recurring", "taxes", "savings", "oneOff", "free"];
       }),
@@ -268,14 +285,83 @@ describe("breakdown", () => {
     expect(b.groups.map((g) => g.group)).toEqual([
       "recurring",
       "taxes",
+      "deductible",
       "savings",
       "oneOff",
       "free",
     ]);
   });
 
+  it("takes the German state from the holiday region once, then keeps it", () => {
+    expect(germanStateOfRegion("DE-BY")).toBe("BY");
+    expect(germanStateOfRegion("US")).toBeUndefined();
+    const bavaria = state((s) => {
+      s.time.region = "DE-BY";
+      s.money.taxAuto = true;
+    });
+    expect(initialGermanTax(bavaria).state).toBe("BY");
+    expect(initialGermanTax(state((s) => void (s.time.region = "US"))).state).toBe("NW");
+
+    // Church tax follows the tax settings' state, not the holiday region.
+    const church = (taxState: "BY" | "NW", region: "DE-BY" | "DE-NW") =>
+      state((s) => {
+        s.time.region = region;
+        s.money.taxAuto = true;
+        s.money.germanTax = { ...defaultGermanTax(2026, taxState), churchTax: true };
+      });
+    const rateOf = (s: AppState) => germanTaxFor(s, computeTime(s), 64_000).rates.churchTax;
+    expect(rateOf(church("BY", "DE-NW"))).toBe(8);
+    expect(rateOf(church("NW", "DE-BY"))).toBe(9);
+  });
+
+  it("applies a manual tax rate to the gross minus tax-deductible expenses", () => {
+    const withRow = (patch: (s: AppState) => void = () => {}) =>
+      state((s) => {
+        s.expenses.deductible = [
+          { id: "d", name: "Rürup", amount: 250, frequency: "monthly", category: "basePension" },
+        ];
+        patch(s);
+      });
+    const rate = withRow();
+    expect(yearlyTaxes(rate, computeTime(rate))).toBeCloseTo(0.38 * (64_000 - 3_000), 6);
+
+    // A fixed amount stays fixed.
+    const fixed = withRow((s) => {
+      s.money.taxUnit = "amount";
+      s.money.taxAmount = 20_000;
+    });
+    expect(yearlyTaxes(fixed, computeTime(fixed))).toBe(20_000);
+
+    // Net pay solves back to the same gross with the deduction in place.
+    const net = withRow((s) => {
+      s.money.showNet = true;
+    });
+    const t = computeTime(net);
+    expect(yearlyGrossFor("month", payPer("month", net, t), net, t)).toBeCloseTo(60_000, 6);
+  });
+
+  it("counts tax-deductible expenses as spending and against German taxes", () => {
+    const withRow = (auto: boolean) =>
+      state((s) => {
+        s.money.taxAuto = auto;
+        s.expenses.deductible = [
+          { id: "d", name: "Rürup", amount: 250, frequency: "monthly", category: "basePension" },
+        ];
+      });
+    const manual = breakdownOf(withRow(false));
+    const group = manual.groups.find((g) => g.group === "deductible");
+    expect(group?.yearly).toBe(3_000);
+    expect(group?.children.map((c) => c.name)).toEqual(["Rürup"]);
+
+    const auto = withRow(true);
+    const none = state((s) => {
+      s.money.taxAuto = true;
+    });
+    expect(yearlyTaxes(auto, computeTime(auto))).toBeLessThan(yearlyTaxes(none, computeTime(none)));
+  });
+
   it("sorts groups and children by share", () => {
-    const b = computeBreakdown(
+    const b = breakdownOf(
       state((s) => {
         s.view.sort = "shareDesc";
       }),
@@ -290,6 +376,7 @@ describe("breakdown", () => {
     expect(normalizeGroupOrder(["free", "free", "bogus", "taxes"])).toEqual([
       "free",
       "taxes",
+      "deductible",
       "recurring",
       "oneOff",
       "savings",
@@ -297,7 +384,7 @@ describe("breakdown", () => {
   });
 
   it("reports a deficit when expenses exceed the salary", () => {
-    const b = computeBreakdown(
+    const b = breakdownOf(
       state((s) => {
         s.money.yearlyGross = 10_000;
         s.money.bonus = 0;
@@ -309,6 +396,20 @@ describe("breakdown", () => {
 });
 
 describe("state validation", () => {
+  it("moves deductions from the old tax settings into the expenses", () => {
+    const s = JSON.parse(JSON.stringify(state()));
+    delete s.expenses.deductible;
+    s.money.germanTax = {
+      ...defaultGermanTax(2026),
+      deductions: [{ id: "x", name: "Spende", amount: 500, category: "donations" }],
+    };
+    const parsed = parseAppState(s);
+    expect(parsed.expenses.deductible).toEqual([
+      { id: "x", name: "Spende", amount: 500, frequency: "yearly", category: "donations" },
+    ]);
+    expect(parsed.money.germanTax).not.toHaveProperty("deductions");
+  });
+
   it("accepts the default state and rejects broken data", () => {
     const s = state();
     expect(parseAppState(JSON.parse(JSON.stringify(s)))).toEqual(s);
@@ -372,5 +473,20 @@ describe("currency scale", () => {
     expect(typicalYearlySalary("eur")).toBe(54_000);
     expect(typicalYearlySalary("KRW")).toBeGreaterThan(10_000_000);
     expect(typicalYearlySalary("kr")).toBe(54_000);
+  });
+});
+
+describe("preferred locale", () => {
+  it("picks the first supported browser language", () => {
+    expect(preferredLocale(["fr-FR", "de-AT", "en-US"])).toBe("de-AT");
+    expect(preferredLocale(["en-GB", "de-DE"])).toBe("en-GB");
+    expect(preferredLocale(["fr-FR"])).toBe("fr-FR");
+    expect(preferredLocale([])).toBe("en");
+  });
+
+  it("derives language and region from it", () => {
+    const s = createDefaultState(preferredLocale(["fr-CH", "de-CH"]), new Date("2026-06-01"));
+    expect(s.settings.language).toBe("de");
+    expect(s.time.region).toBe("CH");
   });
 });

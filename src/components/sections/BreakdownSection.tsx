@@ -51,11 +51,13 @@ import { cn } from "@/lib/utils";
 import { useStore } from "@/state/store";
 import { CHART_COLOR, CHART_DOT, Section, childShade } from "../Section";
 import { Sunburst, type SunburstGroup } from "../Sunburst";
+import { TAX_COMPONENT_LABEL } from "../taxLabels";
 
 const GROUP_LABEL: Record<SliceGroup, MessageKey> = {
   taxes: "taxes",
   recurring: "recurring",
   oneOff: "oneOff",
+  deductible: "deductible",
   savings: "savings",
   free: "free",
 };
@@ -73,9 +75,9 @@ const SORT_LABEL: Record<SortMode, MessageKey> = {
   shareAsc: "sortShareAsc",
 };
 
-type ExpenseList = "recurring" | "oneOff" | "savings";
+type ExpenseList = "recurring" | "oneOff" | "deductible" | "savings";
 const isExpenseList = (g: SliceGroup): g is ExpenseList =>
-  g === "recurring" || g === "oneOff" || g === "savings";
+  g === "recurring" || g === "oneOff" || g === "deductible" || g === "savings";
 
 /** Reorders `items` to follow `ids` (unlisted items keep their relative order at the end). */
 function reorderById<T extends { id: string }>(items: T[], ids: string[]): T[] {
@@ -85,6 +87,7 @@ function reorderById<T extends { id: string }>(items: T[], ids: string[]): T[] {
 
 function applyOrder(s: AppState, list: ExpenseList, ids: string[]) {
   if (list === "oneOff") s.expenses.oneOff = reorderById(s.expenses.oneOff, ids);
+  else if (list === "deductible") s.expenses.deductible = reorderById(s.expenses.deductible, ids);
   else s.expenses[list] = reorderById(s.expenses[list], ids);
 }
 
@@ -154,7 +157,7 @@ export function BreakdownSection() {
     g.children.forEach((c, i) =>
       entries.set(c.id, {
         ...c,
-        label: c.name ?? t(GROUP_LABEL[g.group]),
+        label: c.component ? t(TAX_COMPONENT_LABEL[c.component]) : (c.name ?? ""),
         color: childShade(color, i, g.children.length),
       }),
     );
@@ -462,11 +465,18 @@ function ChildList({
         strategy={verticalListSortingStrategy}
       >
         <ul className="mt-0.5 mb-1.5 ml-2.5 flex flex-col gap-0.5 border-l border-border/70 pl-4">
-          {group.children.map((c) => (
-            <SortableItem key={c.id} id={c.id} dragLabel={dragLabel}>
-              {(handle) => render(c, handle)}
-            </SortableItem>
-          ))}
+          {group.children.map((c) =>
+            // Tax components have a fixed order; only expense rows can be dragged.
+            isExpenseList(group.group) ? (
+              <SortableItem key={c.id} id={c.id} dragLabel={dragLabel}>
+                {(handle) => render(c, handle)}
+              </SortableItem>
+            ) : (
+              <li key={c.id} className="group/row relative">
+                {render(c, null)}
+              </li>
+            ),
+          )}
         </ul>
       </SortableContext>
     </DndContext>

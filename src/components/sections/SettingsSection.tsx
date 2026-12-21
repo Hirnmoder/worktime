@@ -3,16 +3,34 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LANGUAGES, type Language } from "@/domain/model";
 import { useI18n } from "@/i18n/i18n";
 import { useStore } from "@/state/store";
-import { ACCENT, Section } from "../Section";
+import { NBSP, moneyParts } from "@/lib/format";
+import { ACCENT, Section, SummaryBadge, useSectionCollapse } from "../Section";
 import { CurrencyField } from "../CurrencyField";
 import { SliderBox } from "../SliderBox";
 
 export function SettingsSection() {
   const { state, update } = useStore();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const collapse = useSectionCollapse("settings");
+  const code = state.settings.currency.trim();
+  const symbol = moneyParts(0, code, locale).unit;
 
   return (
-    <Section title={t("settings")} accent={ACCENT.settings}>
+    <Section
+      title={t("settings")}
+      accent={ACCENT.settings}
+      collapse={{
+        ...collapse,
+        summary: (
+          <>
+            <SummaryBadge>
+              {[symbol, code].filter((x, i, all) => x && all.indexOf(x) === i).join(NBSP)}
+            </SummaryBadge>
+            <SummaryBadge>{state.settings.year}</SummaryBadge>
+          </>
+        ),
+      }}
+    >
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <div className="flex h-28 flex-col items-center justify-between rounded-2xl border bg-card px-3 pt-3 pb-4">
           <Label

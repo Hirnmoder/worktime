@@ -55,7 +55,7 @@ export function StoreProvider({ initial, children }: { initial: AppState; childr
   }, [state]);
 
   const time = useMemo(() => computeTime(state), [state]);
-  const breakdown = useMemo(() => computeBreakdown(state), [state]);
+  const breakdown = useMemo(() => computeBreakdown(state, time), [state, time]);
 
   const store = useMemo(
     () => ({ state, time, breakdown, update, replace: setState }),

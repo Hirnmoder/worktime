@@ -1,5 +1,15 @@
-import { PlusIcon, Trash2Icon } from "lucide-react";
+import { EraserIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -24,8 +34,9 @@ import { FREQUENCIES, newId, type AppState, type RecurringItem } from "@/domain/
 import { useI18n } from "@/i18n/i18n";
 import { formatMoney } from "@/lib/format";
 import { useStore } from "@/state/store";
-import { ACCENT, CHART_COLOR, Section } from "../Section";
+import { ACCENT, CHART_COLOR, Section, SummaryBadge, useSectionCollapse } from "../Section";
 import { NumberField } from "../NumberField";
+import { DeductibleTable, DeductibleTaxNote, addDeductible } from "../DeductibleTable";
 
 type RecurringList = "recurring" | "savings";
 
@@ -38,8 +49,11 @@ function Dot({ color }: { color: string }) {
 export function ExpensesSection() {
   const { state, update } = useStore();
   const { t, locale } = useI18n();
+  const collapse = useSectionCollapse("expenses");
   const { currency, year } = state.settings;
   const money = (v: number) => formatMoney(v, currency, locale, 0);
+  const [clearOpen, setClearOpen] = useState(false);
+  const empty = Object.values(state.expenses).every((list) => list.length === 0);
 
   const totals = {
     recurring: state.expenses.recurring.reduce(
@@ -48,6 +62,10 @@ export function ExpensesSection() {
     ),
     oneOff: state.expenses.oneOff.reduce((s, e) => s + yearlyOneOff(e), 0),
     savings: state.expenses.savings.reduce(
+      (s, e) => s + yearlyFromFrequency(e.amount, e.frequency, year),
+      0,
+    ),
+    deductible: state.expenses.deductible.reduce(
       (s, e) => s + yearlyFromFrequency(e.amount, e.frequency, year),
       0,
     ),
@@ -212,7 +230,8 @@ export function ExpensesSection() {
 
   function addItem(list: keyof AppState["expenses"]) {
     update((s) => {
-      if (list === "oneOff") {
+      if (list === "deductible") addDeductible(s, t("newItem"));
+      else if (list === "oneOff") {
         s.expenses.oneOff.push({
           id: newId(),
           name: t("newItem"),
@@ -229,11 +248,52 @@ export function ExpensesSection() {
   const tabs = [
     { key: "recurring", color: CHART_COLOR.recurring, content: recurringTable("recurring") },
     { key: "oneOff", color: CHART_COLOR.oneOff, content: oneOffTable() },
+    {
+      key: "deductible",
+      color: CHART_COLOR.deductible,
+      content: (
+        <>
+          <DeductibleTaxNote />
+          <DeductibleTable />
+        </>
+      ),
+    },
     { key: "savings", color: CHART_COLOR.savings, content: recurringTable("savings") },
   ] as const;
 
   return (
-    <Section title={t("expenses")} accent={ACCENT.expenses}>
+    <Section
+      title={t("expenses")}
+      accent={ACCENT.expenses}
+      collapse={{
+        ...collapse,
+        summary: (
+          <>
+            <SummaryBadge label={t("expenses")}>
+              {t("amountPerYear", { amount: money(totals.recurring + totals.oneOff) })}
+            </SummaryBadge>
+            <SummaryBadge label={t("deductible")} accent={CHART_COLOR.deductible}>
+              {t("amountPerYear", { amount: money(totals.deductible) })}
+            </SummaryBadge>
+            <SummaryBadge label={t("savings")} accent={CHART_COLOR.savings}>
+              {t("amountPerYear", { amount: money(totals.savings) })}
+            </SummaryBadge>
+          </>
+        ),
+      }}
+      actions={
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={empty}
+          onClick={() => setClearOpen(true)}
+          className="text-muted-foreground hover:text-destructive"
+        >
+          <EraserIcon />
+          {t("clearAll")}
+        </Button>
+      }
+    >
       <Tabs defaultValue="recurring" className="rounded-2xl border bg-card p-3">
         <TabsList className="h-auto w-full flex-wrap justify-start">
           {tabs.map((tab) => (
@@ -260,6 +320,29 @@ export function ExpensesSection() {
           </TabsContent>
         ))}
       </Tabs>
+
+      <Dialog open={clearOpen} onOpenChange={setClearOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("clearAllTitle")}</DialogTitle>
+            <DialogDescription>{t("clearAllConfirm")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>{t("cancel")}</DialogClose>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                update((s) => {
+                  s.expenses = { recurring: [], oneOff: [], deductible: [], savings: [] };
+                });
+                setClearOpen(false);
+              }}
+            >
+              {t("clearAll")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Section>
   );
 }

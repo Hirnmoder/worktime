@@ -84,7 +84,7 @@ function Shell({ corrupt }: { corrupt: boolean }) {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-4xl font-semibold tracking-tight">
-            Work<span className="text-prime-yellow">Time</span>
+            Work<span className="text-prime-cyan">Time</span>
           </h1>
           <p className="text-muted-foreground">{t("appTagline")}</p>
           <p className="text-xs text-muted-foreground/70">
@@ -116,6 +116,13 @@ function Shell({ corrupt }: { corrupt: boolean }) {
         </aside>
       </div>
 
+      <footer className="mt-16 border-t pt-6 pb-2 text-xs leading-relaxed text-muted-foreground">
+        <p className="max-w-3xl">
+          <span className="font-semibold text-foreground/80">{t("disclaimerTitle")}</span>{" "}
+          {t("disclaimer")}
+        </p>
+      </footer>
+
       <Dialog open={resetOpen} onOpenChange={setResetOpen}>
         <DialogContent>
           <DialogHeader>
@@ -127,7 +134,8 @@ function Shell({ corrupt }: { corrupt: boolean }) {
             <Button
               variant="destructive"
               onClick={() => {
-                replace(createDefaultState());
+                // Keep the chosen UI language, so the sample entries match it.
+                replace(createDefaultState(undefined, undefined, language));
                 setResetOpen(false);
               }}
             >

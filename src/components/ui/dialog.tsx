@@ -40,9 +40,14 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  closeIcon,
+  closeLabel = "Close",
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
+  /** Replaces the ✕ (e.g. a checkmark where every change applies immediately). */
+  closeIcon?: React.ReactNode;
+  closeLabel?: string;
 }) {
   return (
     <DialogPortal>
@@ -61,8 +66,8 @@ function DialogContent({
             data-slot="dialog-close"
             render={<Button variant="ghost" className="absolute top-2 right-2" size="icon-sm" />}
           >
-            <XIcon />
-            <span className="sr-only">Close</span>
+            {closeIcon ?? <XIcon />}
+            <span className="sr-only">{closeLabel}</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Popup>

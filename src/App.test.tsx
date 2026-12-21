@@ -2,10 +2,16 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { createDefaultState } from "./domain/model";
+import { computeGermanTax } from "./domain/germanTax";
+import { createDefaultState, defaultGermanTax } from "./domain/model";
 
 // en-US → region US, 2026: 365 − 104 weekend − 11 holidays − 15 vacation = 235 work days.
-const initial = () => createDefaultState("en-US", new Date("2026-06-01T12:00:00Z"));
+// Settings start collapsed for new users; most tests need them open.
+const initial = () => {
+  const s = createDefaultState("en-US", new Date("2026-06-01T12:00:00Z"));
+  s.view.collapsed = [];
+  return s;
+};
 
 const slider = (name: string) => screen.getByRole("slider", { name });
 const now = (name: string) => Number(slider(name).getAttribute("aria-valuenow"));
@@ -188,5 +194,171 @@ describe("App", () => {
     await user.clear(input);
     await user.type(input, "KRW");
     expect(Number(slider("Base salary (gross)").getAttribute("aria-valuemax"))).toBe(150_000_000);
+  });
+
+  it("starts new users with the global settings collapsed", () => {
+    render(<App initial={createDefaultState("en-US", new Date("2026-06-01T12:00:00Z"))} />);
+    expect(screen.getByRole("button", { name: "Global settings" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.getByText(/Not legally binding/)).toBeInTheDocument();
+  });
+
+  it("switches the tax figure between a rate and a fixed yearly amount", async () => {
+    render(<App initial={initial()} />);
+    const user = userEvent.setup();
+    const tax = "Taxes & social security";
+    expect(now(tax)).toBe(38);
+    expect(slider(tax)).toHaveAttribute("aria-valuemax", "100");
+    // Always one decimal for the tax rate, even when it is whole.
+    expect(within(slider(tax)).getByText("38.0")).toBeInTheDocument();
+    expect(within(slider(tax)).getByText("€24,320 / year")).toBeInTheDocument();
+
+    await user.click(within(slider(tax)).getByRole("button", { name: "€" }));
+    expect(now(tax)).toBeCloseTo(24_320, 6);
+    // The new unit shows at once (no easing from 38 up to 24,320) and spans 0 – gross.
+    expect(within(slider(tax)).getByText("24,320")).toBeInTheDocument();
+    expect(slider(tax)).toHaveAttribute("aria-valuemax", "64000");
+    expect(within(slider(tax)).getByText("38.0 % of gross")).toBeInTheDocument();
+
+    // A fixed amount stays put when the salary changes.
+    await typeInto("Per year", "100000");
+    expect(now(tax)).toBeCloseTo(24_320, 6);
+
+    await user.click(within(slider(tax)).getByRole("button", { name: "%" }));
+    expect(now(tax)).toBeCloseTo(24.32, 6);
+  });
+
+  it("calculates German taxes from the gear dialog and splits them in the chart", async () => {
+    render(<App initial={initial()} />);
+    const user = userEvent.setup();
+    const tax = "Taxes & social security";
+    await user.click(screen.getByRole("button", { name: "German tax calculation" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("switch", { name: "Calculate automatically" }));
+    expect(within(dialog).getByText("Income tax")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+
+    const expected = computeGermanTax({
+      gross: 64_000,
+      year: 2026,
+      workDays: 235,
+      settings: defaultGermanTax(2026),
+    });
+    expect(now(tax)).toBeCloseTo((expected.total / 64_000) * 100, 6);
+    expect(within(slider(tax)).getByText("German tax system 2026")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Expand: Taxes & social security" }));
+    for (const part of ["Income tax", "Health insurance", "Pension insurance"])
+      expect(screen.getByText(part, { selector: "aside span" })).toBeInTheDocument();
+
+    // Setting the slider by hand leaves the automatic calculation.
+    await typeInto(tax, "30");
+    expect(within(slider(tax)).getByText("€19,200 / year")).toBeInTheDocument();
+  });
+
+  it("shares tax-deductible expenses between the Expenses tab and the tax dialog", async () => {
+    render(<App initial={initial()} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("tab", { name: /Tax-deductible/ }));
+    const panel = screen.getByRole("tabpanel");
+    expect(
+      within(panel).getByText(/applied to your gross minus these expenses/),
+    ).toBeInTheDocument();
+    await user.click(within(panel).getByRole("button", { name: "Add" }));
+    const name = within(panel).getByDisplayValue("New item");
+    await user.clear(name);
+    await user.type(name, "Rürup");
+
+    await user.click(screen.getByRole("button", { name: "German tax calculation" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByDisplayValue("Rürup")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+
+    // The note's shortcut turns on the German calculation.
+    await user.click(within(panel).getByRole("button", { name: "Use German tax calculation" }));
+    expect(
+      within(slider("Taxes & social security")).getByText("German tax system 2026"),
+    ).toBeInTheDocument();
+    expect(within(panel).getByText(/deducts them and lowers your taxes/)).toBeInTheDocument();
+  });
+
+  it("clears all expenses after confirmation", async () => {
+    render(<App initial={initial()} />);
+    const user = userEvent.setup();
+    expect(screen.getByDisplayValue("Rent")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Clear all" }));
+    expect(screen.queryByDisplayValue("Rent")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear all" })).toBeDisabled();
+  });
+
+  it("keeps the chosen language when resetting, including the sample entries", async () => {
+    render(<App initial={initial()} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "de" }));
+    await user.click(screen.getByRole("button", { name: "Zurücksetzen" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Zurücksetzen" }));
+    expect(screen.getByRole("heading", { name: "Zeit" })).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Miete")).toBeInTheDocument();
+  });
+
+  it("warns when the holiday region and the tax state differ, at both places", async () => {
+    const s = initial();
+    s.time.region = "DE-NW";
+    s.money.taxAuto = true;
+    s.money.germanTax = { ...defaultGermanTax(2026), state: "BY" };
+    render(<App initial={s} />);
+    const user = userEvent.setup();
+    const message =
+      "Holiday region (North Rhine-Westphalia) differs from the federal state of the tax calculation (Bavaria).";
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+
+    await user.click(screen.getByRole("button", { name: "German tax calculation" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(message);
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+
+    // Adopting the tax state as holiday region resolves both warnings.
+    await user.click(screen.getByRole("button", { name: "Use Bavaria" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("collapses sections to summary badges and expands them again", async () => {
+    render(<App initial={initial()} />);
+    const user = userEvent.setup();
+    // Testing Library normalises non-breaking spaces to plain ones when matching text.
+    const header = (name: string) =>
+      within(screen.getByRole("button", { name }).closest("header") as HTMLElement);
+
+    await user.click(screen.getByRole("button", { name: "Time" }));
+    expect(screen.getByRole("button", { name: "Time" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("slider", { name: "Hours per day" })).not.toBeInTheDocument();
+    expect(header("Time").getByText("8 h/day")).toBeInTheDocument();
+    expect(header("Time").getByText("235 work days")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Earnings" }));
+    expect(header("Earnings").getByText("€64,000 / year")).toBeInTheDocument();
+    expect(header("Earnings").getByText("Gross · incl. bonus")).toBeInTheDocument();
+    // 38 % of 64,000
+    expect(header("Earnings").getByText("€24,320 / year")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Global settings" }));
+    expect(header("Global settings").getByText("€ EUR")).toBeInTheDocument();
+    expect(header("Global settings").getByText("2026")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Expenses" }));
+    // Recurring 1,100×12 + 450×12 + 900 + 45×12 plus one-off 900/3 + 24,000/8
+    expect(header("Expenses").getByText("€23,340 / year")).toBeInTheDocument();
+    // Savings 300×12 + 100×12
+    expect(header("Expenses").getByText("€4,800 / year")).toBeInTheDocument();
+    expect(header("Expenses").getByText("Tax-deductible")).toBeInTheDocument();
+    expect(header("Expenses").getByText("€0 / year")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Time" }));
+    expect(slider("Hours per day")).toBeInTheDocument();
   });
 });

@@ -36,6 +36,13 @@ export interface SliderBoxProps {
   info?: ReactNode;
   /** Extra button in the top-left corner (e.g. a gear for detailed settings). */
   action?: { label: string; icon: ReactNode; onClick: () => void };
+  /** Replaces the unit with a small switch between units (e.g. % / €). */
+  units?: {
+    label: string;
+    value: string;
+    options: { value: string; label: string }[];
+    onChange: (value: string) => void;
+  };
   /** "sm" for compact settings rows. */
   size?: "default" | "sm";
   className?: string;
@@ -78,8 +85,15 @@ function prefersReducedMotion(): boolean {
  * change because of *other* sliders glide), while `jump` sets it immediately
  * (for changes made on this slider itself).
  */
-function useAnimatedNumber(target: number): [number, (v: number) => void] {
+function useAnimatedNumber(target: number, resetKey?: string): [number, (v: number) => void] {
   const [shown, setShown] = useState(target);
+  // A new scale (e.g. % → €) is not a change of the value: jump instead of easing
+  // across orders of magnitude. Adjusting state during render avoids a stale frame.
+  const [key, setKey] = useState(resetKey);
+  if (key !== resetKey) {
+    setKey(resetKey);
+    setShown(target);
+  }
 
   useEffect(() => {
     if (Object.is(shown, target)) return undefined;
@@ -123,6 +137,7 @@ export function SliderBox({
   hint,
   info,
   action,
+  units,
   size = "default",
   className,
 }: SliderBoxProps) {
@@ -143,7 +158,8 @@ export function SliderBox({
   /** NaN means "not available" (e.g. pay per hour with zero work hours). */
   const unavailable = !Number.isFinite(value);
 
-  const [shown, jumpTo] = useAnimatedNumber(value);
+  const [shown, jumpTo] = useAnimatedNumber(value, units?.value);
+  const cornerIcons = Math.max(1, info ? 1 : 0, (action ? 1 : 0) + (link ? 1 : 0));
 
   const fill = rangeMax > min ? Math.min(1, Math.max(0, (shown - min) / (rangeMax - min))) : 0;
   const parts = unavailable ? { value: "—" } : format(shown);
@@ -214,6 +230,8 @@ export function SliderBox({
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (editing || unavailable) return;
+    // Keys on inner buttons (unit switch, gear, link) are theirs, not the slider's.
+    if ((e.target as HTMLElement).closest("button")) return;
     const big = step * 10;
     const actions: Record<string, () => number> = {
       ArrowRight: () => value + step,
@@ -288,7 +306,9 @@ export function SliderBox({
       <div className="flex h-full flex-col items-center justify-between px-3 pt-3 pb-2.5">
         <span
           id={labelId}
-          className="max-w-[calc(100%-3.5rem)] truncate text-center text-xs font-medium tracking-wide text-muted-foreground uppercase"
+          // Keep the centred label clear of the wider corner group (icons ≈ 1.375rem each).
+          style={{ maxWidth: `calc(100% - ${2 * (0.5 + 1.375 * cornerIcons)}rem)` }}
+          className="truncate text-center text-xs font-medium tracking-wide text-muted-foreground uppercase"
         >
           {label}
         </span>
@@ -317,10 +337,39 @@ export function SliderBox({
             )}
           >
             {parts.value}
-            {parts.unit && (
-              <span className="font-sans text-base font-medium text-muted-foreground">
-                {parts.unit}
+            {units ? (
+              <span
+                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- inline group inside the value line
+                role="group"
+                aria-label={units.label}
+                className="flex self-center rounded-lg border bg-background/40 p-0.5 font-sans text-sm font-medium tracking-normal"
+              >
+                {units.options.map((o) => {
+                  const active = o.value === units.value;
+                  return (
+                    <button
+                      key={o.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => units.onChange(o.value)}
+                      className={cn(
+                        "min-w-7 rounded-md px-1.5 py-0.5 transition-colors",
+                        active
+                          ? "bg-[color-mix(in_oklch,var(--accent)_25%,transparent)] text-(--accent)"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {o.label}
+                    </button>
+                  );
+                })}
               </span>
+            ) : (
+              parts.unit && (
+                <span className="font-sans text-base font-medium text-muted-foreground">
+                  {parts.unit}
+                </span>
+              )
             )}
           </span>
         )}
@@ -328,8 +377,24 @@ export function SliderBox({
         <span className="h-4 text-xs text-muted-foreground">{hint}</span>
       </div>
 
-      {(info || action) && (
-        <div className="absolute top-2 left-2 flex items-center gap-0.5">
+      {info && (
+        <div className="absolute top-2 left-2 flex items-center">
+          <Tooltip>
+            <TooltipTrigger
+              className="rounded-md p-1 text-muted-foreground hover:text-foreground"
+              aria-label={label}
+            >
+              <InfoIcon className="size-3.5" />
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="block">
+              {info}
+            </TooltipContent>
+          </Tooltip>
+        </div>
+      )}
+
+      {(action || link) && (
+        <div className="absolute top-2 right-2 flex items-center gap-0.5">
           {action && (
             <button
               type="button"
@@ -341,38 +406,28 @@ export function SliderBox({
               {action.icon}
             </button>
           )}
-          {info && (
-            <Tooltip>
-              <TooltipTrigger
-                className="rounded-md p-1 text-muted-foreground hover:text-foreground"
-                aria-label={label}
-              >
-                <InfoIcon className="size-3.5" />
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="block">
-                {info}
-              </TooltipContent>
-            </Tooltip>
+          {link && (
+            <button
+              type="button"
+              onClick={link.onToggle}
+              aria-pressed={link.linked}
+              aria-label={link.linked ? t("linked") : t("unlinked")}
+              title={link.linked ? t("linked") : t("unlinked")}
+              className={cn(
+                "rounded-md p-1 transition-colors",
+                link.linked
+                  ? "text-muted-foreground hover:text-foreground"
+                  : "bg-[color-mix(in_oklch,var(--accent)_20%,transparent)] text-(--accent)",
+              )}
+            >
+              {link.linked ? (
+                <Link2Icon className="size-3.5" />
+              ) : (
+                <Unlink2Icon className="size-3.5" />
+              )}
+            </button>
           )}
         </div>
-      )}
-
-      {link && (
-        <button
-          type="button"
-          onClick={link.onToggle}
-          aria-pressed={link.linked}
-          aria-label={link.linked ? t("linked") : t("unlinked")}
-          title={link.linked ? t("linked") : t("unlinked")}
-          className={cn(
-            "absolute top-2 right-2 rounded-md p-1 transition-colors",
-            link.linked
-              ? "text-muted-foreground hover:text-foreground"
-              : "bg-[color-mix(in_oklch,var(--accent)_20%,transparent)] text-(--accent)",
-          )}
-        >
-          {link.linked ? <Link2Icon className="size-3.5" /> : <Unlink2Icon className="size-3.5" />}
-        </button>
       )}
     </div>
   );

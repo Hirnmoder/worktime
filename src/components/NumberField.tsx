@@ -14,6 +14,7 @@ export function NumberField({
   min = 0,
   max = Number.POSITIVE_INFINITY,
   decimals = 2,
+  grouping = true,
   className,
   ...props
 }: Omit<ComponentProps<"input">, "value" | "onChange"> & {
@@ -22,6 +23,8 @@ export function NumberField({
   min?: number;
   max?: number;
   decimals?: number;
+  /** Thousands separators in the displayed value (off for years). */
+  grouping?: boolean;
 }) {
   const { locale } = useI18n();
   const [draft, setDraft] = useState<string | null>(null);
@@ -37,7 +40,7 @@ export function NumberField({
     <Input
       inputMode="decimal"
       autoComplete="off"
-      value={draft ?? formatNumber(value, locale, decimals, true, 0)}
+      value={draft ?? formatNumber(value, locale, decimals, grouping, 0)}
       onFocus={(e) => {
         setDraft(formatNumber(value, locale, decimals, false, 0));
         requestAnimationFrame(() => e.target.select());

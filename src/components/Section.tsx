@@ -1,27 +1,33 @@
-import type { ReactNode } from "react";
+import { ChevronDownIcon } from "lucide-react";
+import { useId, type CSSProperties, type ReactNode } from "react";
+import type { CollapsibleSection } from "@/domain/model";
 import { cn } from "@/lib/utils";
+import { useStore } from "@/state/store";
 
 /** Accent colour per area of the app, shared by sliders, tables and chart. */
 export const ACCENT = {
-  settings: "var(--prime-violet)",
+  settings: "var(--accent-neutral)",
   time: "var(--prime-cyan)",
   earnings: "var(--prime-yellow)",
   expenses: "var(--prime-orange)",
-  taxes: "var(--prime-red)",
-  recurring: "var(--prime-blue)",
-  oneOff: "var(--prime-magenta)",
+  taxes: "var(--prime-violet)",
+  recurring: "var(--prime-orange)",
+  oneOff: "var(--prime-ember)",
+  deductible: "var(--prime-plum)",
   savings: "var(--prime-green)",
   free: "var(--prime-yellow)",
 } as const;
 
 /**
- * Breakdown chart colours. Taxes stand apart in red; the other groups follow a
- * calm spectrum (blue → magenta → green → gold) so neighbours stay distinct.
+ * Breakdown chart colours. Taxes are violet and tax-deductible expenses a deeper
+ * plum of the same family; expenses pair the same way: orange (recurring) and a
+ * deeper ember orange (one-off); savings green and the rest gold.
  */
 export const CHART_COLOR = {
   taxes: ACCENT.taxes,
   recurring: ACCENT.recurring,
   oneOff: ACCENT.oneOff,
+  deductible: ACCENT.deductible,
   savings: ACCENT.savings,
   free: ACCENT.free,
 } as const;
@@ -41,6 +47,7 @@ export function childShade(base: string, i: number, n: number): string {
 /** A conic "mini donut" of the chart colours, used as the breakdown section's dot. */
 export const CHART_DOT = `conic-gradient(${[
   CHART_COLOR.taxes,
+  CHART_COLOR.deductible,
   CHART_COLOR.recurring,
   CHART_COLOR.oneOff,
   CHART_COLOR.savings,
@@ -48,10 +55,24 @@ export const CHART_DOT = `conic-gradient(${[
   CHART_COLOR.taxes,
 ].join(", ")})`;
 
+/** Collapse state of an input section, persisted with the view settings. */
+export function useSectionCollapse(id: CollapsibleSection) {
+  const { state, update } = useStore();
+  const collapsed = state.view.collapsed.includes(id);
+  const onToggle = () =>
+    update((s) => {
+      s.view.collapsed = collapsed
+        ? s.view.collapsed.filter((x) => x !== id)
+        : [...s.view.collapsed, id];
+    });
+  return { collapsed, onToggle };
+}
+
 export function Section({
   title,
   accent,
   actions,
+  collapse,
   children,
   className,
 }: {
@@ -59,28 +80,106 @@ export function Section({
   /** A CSS colour, or any CSS background (e.g. a gradient) for the title dot. */
   accent: string;
   actions?: ReactNode;
+  /** Makes the section collapsible; `summary` (badges) is shown while collapsed. */
+  collapse?: { collapsed: boolean; onToggle: () => void; summary: ReactNode };
   children: ReactNode;
   className?: string;
 }) {
+  const contentId = useId();
+  const collapsed = collapse?.collapsed ?? false;
   const isGradient = accent.includes("gradient(");
+  const dot = (
+    <span
+      aria-hidden
+      className="size-2.5 shrink-0 rounded-full"
+      style={{
+        background: accent,
+        boxShadow: isGradient ? "0 0 10px oklch(1 0 0 / 0.25)" : `0 0 10px ${accent}`,
+      }}
+    />
+  );
+
   return (
-    <section className={cn("flex flex-col gap-4", className)}>
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
-          <span
-            aria-hidden
-            className="size-2.5 rounded-full"
-            style={{
-              background: accent,
-              boxShadow: isGradient ? "0 0 10px oklch(1 0 0 / 0.25)" : `0 0 10px ${accent}`,
-            }}
-          />
-          {title}
-        </h2>
-        {actions}
+    <section
+      className={cn("flex flex-col", className)}
+      style={{ "--accent": accent } as CSSProperties}
+    >
+      <header className="flex min-h-9 flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+          <h2 className="text-lg font-semibold tracking-tight">
+            {collapse ? (
+              <button
+                type="button"
+                aria-expanded={!collapsed}
+                aria-controls={contentId}
+                onClick={collapse.onToggle}
+                className="-mx-1.5 flex items-center gap-2.5 rounded-lg px-1.5 py-0.5 outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                {dot}
+                {title}
+                <ChevronDownIcon
+                  aria-hidden
+                  className={cn(
+                    "size-4 text-muted-foreground transition-transform duration-300",
+                    collapsed && "-rotate-90",
+                  )}
+                />
+              </button>
+            ) : (
+              <span className="flex items-center gap-2.5">
+                {dot}
+                {title}
+              </span>
+            )}
+          </h2>
+          {collapse && collapsed && (
+            <div className="flex animate-in flex-wrap gap-1.5 duration-300 fade-in-0 slide-in-from-left-2">
+              {collapse.summary}
+            </div>
+          )}
+        </div>
+        {!collapsed && actions}
       </header>
-      {children}
+
+      {/* Animates height via grid rows; inert + aria-hidden take collapsed content out of tab order and a11y tree. */}
+      <div
+        id={contentId}
+        inert={collapsed}
+        aria-hidden={collapsed || undefined}
+        className={cn(
+          "grid transition-[grid-template-rows,opacity] duration-300 ease-out",
+          collapsed ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100",
+        )}
+      >
+        {/* Negative margin + padding so focus rings/glows are not clipped by overflow-hidden. */}
+        <div className="-m-1.5 min-h-0 overflow-hidden p-1.5">
+          <div className="mt-4 flex flex-col gap-4">{children}</div>
+        </div>
+      </div>
     </section>
+  );
+}
+
+/** Compact pill summarising a collapsed section, tinted with the section accent. */
+export function SummaryBadge({
+  label,
+  accent,
+  children,
+}: {
+  /** Muted caption in front of the value, e.g. "Savings". */
+  label?: ReactNode;
+  /** Overrides the section accent for this badge's tint. */
+  accent?: string;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      style={accent ? ({ "--accent": accent } as CSSProperties) : undefined}
+      className="inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_oklch,var(--accent)_45%,transparent)] bg-[color-mix(in_oklch,var(--accent)_12%,transparent)] px-2.5 py-0.5 font-mono text-xs whitespace-nowrap tabular-nums"
+    >
+      {label && <span className="font-sans text-muted-foreground">{label}</span>}
+      {children}
+    </span>
   );
 }
 
