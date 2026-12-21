@@ -1,0 +1,32 @@
+{
+  "name": "WorkTime Web App (Node.js / TypeScript)",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:26-trixie",
+  "forwardPorts": [3000, 3001],
+  "portsAttributes": {
+    "3000": {
+      "label": "Dev server",
+      "onAutoForward": "openBrowser"
+    },
+    "3001": {
+      "label": "Preview (production build)",
+      "onAutoForward": "notify"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "files.eol": "\n"
+      },
+      "extensions": [
+        "oxc.oxc-vscode",
+        "esbenp.prettier-vscode",
+        "ms-vscode.vscode-typescript-next",
+        "anthropic.claude-code"
+      ]
+    }
+  },
+  "postCreateCommand": "npm install",
+  "remoteUser": "node"
+}
