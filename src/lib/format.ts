@@ -1,8 +1,8 @@
-import type { Language } from "@/domain/model";
-
-/** Locale used for number/date formatting per UI language. */
-export function localeFor(language: Language): string {
-  return language === "de" ? "de-DE" : "en-US";
+/** Unit labels of a duration ("h", "min", "s"), from the UI language. */
+export interface DurationUnits {
+  hours: string;
+  minutes: string;
+  seconds: string;
 }
 
 export interface Parts {
@@ -109,24 +109,24 @@ export function formatPercent(share: number, locale: string, decimals = 1): stri
  * Duration in hours, with the unit scale chosen by size so small values stay meaningful:
  * ≥ 1 h → "3 h 05 min" · ≥ 10 min → "32 min" · ≥ 1 min → "3 min 20 s" · ≥ 1 s → "35 s" · else "< 1 s".
  */
-export function formatDuration(hours: number, language: Language): string {
+export function formatDuration(hours: number, units: DurationUnits): string {
   const seconds = Math.max(0, hours * 3600);
-  const hUnit = language === "de" ? "Std." : "h";
+  const { hours: hUnit, minutes: mUnit, seconds: sUnit } = units;
   const join = (...parts: string[]) => parts.join(NBSP);
-  if (seconds === 0) return join("0", "min");
-  if (seconds < 0.5) return join("<", "1", "s");
-  if (seconds < 60) return join(String(Math.round(seconds)), "s");
+  if (seconds === 0) return join("0", mUnit);
+  if (seconds < 0.5) return join("<", "1", sUnit);
+  if (seconds < 60) return join(String(Math.round(seconds)), sUnit);
   if (seconds < 600) {
     const total = Math.round(seconds);
     const m = Math.floor(total / 60);
     const sec = total % 60;
-    return sec === 0 ? join(String(m), "min") : join(String(m), "min", String(sec), "s");
+    return sec === 0 ? join(String(m), mUnit) : join(String(m), mUnit, String(sec), sUnit);
   }
   const totalMinutes = Math.round(seconds / 60);
   const h = Math.floor(totalMinutes / 60);
   const m = totalMinutes % 60;
-  if (h === 0) return join(String(m), "min");
-  return join(String(h), hUnit, String(m).padStart(2, "0"), "min");
+  if (h === 0) return join(String(m), mUnit);
+  return join(String(h), hUnit, String(m).padStart(2, "0"), mUnit);
 }
 
 export function formatDayRange(start: Date, end: Date, locale: string): string {

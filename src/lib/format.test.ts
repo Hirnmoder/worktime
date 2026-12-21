@@ -53,7 +53,11 @@ describe("formatDuration", () => {
     [0.1 / 3600, "en", "< 1 s"],
     [0, "en", "0 min"],
   ] as const)("formats %d h (%s) as %j", (hours, lang, expected) => {
-    expect(formatDuration(hours, lang)).toBe(nb(expected));
+    const units =
+      lang === "de"
+        ? { hours: "Std.", minutes: "min", seconds: "s" }
+        : { hours: "h", minutes: "min", seconds: "s" };
+    expect(formatDuration(hours, units)).toBe(nb(expected));
   });
 });
 

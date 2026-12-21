@@ -80,16 +80,21 @@ export function parseEnvelope<T>(
   return parse(version === currentVersion ? data : migrate(data, version));
 }
 
+/** Saves a blob as a file via a temporary download link. */
+export function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 /** Triggers a browser download of `data` as a WorkTime JSON export. */
 export function downloadExport(data: unknown, version: number, filename?: string): void {
   const envelope = createEnvelope(data, version);
   const blob = new Blob([JSON.stringify(envelope, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename ?? `worktime-${envelope.exportedAt.slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, filename ?? `worktime-${envelope.exportedAt.slice(0, 10)}.json`);
 }
 
 /** Opens a file picker and resolves with the selected file's text (undefined if cancelled). */

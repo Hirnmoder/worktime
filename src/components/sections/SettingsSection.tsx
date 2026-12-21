@@ -1,6 +1,13 @@
 import { Label } from "@/components/ui/label";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { LANGUAGES, type Language } from "@/domain/model";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { LOCALES } from "@/i18n/messages";
+import { LANGUAGES } from "@/domain/model";
 import { useI18n } from "@/i18n/i18n";
 import { useStore } from "@/state/store";
 import { NBSP, moneyParts } from "@/lib/format";
@@ -71,28 +78,27 @@ export function SettingsSection() {
           <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             {t("language")}
           </span>
-          <ToggleGroup
-            variant="outline"
-            spacing={0}
-            value={[state.settings.language]}
-            onValueChange={(v: string[]) => {
-              const next = v[0] as Language | undefined;
-              if (next)
+          <Select
+            items={Object.fromEntries(LANGUAGES.map((l) => [l, LOCALES[l].name]))}
+            value={state.settings.language}
+            onValueChange={(v) => {
+              if (v)
                 update((s) => {
-                  s.settings.language = next;
+                  s.settings.language = v;
                 });
             }}
           >
-            {LANGUAGES.map((lang) => (
-              <ToggleGroupItem
-                key={lang}
-                value={lang}
-                className="h-11 px-5 font-mono text-lg uppercase data-pressed:bg-primary data-pressed:text-primary-foreground"
-              >
-                {lang}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+            <SelectTrigger aria-label={t("language")} className="h-11 min-w-44 text-base">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {LANGUAGES.map((lang) => (
+                <SelectItem key={lang} value={lang} lang={lang}>
+                  {LOCALES[lang].name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
     </Section>

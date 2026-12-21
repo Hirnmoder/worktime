@@ -21,10 +21,13 @@ import {
 } from "./compute";
 import { holidaysFor, holidaysOnWorkdays, type RegionId } from "./holidays";
 import {
+  DATA_VERSION,
   createDefaultState,
   defaultGermanTax,
   germanStateOfRegion,
   initialGermanTax,
+  languageOf,
+  migrateAppState,
   parseAppState,
   preferredLocale,
   type AppState,
@@ -264,6 +267,21 @@ describe("breakdown", () => {
     expect(b.deficit).toBe(0);
   });
 
+  it("rescales to net pay and hides taxes in the net view", () => {
+    const gross = breakdownOf(state());
+    const net = breakdownOf(
+      state((s) => {
+        s.view.chartBasis = "net";
+      }),
+    );
+    expect(net.basis).toBeCloseTo(64_000 * 0.62, 6);
+    expect(net.groups.map((g) => g.group)).not.toContain("taxes");
+    expect(net.groups.at(-1)?.cumulativeEnd).toBeCloseTo(1, 9);
+    const recurring = (b: typeof gross) => b.groups.find((g) => g.group === "recurring");
+    expect(recurring(net)?.yearly).toBeCloseTo(recurring(gross)?.yearly ?? 0, 6);
+    expect(recurring(net)?.share).toBeCloseTo((recurring(gross)?.yearly ?? 0) / net.basis, 9);
+  });
+
   it("nests children inside their group's cumulative range", () => {
     const b = breakdownOf(state());
     const index = b.groups.findIndex((g) => g.group === "recurring");
@@ -396,18 +414,10 @@ describe("breakdown", () => {
 });
 
 describe("state validation", () => {
-  it("moves deductions from the old tax settings into the expenses", () => {
-    const s = JSON.parse(JSON.stringify(state()));
-    delete s.expenses.deductible;
-    s.money.germanTax = {
-      ...defaultGermanTax(2026),
-      deductions: [{ id: "x", name: "Spende", amount: 500, category: "donations" }],
-    };
-    const parsed = parseAppState(s);
-    expect(parsed.expenses.deductible).toEqual([
-      { id: "x", name: "Spende", amount: 500, frequency: "yearly", category: "donations" },
-    ]);
-    expect(parsed.money.germanTax).not.toHaveProperty("deductions");
+  it("passes current data through the (empty) migration chain", () => {
+    const s = state();
+    expect(migrateAppState(s, DATA_VERSION)).toBe(s);
+    expect(() => migrateAppState(s, DATA_VERSION - 1)).toThrow(/No migration/);
   });
 
   it("accepts the default state and rejects broken data", () => {
@@ -458,14 +468,6 @@ describe("work week", () => {
     expect(isStandardWeek([null, null, 8, 8, 8, 8, 8])).toBe(false);
     expect(averageDayHours(MO_TH8_FR4)).toBeCloseTo(7.2, 9);
   });
-
-  it("migrates data saved with hoursPerDay/daysPerWeek", () => {
-    const s = JSON.parse(JSON.stringify(state()));
-    delete s.time.weekHours;
-    s.time.hoursPerDay = 7;
-    s.time.daysPerWeek = 4;
-    expect(parseAppState(s).time.weekHours).toEqual(standardWeek(4, 7));
-  });
 });
 
 describe("currency scale", () => {
@@ -478,15 +480,23 @@ describe("currency scale", () => {
 
 describe("preferred locale", () => {
   it("picks the first supported browser language", () => {
-    expect(preferredLocale(["fr-FR", "de-AT", "en-US"])).toBe("de-AT");
+    expect(preferredLocale(["ja-JP", "fr-CA", "en-US"])).toBe("fr-CA");
     expect(preferredLocale(["en-GB", "de-DE"])).toBe("en-GB");
-    expect(preferredLocale(["fr-FR"])).toBe("fr-FR");
+    expect(preferredLocale(["ja-JP"])).toBe("ja-JP");
     expect(preferredLocale([])).toBe("en");
   });
 
-  it("derives language and region from it", () => {
-    const s = createDefaultState(preferredLocale(["fr-CH", "de-CH"]), new Date("2026-06-01"));
+  it("maps browser tags to UI languages, including Norwegian to Bokmål", () => {
+    expect(languageOf("pt-BR")).toBe("pt");
+    expect(languageOf("no")).toBe("nb");
+    expect(languageOf("nn-NO")).toBe("nb");
+    expect(languageOf("zh-CN")).toBeUndefined();
+  });
+
+  it("derives language, region and sample names from it", () => {
+    const s = createDefaultState(preferredLocale(["zh-CH", "de-CH"]), new Date("2026-06-01"));
     expect(s.settings.language).toBe("de");
     expect(s.time.region).toBe("CH");
+    expect(s.expenses.recurring[0].name).toBe("Miete");
   });
 });

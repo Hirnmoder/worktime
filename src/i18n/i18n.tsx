@@ -1,7 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { Language } from "@/domain/model";
-import { localeFor } from "@/lib/format";
-import { HOLIDAY_NAMES, MESSAGES, REGION_NAMES, type MessageKey } from "./messages";
+import { LOCALES, type MessageKey } from "./messages";
 
 export interface I18n {
   language: Language;
@@ -12,17 +11,17 @@ export interface I18n {
 }
 
 function createI18n(language: Language): I18n {
-  const messages = MESSAGES[language];
+  const { messages, holidays, regions, intl } = LOCALES[language];
   return {
     language,
-    locale: localeFor(language),
+    locale: intl,
     t: (key, vars) => {
       let text = messages[key];
       if (vars) for (const [k, v] of Object.entries(vars)) text = text.replace(`{${k}}`, v);
       return text;
     },
-    holidayName: (key) => HOLIDAY_NAMES[language][key] ?? key,
-    regionName: (region) => REGION_NAMES[language][region] ?? region,
+    holidayName: (key) => (holidays as Record<string, string>)[key] ?? key,
+    regionName: (region) => (regions as Record<string, string>)[region] ?? region,
   };
 }
 

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { computeGermanTax } from "./domain/germanTax";
 import { createDefaultState, defaultGermanTax } from "./domain/model";
+import { encodeSharedState } from "./domain/sharing";
 
 // en-US → region US, 2026: 365 − 104 weekend − 11 holidays − 15 vacation = 235 work days.
 // Settings start collapsed for new users; most tests need them open.
@@ -15,6 +16,12 @@ const initial = () => {
 
 const slider = (name: string) => screen.getByRole("slider", { name });
 const now = (name: string) => Number(slider(name).getAttribute("aria-valuenow"));
+
+async function pickLanguage(name: string) {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("combobox", { name: "Language" }));
+  await user.click(await screen.findByRole("option", { name }));
+}
 
 async function typeInto(name: string, text: string) {
   const user = userEvent.setup();
@@ -79,7 +86,7 @@ describe("App", () => {
 
   it("switches the UI language", async () => {
     render(<App initial={initial()} />);
-    await userEvent.setup().click(screen.getByRole("button", { name: "de" }));
+    await pickLanguage("Deutsch");
     expect(screen.getByRole("heading", { name: "Zeit" })).toBeInTheDocument();
     expect(slider("Arbeitstage pro Jahr")).toBeInTheDocument();
   });
@@ -90,6 +97,58 @@ describe("App", () => {
     await new Promise((r) => setTimeout(r, 400));
     const saved = JSON.parse(localStorage.getItem("worktime:state") ?? "{}");
     expect(saved.time.vacationDays).toBe(15.5);
+  });
+
+  describe("shared links", () => {
+    async function openSharedLink() {
+      const shared = initial();
+      shared.money.yearlyGross = 96_000;
+      window.location.hash = `s=${await encodeSharedState(shared)}`;
+      localStorage.setItem("worktime:state", JSON.stringify(initial()));
+      render(<App initial={initial()} />);
+      await screen.findByText(/viewing shared data/);
+    }
+
+    afterEach(() => {
+      window.location.hash = "";
+    });
+
+    it("previews shared data without saving it, then discards it", async () => {
+      await openSharedLink();
+      expect(now("Per year")).toBe(100_000);
+      expect(window.location.hash).toBe("");
+      await new Promise((r) => setTimeout(r, 400));
+      expect(JSON.parse(localStorage.getItem("worktime:state") ?? "{}").money.yearlyGross).toBe(
+        60_000,
+      );
+      await userEvent.setup().click(screen.getByRole("button", { name: "Discard" }));
+      expect(now("Per year")).toBe(64_000);
+      expect(screen.queryByText(/viewing shared data/)).not.toBeInTheDocument();
+    });
+
+    it("keeps shared data as the user's own", async () => {
+      await openSharedLink();
+      await userEvent.setup().click(screen.getByRole("button", { name: "Keep as my data" }));
+      await new Promise((r) => setTimeout(r, 400));
+      expect(JSON.parse(localStorage.getItem("worktime:state") ?? "{}").money.yearlyGross).toBe(
+        96_000,
+      );
+      expect(screen.queryByText(/viewing shared data/)).not.toBeInTheDocument();
+    });
+
+    it("reports unreadable links", async () => {
+      window.location.hash = "s=garbage";
+      render(<App initial={initial()} />);
+      expect(await screen.findByText("The shared link could not be read.")).toBeInTheDocument();
+    });
+
+    it("creates a link in the share dialog", async () => {
+      render(<App initial={initial()} />);
+      await userEvent.setup().click(screen.getByRole("button", { name: "Share" }));
+      const field = await screen.findByRole("textbox", { name: "Share as link" });
+      await vi.waitFor(() => expect((field as HTMLInputElement).value).toMatch(/#s=[\w-]+$/));
+      expect(screen.getByText(/\d characters/)).toBeInTheDocument();
+    });
   });
 
   describe("dragging", () => {
@@ -298,7 +357,7 @@ describe("App", () => {
   it("keeps the chosen language when resetting, including the sample entries", async () => {
     render(<App initial={initial()} />);
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "de" }));
+    await pickLanguage("Deutsch");
     await user.click(screen.getByRole("button", { name: "Zurücksetzen" }));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Zurücksetzen" }));

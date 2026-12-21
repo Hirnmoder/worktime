@@ -300,7 +300,10 @@ export interface GroupTotal {
 }
 
 export interface Breakdown {
-  /** Yearly gross incl. bonus if toggled: the 100 % of the chart. */
+  /**
+   * The 100 % of the chart: yearly gross incl. bonus if toggled, or the net pay
+   * (gross − taxes) when the chart basis is "net".
+   */
   basis: number;
   net: number;
   /** Groups in display order (custom order or sorted by share). */
@@ -329,10 +332,13 @@ export function normalizeGroupOrder(order: readonly string[]): SliceGroup[] {
 export function computeBreakdown(state: AppState, time: TimeFigures): Breakdown {
   const { year } = state.settings;
   const { sort } = state.view;
-  const basis = yearlyGrossTotal(state);
-  const german = state.money.taxAuto ? germanTaxFor(state, time, basis) : null;
-  const taxes = german ? german.total : yearlyTaxes(state, time, basis);
-  const net = basis - taxes;
+  const gross = yearlyGrossTotal(state);
+  const german = state.money.taxAuto ? germanTaxFor(state, time, gross) : null;
+  const taxes = german ? german.total : yearlyTaxes(state, time, gross);
+  const net = gross - taxes;
+  // Net view: taxes leave the chart and the net pay becomes the full circle.
+  const netView = state.view.chartBasis === "net";
+  const basis = netView ? Math.max(0, net) : gross;
 
   const rows: Record<SliceGroup, Omit<Slice, "share" | "cumulativeEnd">[]> = {
     taxes: german
@@ -371,7 +377,11 @@ export function computeBreakdown(state: AppState, time: TimeFigures): Breakdown 
   };
   const sum = (list: { yearly: number }[]) => list.reduce((acc, r) => acc + r.yearly, 0);
   const spent =
-    taxes + sum(rows.recurring) + sum(rows.oneOff) + sum(rows.deductible) + sum(rows.savings);
+    (netView ? 0 : taxes) +
+    sum(rows.recurring) +
+    sum(rows.oneOff) +
+    sum(rows.deductible) +
+    sum(rows.savings);
   const totals: Record<SliceGroup, number> = {
     taxes,
     recurring: sum(rows.recurring),
@@ -388,7 +398,9 @@ export function computeBreakdown(state: AppState, time: TimeFigures): Breakdown 
       : list.toSorted((a, b) => (sort === "shareDesc" ? b.yearly - a.yearly : a.yearly - b.yearly));
 
   const ordered = bySort(
-    normalizeGroupOrder(state.view.groupOrder).map((group) => ({ group, yearly: totals[group] })),
+    normalizeGroupOrder(state.view.groupOrder)
+      .filter((group) => !(netView && group === "taxes"))
+      .map((group) => ({ group, yearly: totals[group] })),
   );
 
   let cumulative = 0;

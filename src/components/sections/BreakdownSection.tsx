@@ -16,7 +16,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ChevronRightIcon, GripVerticalIcon, TriangleAlertIcon } from "lucide-react";
+import { ChevronRightIcon, GripVerticalIcon, ImageDownIcon, TriangleAlertIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
   Select,
@@ -25,9 +25,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { dateAtYearFraction } from "@/domain/calendar";
-import { periodsPerYear, type GroupTotal, type Slice } from "@/domain/compute";
+import { normalizeGroupOrder, periodsPerYear, type GroupTotal, type Slice } from "@/domain/compute";
 import {
   SORT_MODES,
   TIMEFRAMES,
@@ -50,7 +56,15 @@ import {
 import { cn } from "@/lib/utils";
 import { useStore } from "@/state/store";
 import { CHART_COLOR, CHART_DOT, Section, childShade } from "../Section";
-import { Sunburst, type SunburstGroup } from "../Sunburst";
+import { Sunburst, layout, type SunburstGroup } from "../Sunburst";
+import {
+  buildChartSvg,
+  embeddedFontCss,
+  resolveColor,
+  svgToPng,
+  type ExportRow,
+} from "../chartExport";
+import { downloadBlob } from "@/lib/storage";
 import { TAX_COMPONENT_LABEL } from "../taxLabels";
 
 const GROUP_LABEL: Record<SliceGroup, MessageKey> = {
@@ -101,10 +115,11 @@ interface Entry {
 
 export function BreakdownSection() {
   const { state, time, breakdown, update } = useStore();
-  const { t, locale, language } = useI18n();
+  const { t, locale } = useI18n();
+  const units = { hours: t("unitHours"), minutes: t("unitMinutes"), seconds: t("unitSeconds") };
   const [hovered, setHovered] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<SliceGroup>>(new Set());
-  const { timeframe, sort } = state.view;
+  const { timeframe, sort, chartBasis } = state.view;
   const { currency, year } = state.settings;
 
   const sensors = useSensors(
@@ -125,15 +140,15 @@ export function BreakdownSection() {
   const timeFor = (share: number, cumulativeEnd: number): string => {
     switch (timeframe) {
       case "day":
-        return formatDuration(share * time.hoursPerDay, language);
+        return formatDuration(share * time.hoursPerDay, units);
       case "week":
-        return formatDuration(share * time.hoursPerWeek, language);
+        return formatDuration(share * time.hoursPerWeek, units);
       case "month": {
         // Below one work day, hours and minutes say more than "0.1 days".
         const days = (share * time.workDaysPerYear.value) / 12;
         return days >= 1
           ? `${formatNumber(days, locale, 1, true, 1)}${NBSP}${t("unitDays")}`
-          : formatDuration(days * time.hoursPerDay, language);
+          : formatDuration(days * time.hoursPerDay, units);
       }
       case "year": {
         const start = Math.min(1, cumulativeEnd - share);
@@ -183,9 +198,9 @@ export function BreakdownSection() {
 
   const centerTop =
     timeframe === "day"
-      ? formatDuration(time.hoursPerDay, language)
+      ? formatDuration(time.hoursPerDay, units)
       : timeframe === "week"
-        ? formatDuration(time.hoursPerWeek, language)
+        ? formatDuration(time.hoursPerWeek, units)
         : timeframe === "month"
           ? `${formatNumber(time.workDaysPerYear.value / 12, locale, 1, true, 1)}${NBSP}${t("unitDays")}`
           : String(year);
@@ -193,8 +208,17 @@ export function BreakdownSection() {
   /* ---------------------------------------------------------- ordering */
 
   /** Freezes the displayed (possibly sorted) order as the custom order, so nothing jumps. */
+  /** In the net view taxes are hidden; keep their stored position when saving an order. */
+  function withHiddenTaxes(order: SliceGroup[]): SliceGroup[] {
+    if (chartBasis !== "net") return order;
+    const full = normalizeGroupOrder(state.view.groupOrder);
+    const result = [...order];
+    result.splice(Math.min(full.indexOf("taxes"), result.length), 0, "taxes");
+    return result;
+  }
+
   function freezeDisplayedOrder(s: AppState) {
-    s.view.groupOrder = breakdown.groups.map((g) => g.group);
+    s.view.groupOrder = withHiddenTaxes(breakdown.groups.map((g) => g.group));
     for (const g of breakdown.groups) {
       if (isExpenseList(g.group))
         applyOrder(
@@ -213,7 +237,7 @@ export function BreakdownSection() {
     const to = order.indexOf(over.id as SliceGroup);
     update((s) => {
       freezeDisplayedOrder(s);
-      s.view.groupOrder = arrayMove(order, from, to);
+      s.view.groupOrder = withHiddenTaxes(arrayMove(order, from, to));
     });
   }
 
@@ -268,6 +292,51 @@ export function BreakdownSection() {
   };
 
   const sortItems = Object.fromEntries(SORT_MODES.map((m) => [m, t(SORT_LABEL[m])]));
+
+  async function exportChart(format: "png" | "svg") {
+    const row = (e: Entry, level: 0 | 1, share: number, end: number): ExportRow => ({
+      label: e.label,
+      color: resolveColor(e.color),
+      percent: percent(share),
+      money: moneyFor(e.yearly),
+      time: timeFor(share, end),
+      level,
+    });
+    const rows = breakdown.groups
+      .filter((g) => g.yearly > 0)
+      .flatMap((g) => [
+        row(entry(g.group), 0, g.share, g.cumulativeEnd),
+        ...g.children
+          .filter((c) => c.yearly > 0)
+          .map((c) => row(entry(c.id), 1, c.share, c.cumulativeEnd)),
+      ]);
+    const svg = buildChartSvg({
+      title: t("breakdown"),
+      subtitle: t("exportSubtitle", {
+        year: String(year),
+        timeframe: t(TIMEFRAME_LABEL[timeframe]),
+        basis: t(chartBasis === "net" ? "chartNet" : "chartGross"),
+      }),
+      footer: t("exportFooter"),
+      centerTop,
+      centerBottom: moneyFor(breakdown.basis),
+      sectors: layout(chartGroups).map((sector) => ({
+        ...sector,
+        color: resolveColor(sector.color),
+      })),
+      rows,
+      theme: {
+        background: resolveColor("var(--card)"),
+        border: resolveColor("var(--border)"),
+        foreground: resolveColor("var(--foreground)"),
+        muted: resolveColor("var(--muted-foreground)"),
+      },
+      fontCss: await embeddedFontCss(),
+    });
+    const name = `worktime-${year}-${timeframe}-${chartBasis}`;
+    if (format === "svg") downloadBlob(new Blob([svg], { type: "image/svg+xml" }), `${name}.svg`);
+    else downloadBlob(await svgToPng(svg), `${name}.png`);
+  }
 
   return (
     <Section
@@ -325,29 +394,75 @@ export function BreakdownSection() {
           </p>
         )}
 
-        <div className="flex justify-end">
-          <Select
-            items={sortItems}
-            value={sort}
-            onValueChange={(v) => {
-              if (v)
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <ToggleGroup
+            variant="outline"
+            size="sm"
+            spacing={0}
+            aria-label={t("chartBasis")}
+            value={[chartBasis]}
+            onValueChange={(v: string[]) => {
+              const next = v[0];
+              if (next === "gross" || next === "net")
                 update((s) => {
-                  s.view.sort = v;
+                  s.view.chartBasis = next;
                 });
             }}
           >
-            <SelectTrigger size="sm" aria-label={t("sortCustom")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SORT_MODES.map((m) => (
-                <SelectItem key={m} value={m}>
-                  {sortItems[m]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            {(["gross", "net"] as const).map((b) => (
+              <ToggleGroupItem
+                key={b}
+                value={b}
+                className="px-3 data-pressed:bg-primary data-pressed:text-primary-foreground"
+              >
+                {t(b === "gross" ? "chartGross" : "chartNet")}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          <div className="flex items-center gap-2">
+            <Select
+              items={sortItems}
+              value={sort}
+              onValueChange={(v) => {
+                if (v)
+                  update((s) => {
+                    s.view.sort = v;
+                  });
+              }}
+            >
+              <SelectTrigger size="sm" aria-label={t("sortCustom")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SORT_MODES.map((m) => (
+                  <SelectItem key={m} value={m}>
+                    {sortItems[m]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label={t("exportChart")}
+                title={t("exportChart")}
+                className="flex size-8 items-center justify-center rounded-lg border border-input bg-input/30 text-muted-foreground hover:bg-input/60 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                <ImageDownIcon className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => void exportChart("png")}>
+                  {t("exportPng")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void exportChart("svg")}>
+                  {t("exportSvg")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
+        {chartBasis === "net" && (
+          <p className="-mt-2 text-xs text-muted-foreground">{t("chartNetHint")}</p>
+        )}
 
         <DndContext
           sensors={sensors}

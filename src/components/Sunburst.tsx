@@ -47,7 +47,9 @@ export interface Sector {
   r1: number;
 }
 
-const SIZE = 320;
+/** Side length of the chart's viewBox. */
+export const SUNBURST_SIZE = 320;
+const SIZE = SUNBURST_SIZE;
 const C = SIZE / 2;
 const R_HOLE = 84;
 const R_SPLIT = 113;
@@ -101,7 +103,7 @@ export function roundedSector({ f0, f1, r0, r1 }: Sector): { d: string; stroke: 
   };
 }
 
-function layout(groups: SunburstGroup[]): Sector[] {
+export function layout(groups: SunburstGroup[]): Sector[] {
   const sectors: Sector[] = [];
   let f = 0;
   for (const g of groups) {
@@ -139,48 +141,101 @@ function prefersReducedMotion(): boolean {
   return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** Eases every sector towards its target; vanished sectors shrink to nothing first. */
+const isGroup = (s: Sector) => s.id === s.group;
+
+/**
+ * Where a removed sector closes: the end of the nearest surviving sector before
+ * it (sibling, or its group's start for a child), at that sector's target
+ * position. Edges of the vanishing sector then move in lockstep with their
+ * neighbours, so nothing overlaps on the way.
+ */
+function closingPoint(s: Sector, shown: Sector[], target: Map<string, Sector>): number {
+  const parentTarget = target.get(s.group);
+  if (!isGroup(s) && !parentTarget) {
+    const parent = shown.find((x) => x.id === s.group);
+    return parent ? closingPoint(parent, shown, target) : 0;
+  }
+  let best: Sector | undefined;
+  for (const x of shown) {
+    const sameLevel = isGroup(s) ? isGroup(x) : !isGroup(x) && x.group === s.group;
+    if (!sameLevel || x === s || !target.has(x.id) || x.f1 > s.f0 + EPSILON) continue;
+    if (!best || x.f1 > best.f1) best = x;
+  }
+  if (best) return target.get(best.id)?.f1 ?? 0;
+  return isGroup(s) ? 0 : (parentTarget?.f0 ?? 0);
+}
+
+/**
+ * Where an added sector opens: the current end of the nearest sector before it
+ * in the new layout that is already shown (sibling, or its group's start).
+ */
+function openingPoint(t: Sector, targets: Sector[], shown: Map<string, Sector>): number {
+  const parentShown = shown.get(t.group);
+  if (!isGroup(t) && !parentShown) {
+    const parent = targets.find((x) => x.id === t.group);
+    return parent ? openingPoint(parent, targets, shown) : 0;
+  }
+  let edge = isGroup(t) ? 0 : (parentShown?.f0 ?? 0);
+  for (const x of targets) {
+    if (x === t) break;
+    const sameLevel = isGroup(t) ? isGroup(x) : !isGroup(x) && x.group === t.group;
+    const current = shown.get(x.id);
+    if (sameLevel && current) edge = current.f1;
+  }
+  return edge;
+}
+
+/**
+ * One animation frame: eases every sector towards its target. Removed sectors
+ * close up where their gap disappears, added ones open where their gap
+ * appears. Returns null once everything has arrived.
+ */
+export function easeSectors(shown: Sector[], target: Sector[]): Sector[] | null {
+  const byId = new Map(target.map((s) => [s.id, s]));
+  const shownById = new Map(shown.map((s) => [s.id, s]));
+  let moving = false;
+  const step = (from: number, to: number) => {
+    if (from === to) return to;
+    moving = true; // also for the final snap onto the target
+    const next = from + (to - from) * EASE;
+    return Math.abs(to - next) > EPSILON ? next : to;
+  };
+  const next: Sector[] = [];
+  for (const s of shown) {
+    const t = byId.get(s.id);
+    if (t) {
+      if (t.color !== s.color) moving = true;
+      next.push({
+        ...t,
+        f0: step(s.f0, t.f0),
+        f1: step(s.f1, t.f1),
+        r0: step(s.r0, t.r0),
+        r1: step(s.r1, t.r1),
+      });
+    } else if (s.f1 - s.f0 > EPSILON) {
+      // Removed: keep its own colour while closing up (dropped once closed).
+      moving = true;
+      const at = closingPoint(s, shown, byId);
+      next.push({ ...s, f0: step(s.f0, at), f1: step(s.f1, at) });
+    }
+  }
+  for (const t of target) {
+    if (shownById.has(t.id)) continue;
+    moving = true;
+    const at = openingPoint(t, target, shownById);
+    next.push({ ...t, f0: step(at, t.f0), f1: step(at, t.f1) });
+  }
+  return moving || next.length !== shown.length ? next : null;
+}
+
 function useEasedSectors(target: Sector[]): Sector[] {
   const [shown, setShown] = useState(target);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       if (prefersReducedMotion()) return setShown(target);
-      const byId = new Map(target.map((s) => [s.id, s]));
-      let moving = false;
-      const step = (from: number, to: number) => {
-        const next = from + (to - from) * EASE;
-        if (Math.abs(to - next) > EPSILON) {
-          moving = true;
-          return next;
-        }
-        return to;
-      };
-      const next: Sector[] = [];
-      for (const s of shown) {
-        const t = byId.get(s.id);
-        if (t) {
-          if (t.color !== s.color) moving = true;
-          next.push({
-            ...t,
-            f0: step(s.f0, t.f0),
-            f1: step(s.f1, t.f1),
-            r0: step(s.r0, t.r0),
-            r1: step(s.r1, t.r1),
-          });
-          byId.delete(s.id);
-        } else if (s.f1 - s.f0 > EPSILON) {
-          // Removed: collapse onto its midpoint, keeping its own colour.
-          const mid = (s.f0 + s.f1) / 2;
-          next.push({ ...s, f0: step(s.f0, mid), f1: step(s.f1, mid) });
-        }
-      }
-      // New sectors grow from their start position.
-      for (const t of byId.values()) {
-        moving = true;
-        next.push({ ...t, f1: t.f0 + (t.f1 - t.f0) * EASE });
-      }
-      if (moving || next.length !== shown.length) setShown(next);
+      const next = easeSectors(shown, target);
+      if (next) setShown(next);
     });
     return () => cancelAnimationFrame(frame);
   }, [shown, target]);

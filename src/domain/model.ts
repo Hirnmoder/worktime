@@ -1,13 +1,45 @@
 import { z } from "zod";
+import { LOCALES } from "@/i18n/locales";
 import { GERMAN_STATES, REGIONS, type GermanState, type RegionId } from "./holidays";
 
 export { GERMAN_STATES, type GermanState };
 import { standardWeek } from "./workweek";
 
-/** Bump when the persisted/exported shape changes; add a migration in parseAppState. */
+/**
+ * Version of the persisted/exported/shared data shape. While WorkTime is in
+ * development the shape may change freely; once data is out in the wild, bump
+ * this on every change and register a migration in MIGRATIONS.
+ */
 export const DATA_VERSION = 1;
 
-export const LANGUAGES = ["en", "de"] as const;
+/** Migrations by the version they upgrade *from* (data of version v → v + 1). */
+const MIGRATIONS: Record<number, (data: unknown) => unknown> = {};
+
+/** Upgrades data of an older version step by step to DATA_VERSION. */
+export function migrateAppState(data: unknown, fromVersion: number): unknown {
+  let current = data;
+  for (let v = fromVersion; v < DATA_VERSION; v++) {
+    const migrate = MIGRATIONS[v];
+    if (!migrate) throw new Error(`No migration from data version ${v}.`);
+    current = migrate(current);
+  }
+  return current;
+}
+
+/** UI languages (each has a file in src/i18n/locales). */
+export const LANGUAGES = [
+  "en",
+  "de",
+  "fr",
+  "es",
+  "it",
+  "pt",
+  "nl",
+  "da",
+  "sv",
+  "nb",
+  "fi",
+] as const;
 export const TIMEFRAMES = ["day", "week", "month", "year"] as const;
 export const FREQUENCIES = ["weekly", "monthly", "quarterly", "yearly"] as const;
 /** Slices of the salary, in default display order. */
@@ -20,6 +52,8 @@ export const SLICE_GROUPS = [
   "free",
 ] as const;
 export const SORT_MODES = ["custom", "shareDesc", "shareAsc"] as const;
+/** What the breakdown chart's full circle is: gross pay (with taxes) or net pay (without). */
+export const CHART_BASES = ["gross", "net"] as const;
 /** Input sections that can be collapsed to a summary badge. */
 export const COLLAPSIBLE_SECTIONS = ["settings", "time", "earnings", "expenses"] as const;
 /** Unit of the manual taxes & social security figure: share of gross or yearly amount. */
@@ -46,21 +80,13 @@ export type Timeframe = (typeof TIMEFRAMES)[number];
 export type Frequency = (typeof FREQUENCIES)[number];
 export type SliceGroup = (typeof SLICE_GROUPS)[number];
 export type SortMode = (typeof SORT_MODES)[number];
+export type ChartBasis = (typeof CHART_BASES)[number];
 export type TaxUnit = (typeof TAX_UNITS)[number];
 export type FilingStatus = (typeof FILING_STATUSES)[number];
 export type HealthInsurance = (typeof HEALTH_INSURANCES)[number];
 export type DeductionCategory = (typeof DEDUCTION_CATEGORIES)[number];
 
 const amount = z.number().min(0);
-
-/** Data saved before per-weekday hours stored `hoursPerDay` + `daysPerWeek`. */
-function migrateLegacyWeek(input: unknown): unknown {
-  if (typeof input !== "object" || input === null || "weekHours" in input) return input;
-  const legacy = input as { hoursPerDay?: unknown; daysPerWeek?: unknown };
-  if (typeof legacy.hoursPerDay !== "number" || typeof legacy.daysPerWeek !== "number")
-    return input;
-  return { ...input, weekHours: standardWeek(legacy.daysPerWeek, legacy.hoursPerDay) };
-}
 
 const recurringItemSchema = z.object({
   id: z.string(),
@@ -86,7 +112,7 @@ const deductibleItemSchema = recurringItemSchema.extend({
 /** Inputs for the German annual income tax assessment and employee social security. */
 const germanTaxSchema = z.object({
   /** Federal state: church tax rate, Saxony care insurance rule, 2024 east pension ceiling. */
-  state: z.enum(GERMAN_STATES).default("NW"),
+  state: z.enum(GERMAN_STATES),
   filing: z.enum(FILING_STATUSES),
   /** Wage tax class; only affects monthly withholding, not the annual assessment. */
   taxClass: z.number().int().min(1).max(5),
@@ -130,26 +156,23 @@ export const appStateSchema = z.object({
     year: z.number().int().min(1900).max(2200),
     language: z.enum(LANGUAGES),
   }),
-  time: z.preprocess(
-    migrateLegacyWeek,
-    z.object({
-      region: z.enum(REGIONS),
-      /** Hours per weekday, index 0 = Sunday … 6 = Saturday; null = day off. */
-      weekHours: z
-        .array(z.number().min(0).max(24).nullable())
-        .length(7)
-        .refine((w) => w.some((h) => h !== null), "At least one work day is required"),
-      vacationDays: amount,
-      /** Holiday count used when region is OTHER. */
-      manualHolidays: amount,
-      /** Manual values for unlinked sliders; null = linked (calculated). */
-      overrides: z.object({
-        publicHolidays: amount.nullable(),
-        weekendDays: amount.nullable(),
-        workDaysPerYear: amount.nullable(),
-      }),
+  time: z.object({
+    region: z.enum(REGIONS),
+    /** Hours per weekday, index 0 = Sunday … 6 = Saturday; null = day off. */
+    weekHours: z
+      .array(z.number().min(0).max(24).nullable())
+      .length(7)
+      .refine((w) => w.some((h) => h !== null), "At least one work day is required"),
+    vacationDays: amount,
+    /** Holiday count used when region is OTHER. */
+    manualHolidays: amount,
+    /** Manual values for unlinked sliders; null = linked (calculated). */
+    overrides: z.object({
+      publicHolidays: amount.nullable(),
+      weekendDays: amount.nullable(),
+      workDaysPerYear: amount.nullable(),
     }),
-  ),
+  }),
   money: z.object({
     /** Annual gross base salary, without bonus. */
     yearlyGross: amount,
@@ -158,12 +181,12 @@ export const appStateSchema = z.object({
     /** Taxes and social security in percent of gross (unit "percent"). */
     taxRate: z.number().min(0).max(100),
     /** Fixed yearly taxes and social security (unit "amount"). */
-    taxAmount: amount.default(0),
-    taxUnit: z.enum(TAX_UNITS).default("percent"),
+    taxAmount: amount,
+    taxUnit: z.enum(TAX_UNITS),
     /** Calculate taxes with the German system instead of the manual figure. */
-    taxAuto: z.boolean().default(false),
+    taxAuto: z.boolean(),
     /** Settings of the German calculation; null until first configured. */
-    germanTax: germanTaxSchema.nullable().default(null),
+    germanTax: germanTaxSchema.nullable(),
     withBonus: z.boolean(),
     showNet: z.boolean(),
   }),
@@ -171,15 +194,16 @@ export const appStateSchema = z.object({
     recurring: z.array(recurringItemSchema),
     oneOff: z.array(oneOffItemSchema),
     savings: z.array(recurringItemSchema),
-    deductible: z.array(deductibleItemSchema).default([]),
+    deductible: z.array(deductibleItemSchema),
   }),
   view: z.object({
     timeframe: z.enum(TIMEFRAMES),
     /** Custom order of the breakdown groups (used when sort is "custom"). */
-    groupOrder: z.array(z.enum(SLICE_GROUPS)).default([...SLICE_GROUPS]),
-    sort: z.enum(SORT_MODES).default("custom"),
+    groupOrder: z.array(z.enum(SLICE_GROUPS)),
+    sort: z.enum(SORT_MODES),
+    chartBasis: z.enum(CHART_BASES),
     /** Input sections currently collapsed to their summary badge. */
-    collapsed: z.array(z.enum(COLLAPSIBLE_SECTIONS)).default([]),
+    collapsed: z.array(z.enum(COLLAPSIBLE_SECTIONS)),
   }),
 });
 
@@ -202,28 +226,14 @@ function defaultRegion(locale: string): RegionId {
   return "OTHER";
 }
 
-const SAMPLE_NAMES = {
-  en: {
-    rent: "Rent",
-    groceries: "Groceries",
-    insurance: "Insurance",
-    subscriptions: "Subscriptions",
-    phone: "Smartphone",
-    car: "Car",
-    etf: "ETF savings plan",
-    emergency: "Emergency fund",
-  },
-  de: {
-    rent: "Miete",
-    groceries: "Lebensmittel",
-    insurance: "Versicherungen",
-    subscriptions: "Abos",
-    phone: "Smartphone",
-    car: "Auto",
-    etf: "ETF-Sparplan",
-    emergency: "Notgroschen",
-  },
-} as const;
+/** Browser tags that map to another supported language (Norwegian → Bokmål). */
+const LANGUAGE_ALIASES: Record<string, Language> = { no: "nb", nn: "nb" };
+
+/** The supported UI language of a BCP 47 tag ("fr-CA" → "fr"), if any. */
+export function languageOf(tag: string): Language | undefined {
+  const base = tag.toLowerCase().split("-")[0];
+  return LANGUAGES.find((l) => l === base) ?? LANGUAGE_ALIASES[base];
+}
 
 /**
  * The browser's preferred locale: the first of `navigator.languages` in a
@@ -236,11 +246,7 @@ export function preferredLocale(
       ? navigator.languages
       : [navigator.language],
 ): string {
-  return (
-    languages.find((l) => LANGUAGES.some((lang) => l.toLowerCase().startsWith(lang))) ??
-    languages[0] ??
-    "en"
-  );
+  return languages.find((l) => languageOf(l) !== undefined) ?? languages[0] ?? "en";
 }
 
 /** The German state of a holiday region ("DE-BY" → "BY"), or undefined outside Germany. */
@@ -264,9 +270,9 @@ export function createDefaultState(
   /** Overrides the language derived from `locale` (e.g. keep the UI language on reset). */
   languageOverride?: Language,
 ): AppState {
-  const language: Language = languageOverride ?? (/^de/i.test(locale) ? "de" : "en");
+  const language: Language = languageOverride ?? languageOf(locale) ?? "en";
   const region = defaultRegion(locale);
-  const n = SAMPLE_NAMES[language];
+  const n = LOCALES[language].samples;
   return {
     settings: {
       currency: "EUR",
@@ -312,6 +318,7 @@ export function createDefaultState(
       timeframe: "year",
       groupOrder: [...SLICE_GROUPS],
       sort: "custom",
+      chartBasis: "gross",
       // Currency, year and language rarely change; start with them tucked away.
       collapsed: ["settings"],
     },
@@ -320,27 +327,5 @@ export function createDefaultState(
 
 /** Validates unknown data (from storage or an import) into the current state shape. */
 export function parseAppState(input: unknown): AppState {
-  return appStateSchema.parse(migrateDeductions(input));
-}
-
-/**
- * Deductions used to live in the German tax settings as yearly amounts; they are
- * now the expense list `expenses.deductible`.
- */
-function migrateDeductions(input: unknown): unknown {
-  if (typeof input !== "object" || input === null) return input;
-  const data = input as {
-    money?: { germanTax?: { deductions?: unknown } | null };
-    expenses?: { deductible?: unknown };
-  };
-  const legacy = data.money?.germanTax?.deductions;
-  if (!Array.isArray(legacy) || data.expenses === undefined || data.expenses.deductible)
-    return input;
-  return {
-    ...data,
-    expenses: {
-      ...data.expenses,
-      deductible: legacy.map((d: object) => ({ frequency: "yearly", ...d })),
-    },
-  };
+  return appStateSchema.parse(input);
 }
