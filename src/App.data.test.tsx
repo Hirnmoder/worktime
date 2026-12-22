@@ -55,7 +55,7 @@ describe("user data", () => {
       await user.dblClick(slider(name));
       await user.keyboard("{Enter}");
       expect(within(slider(name)).queryByRole("textbox")).not.toBeInTheDocument();
-      expect(now("Per year")).toBe(64_000);
+      expect(now("Per year")).toBe(60_000);
     },
   );
 

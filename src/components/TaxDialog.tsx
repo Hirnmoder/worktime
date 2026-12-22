@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { germanTaxFor, rateForTaxes, yearlyGrossTotal } from "@/domain/compute";
+import { germanTaxFor, rateForTaxes, yearlyEarnings } from "@/domain/compute";
 import { TAX_COMPONENTS, churchTaxRate } from "@/domain/germanTax";
 import {
   DISABILITY_DEGREES,
@@ -151,7 +151,7 @@ export function TaxDialog({
   const { year, currency } = state.settings;
   const m = state.money;
   const g = m.germanTax ?? initialGermanTax(state);
-  const gross = yearlyGrossTotal(state);
+  const gross = yearlyEarnings(state);
   const result = germanTaxFor(state, time, gross);
   const social = result.params.social;
   const auto = m.taxAuto;

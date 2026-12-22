@@ -11,6 +11,7 @@ import { encodeSharedState } from "./domain/sharing";
 const initial = () => {
   const s = createDefaultState("en-US", new Date("2026-06-01T12:00:00Z"));
   s.view.collapsed = [];
+  s.money.withBonus = true;
   return s;
 };
 
@@ -50,6 +51,19 @@ describe("App", () => {
     }
     expect(now("Work days per year")).toBe(235);
     expect(now("Per year")).toBe(64_000); // 60k base + 4k bonus
+  });
+
+  it("starts without the bonus in the pay figures, but with it in taxes and chart", async () => {
+    render(<App initial={createDefaultState("en-US", new Date("2026-06-01T12:00:00Z"))} />);
+    const chartTotal = () => screen.getAllByText("€64,000");
+    expect(now("Per year")).toBe(60_000);
+    expect(within(slider("Taxes & social security")).getByText("€24,320 / year")).toBeVisible();
+    expect(chartTotal()).toHaveLength(1);
+
+    await userEvent.setup().click(screen.getByRole("switch", { name: "With bonus" }));
+    expect(now("Per year")).toBe(64_000);
+    expect(within(slider("Taxes & social security")).getByText("€24,320 / year")).toBeVisible();
+    expect(chartTotal()).toHaveLength(1);
   });
 
   it("propagates a typed yearly salary to all linked money sliders", async () => {

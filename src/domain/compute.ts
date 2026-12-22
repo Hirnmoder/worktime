@@ -146,10 +146,9 @@ export function periodsPerYear(period: PayPeriod | Timeframe, time: TimeFigures)
   }
 }
 
-/** Yearly gross including the bonus if the bonus toggle is on. */
-export function yearlyGrossTotal(state: AppState): number {
-  const m = state.money;
-  return m.yearlyGross + (m.withBonus ? m.bonus : 0);
+/** Everything earned in the year, always including the bonus: the basis of taxes and chart. */
+export function yearlyEarnings(state: AppState): number {
+  return state.money.yearlyGross + state.money.bonus;
 }
 
 /** German taxes & social security for a yearly gross (defaults if not configured yet). */
@@ -181,12 +180,12 @@ export function yearlyDeductible(state: AppState): number {
  * rough stand-in for a tax system (the rate usually includes social security,
  * which deductions do not actually reduce).
  */
-export function manualTaxBase(state: AppState, basis = yearlyGrossTotal(state)): number {
+export function manualTaxBase(state: AppState, basis = yearlyEarnings(state)): number {
   return Math.max(0, basis - yearlyDeductible(state));
 }
 
 /** The manual rate in % that results in `taxes` for `basis` (inverse of the % mode). */
-export function rateForTaxes(state: AppState, taxes: number, basis = yearlyGrossTotal(state)) {
+export function rateForTaxes(state: AppState, taxes: number, basis = yearlyEarnings(state)) {
   const base = manualTaxBase(state, basis);
   return base > 0 ? Math.min(100, (taxes / base) * 100) : 0;
 }
@@ -195,7 +194,7 @@ export function rateForTaxes(state: AppState, taxes: number, basis = yearlyGross
 export function yearlyTaxes(
   state: AppState,
   time: TimeFigures,
-  basis = yearlyGrossTotal(state),
+  basis = yearlyEarnings(state),
 ): number {
   const m = state.money;
   if (m.taxAuto) return germanTaxFor(state, time, basis).total;
@@ -205,8 +204,9 @@ export function yearlyTaxes(
 
 /** Yearly amount as currently displayed (gross or net, with or without bonus). */
 export function yearlyDisplayed(state: AppState, time: TimeFigures): number {
-  const basis = yearlyGrossTotal(state);
-  return state.money.showNet ? basis - yearlyTaxes(state, time, basis) : basis;
+  const m = state.money;
+  const basis = m.yearlyGross + (m.withBonus ? m.bonus : 0);
+  return m.showNet ? basis - yearlyTaxes(state, time, basis) : basis;
 }
 
 /** Pay per period; NaN ("not available") when there is no work time to divide by. */
@@ -307,7 +307,7 @@ export interface Slice {
   component?: TaxComponent;
   /** Yearly amount. */
   yearly: number;
-  /** Share of the basis (yearly gross incl. bonus if toggled). */
+  /** Share of the breakdown's basis. */
   share: number;
   /** Cumulative share at the end of this slice, in display order. */
   cumulativeEnd: number;
@@ -324,7 +324,7 @@ export interface GroupTotal {
 
 export interface Breakdown {
   /**
-   * The 100 % of the chart: yearly gross incl. bonus if toggled, or the net pay
+   * The 100 % of the chart: all earnings of the year (incl. bonus), or the net pay
    * (gross − taxes) when the chart basis is "net".
    */
   basis: number;
@@ -355,7 +355,7 @@ export function normalizeGroupOrder(order: readonly string[]): SliceGroup[] {
 export function computeBreakdown(state: AppState, time: TimeFigures): Breakdown {
   const { year } = state.settings;
   const { sort } = state.view;
-  const gross = yearlyGrossTotal(state);
+  const gross = yearlyEarnings(state);
   const german = state.money.taxAuto ? germanTaxFor(state, time, gross) : null;
   const taxes = german ? german.total : yearlyTaxes(state, time, gross);
   const net = gross - taxes;

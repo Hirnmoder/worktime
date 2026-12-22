@@ -209,6 +209,7 @@ export const appStateSchema = z.object({
     taxAuto: z.boolean(),
     /** Settings of the German calculation; null until first configured. */
     germanTax: germanTaxSchema.nullable(),
+    /** Whether the pay figures include the bonus; taxes and the chart always do. */
     withBonus: z.boolean(),
     showNet: z.boolean(),
   }),
@@ -316,7 +317,7 @@ export function createDefaultState(
       taxUnit: "percent",
       taxAuto: false,
       germanTax: null,
-      withBonus: true,
+      withBonus: false,
       showNet: false,
     },
     expenses: {

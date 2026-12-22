@@ -49,6 +49,7 @@ const days = (region: RegionId, year: number) =>
 function state(patch: (s: AppState) => void = () => {}): AppState {
   const s = createDefaultState("de-DE", new Date("2026-06-01"));
   s.time.region = "DE-NW";
+  s.money.withBonus = true;
   patch(s);
   return s;
 }
@@ -305,6 +306,23 @@ describe("breakdown", () => {
     const recurring = (b: typeof gross) => b.groups.find((g) => g.group === "recurring");
     expect(recurring(net)?.yearly).toBeCloseTo(recurring(gross)?.yearly ?? 0, 6);
     expect(recurring(net)?.share).toBeCloseTo((recurring(gross)?.yearly ?? 0) / net.basis, 9);
+  });
+
+  it.each([
+    { taxAuto: false, chartBasis: "gross" },
+    { taxAuto: true, chartBasis: "gross" },
+    { taxAuto: false, chartBasis: "net" },
+    { taxAuto: true, chartBasis: "net" },
+  ] as const)("covers all earnings whatever the bonus switch says: %o", (options) => {
+    const s = state((x) => {
+      x.view.chartBasis = options.chartBasis;
+      x.money.taxAuto = options.taxAuto;
+    });
+    const withBonus = breakdownOf(s);
+    s.money.withBonus = false;
+    const without = breakdownOf(s);
+    expect(without).toEqual(withBonus);
+    expect(without.net + yearlyTaxes(s, computeTime(s))).toBeCloseTo(64_000, 6);
   });
 
   it("nests children inside their group's cumulative range", () => {

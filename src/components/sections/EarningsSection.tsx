@@ -10,7 +10,7 @@ import {
   rateForTaxes,
   yearlyDeductible,
   yearlyGrossFor,
-  yearlyGrossTotal,
+  yearlyEarnings,
   yearlyTaxes,
   type PayPeriod,
 } from "@/domain/compute";
@@ -62,7 +62,8 @@ export function EarningsSection() {
   const m = state.money;
   const [taxDialogOpen, setTaxDialogOpen] = useState(false);
 
-  const basis = yearlyGrossTotal(state);
+  // Taxes are due on everything earned, whether or not the pay figures show the bonus.
+  const basis = yearlyEarnings(state);
   const taxes = yearlyTaxes(state, time, basis);
   const taxMax = Math.max(1, basis);
   const percentUnit = m.taxUnit === "percent";
@@ -216,7 +217,7 @@ export function EarningsSection() {
         <SliderBox
           label={t("taxRate")}
           value={percentUnit ? taxPercent : taxes}
-          // Neutral bounds: 0–100 % or 0 up to the gross pay (incl. bonus if toggled).
+          // Neutral bounds: 0–100 % or 0 up to the total earnings.
           max={percentUnit ? 100 : taxMax}
           hardMax={percentUnit ? 100 : taxMax}
           step={percentUnit ? 0.5 : niceStep(taxMax / 300)}
