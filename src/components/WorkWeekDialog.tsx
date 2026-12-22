@@ -64,7 +64,12 @@ export function WorkWeekDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent closeIcon={<CheckIcon />} closeLabel={t("done")} className="sm:max-w-2xl">
+      <DialogContent
+        closeIcon={<CheckIcon />}
+        closeLabel={t("done")}
+        className="sm:max-w-2xl"
+        style={{ "--accent": accent } as React.CSSProperties}
+      >
         <DialogHeader>
           <DialogTitle>{t("workWeek")}</DialogTitle>
           <DialogDescription>{t("workWeekDescription")}</DialogDescription>
@@ -77,7 +82,6 @@ export function WorkWeekDialog({
             return (
               <div
                 key={wd}
-                style={{ "--accent": accent } as React.CSSProperties}
                 className={cn(
                   "flex flex-col items-center gap-2 rounded-xl border p-2 transition-colors",
                   on

@@ -45,7 +45,7 @@ function DialogContent({
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
-  /** Replaces the ✕ (e.g. a checkmark where every change applies immediately). */
+  /** Replaces the ✕ (e.g. a checkmark where every change applies immediately), as a round button in the `--accent` colour. */
   closeIcon?: React.ReactNode;
   closeLabel?: string;
 }) {
@@ -64,7 +64,17 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            render={<Button variant="ghost" className="absolute top-2 right-2" size="icon-sm" />}
+            render={
+              closeIcon ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="absolute top-3 right-3 rounded-full bg-[color-mix(in_oklch,var(--accent)_20%,transparent)] text-(--accent) hover:bg-[color-mix(in_oklch,var(--accent)_35%,transparent)] hover:text-(--accent) dark:hover:bg-[color-mix(in_oklch,var(--accent)_35%,transparent)]"
+                />
+              ) : (
+                <Button variant="ghost" className="absolute top-2 right-2" size="icon-sm" />
+              )
+            }
           >
             {closeIcon ?? <XIcon />}
             <span className="sr-only">{closeLabel}</span>
