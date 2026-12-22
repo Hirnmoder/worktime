@@ -93,12 +93,12 @@ describe("user data", () => {
       return view;
     }
 
-    it("keeps the user's own data on reset", async () => {
+    it("keeps the user's own data when choosing a preset", async () => {
       await openPreview();
       const user = userEvent.setup();
-      await user.click(screen.getByRole("button", { name: "Reset" }));
+      await user.click(screen.getByRole("button", { name: "Presets" }));
       const dialog = await screen.findByRole("dialog");
-      await user.click(within(dialog).getByRole("button", { name: "Reset" }));
+      await user.click(within(dialog).getByRole("button", { name: "Replace data" }));
       expect(now("Base salary (gross)")).toBe(60_000);
       await autosave();
       expect(stored().earnings[0].yearlyGross).toBe(77_000);
@@ -123,6 +123,64 @@ describe("user data", () => {
       render(<App initial={loadInitialState().state} />);
       expect(screen.queryByText(/viewing shared data/)).not.toBeInTheDocument();
       expect(now("Base salary (gross)")).toBe(77_000);
+    });
+  });
+
+  describe("the hint about example data", () => {
+    const open = () => {
+      const { state, corrupt, sample } = loadInitialState();
+      return render(<App initial={state} corrupt={corrupt} sample={sample} />);
+    };
+    const hint = () => screen.queryByText(/These are example figures/);
+
+    it("shows on the first visit and after a reload, until it is dismissed", async () => {
+      const first = open();
+      expect(hint()).toBeInTheDocument();
+      await autosave();
+      first.unmount();
+
+      const second = open();
+      await userEvent.setup().click(screen.getByRole("button", { name: "Got it" }));
+      expect(hint()).not.toBeInTheDocument();
+      second.unmount();
+
+      open();
+      expect(hint()).not.toBeInTheDocument();
+    });
+
+    it("leads to the presets and disappears with the choice", async () => {
+      open();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Choose a preset" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      await user.click(dialog.getByRole("radio", { name: "Start blank" }));
+      await user.click(dialog.getByRole("button", { name: "Replace data" }));
+      expect(hint()).not.toBeInTheDocument();
+      expect(now("Per year")).toBe(0);
+    });
+
+    it("does not show to users who already have data", () => {
+      store(initial(77_000));
+      open();
+      expect(hint()).not.toBeInTheDocument();
+    });
+
+    it("waits while shared data is shown, and returns when that is discarded", async () => {
+      window.location.hash = `s=${await encodeSharedState(initial(96_000))}`;
+      open();
+      await screen.findByText(/viewing shared data/);
+      expect(hint()).not.toBeInTheDocument();
+      await userEvent.setup().click(screen.getByRole("button", { name: "Discard" }));
+      expect(hint()).toBeInTheDocument();
+    });
+
+    it("is gone once shared data is kept", async () => {
+      window.location.hash = `s=${await encodeSharedState(initial(96_000))}`;
+      open();
+      await screen.findByText(/viewing shared data/);
+      await userEvent.setup().click(screen.getByRole("button", { name: "Keep as my data" }));
+      expect(hint()).not.toBeInTheDocument();
+      expect(localStorage.getItem("worktime:sample")).toBeNull();
     });
   });
 

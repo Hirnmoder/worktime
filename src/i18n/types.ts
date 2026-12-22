@@ -5,7 +5,7 @@ export type MessageKey = keyof typeof messages;
 export type Messages = Record<MessageKey, string>;
 export type HolidayKey = keyof typeof holidays;
 
-/** Names of the sample entries a new user starts with. */
+/** Names of the entries in the examples. */
 export interface SampleNames {
   rent: string;
   groceries: string;
@@ -15,6 +15,11 @@ export interface SampleNames {
   car: string;
   etf: string;
   emergency: string;
+  vacation: string;
+  transport: string;
+  laptop: string;
+  /** Swiss private pension (Säule 3a). */
+  pillar3a: string;
 }
 
 /** Everything language-specific: UI strings, holiday and region names, sample data. */

@@ -18,8 +18,8 @@ export const LEGAL = {
     "The Docker image serves the app with nginx (BSD-2-Clause license) on Alpine Linux; their license files are part of the image. The app is built with Node.js and npm.",
   licensesLoading: "Loading…",
   licensesFailed: "The license list could not be loaded.",
-  licenseNoText: "This package ships no license file; see its homepage.",
+  licenseNoText: "This package comes without a license file; see its homepage.",
   disclaimerTitle: "Not legally binding.",
   disclaimer:
-    "All figures, tax and social security calculations are rough estimates without any guarantee of accuracy or completeness and are no tax, legal or financial advice. WorkTime is just a playful visualisation tool. All data stays in this browser.",
+    "All figures, including the tax and social security calculations, are rough estimates without any guarantee of accuracy or completeness. They are not tax, legal or financial advice. WorkTime is just a playful visualization tool. All data stays in this browser.",
 } as const;

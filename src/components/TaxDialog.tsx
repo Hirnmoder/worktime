@@ -20,9 +20,11 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   assessedCount,
+  childBenefit,
   earningGross,
   germanAssessment,
   germanTaxesOf,
+  hasChildBenefit,
   isChargedMinijob,
   minijobMonthlyPay,
   setTaxAuto,
@@ -39,6 +41,7 @@ import {
   GERMAN_STATES,
   HEALTH_INSURANCES,
   initialGermanTax,
+  newEarning,
   type AppState,
   type Earning,
   type FilingStatus,
@@ -47,7 +50,8 @@ import {
 } from "@/domain/model";
 import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/messages";
-import { NBSP, formatMoney, formatNumber, formatPercent } from "@/lib/format";
+import { formatMoney, formatNumber, formatPercent } from "@/lib/format";
+import { NBSP } from "@/lib/typography";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/state/store";
 import { DeductibleTable, DeductibleTaxNote, addDeductible } from "./DeductibleTable";
@@ -152,7 +156,7 @@ function Row({
         strong && "mt-1 border-t pt-1.5 font-semibold",
       )}
     >
-      <span className={cn(!strong && "text-muted-foreground")}>
+      <span className={cn("min-w-0 wrap-anywhere", !strong && "text-muted-foreground")}>
         {sign && <span className="inline-block w-4 font-mono">{sign}</span>}
         {label}
         {info && <InfoPopover label={`${t("showDetails")}: ${label}`}>{info}</InfoPopover>}
@@ -228,10 +232,9 @@ export function TaxDialog({
   // Statutory figures are euros; the user's own amounts use the selected currency.
   const eur = (v: number) => formatMoney(v, "EUR", locale, 0);
   const money = (v: number) => formatMoney(v, currency, locale, 0);
-  const pct = (v: number) => `${formatNumber(v, locale, 2, true, 0)}${NBSP}%`;
-
+  const pct = (v: number) => formatPercent(v / 100, locale, 2, 0);
   /** Share as a percentage with up to three decimals, so the parts add up visibly. */
-  const rate = (v: number) => `${formatNumber(v * 100, locale, 3, true, 0)}${NBSP}%`;
+  const rate = (v: number) => formatPercent(v, locale, 3, 0);
 
   const set = (fn: (g: GermanTaxSettings) => void) =>
     update((s) => {
@@ -256,7 +259,7 @@ export function TaxDialog({
       <DialogContent
         closeIcon={<CheckIcon />}
         closeLabel={t("done")}
-        className={isMinijob ? "sm:max-w-xl" : "sm:max-w-4xl"}
+        className={isMinijob ? "sm:max-w-xl" : "sm:max-w-4xl lg:max-w-[min(72rem,calc(100%-2rem))]"}
         style={{ "--accent": accent } as CSSProperties}
       >
         <DialogHeader>
@@ -275,16 +278,24 @@ export function TaxDialog({
           )}
         </DialogHeader>
 
-        <Label className="flex w-fit items-center gap-2 text-sm">
-          <Switch
-            checked={auto}
-            onCheckedChange={(on: boolean) => update((s) => setTaxAuto(s, on))}
-          />
-          {t("taxAutomatic")}
-          {several && (
-            <span className="font-normal text-muted-foreground">({t("personalShared")})</span>
-          )}
-        </Label>
+        <div className="flex flex-col gap-1">
+          <Label className="flex w-fit items-center gap-2 text-sm">
+            <Switch
+              checked={auto}
+              aria-describedby="tax-automatic-hint"
+              onCheckedChange={(on: boolean) => update((s) => setTaxAuto(s, on))}
+            />
+            <span>
+              {t("taxAutomatic")}
+              {several && (
+                <span className="font-normal text-muted-foreground"> ({t("personalShared")})</span>
+              )}
+            </span>
+          </Label>
+          <p id="tax-automatic-hint" className="text-xs text-muted-foreground">
+            {t("taxAutomaticHint", { field: t("taxRate") })}
+          </p>
+        </div>
 
         {chargedMinijob && <p className="text-xs text-prime-yellow">{t("minijobCharged")}</p>}
 
@@ -410,7 +421,12 @@ export function TaxDialog({
                 />
               </Field>
               {g.hasChildren && (
-                <Field label={t("children")}>
+                <Field
+                  label={t("children")}
+                  hint={
+                    g.children > 0 && hasChildBenefit(state) ? t("childBenefitCounted") : undefined
+                  }
+                >
                   <NumberField
                     aria-label={t("children")}
                     value={g.children}
@@ -424,6 +440,18 @@ export function TaxDialog({
                     className="w-40"
                   />
                 </Field>
+              )}
+              {/* The assessment adds the benefit to the tax; as income it has to be counted, too. */}
+              {g.hasChildren && g.children > 0 && !hasChildBenefit(state) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-auto min-h-7 max-w-full self-end py-1 whitespace-normal"
+                  onClick={() => update((s) => void s.earnings.push(newEarning("childBenefit")))}
+                >
+                  <PlusIcon />
+                  {t("addChildBenefit", { amount: eur(childBenefit(state).monthly) })}
+                </Button>
               )}
               <Field label={t("churchTax")} hint={formatPercent(churchTaxRate(g.state), locale)}>
                 <Switch
@@ -809,9 +837,20 @@ export function TaxDialog({
                     {result.jointTaxableIncome !== null && (
                       <Row label={t("rowTaxableJoint")} value={money(result.jointTaxableIncome)} />
                     )}
-                    {result.childAllowanceUsed > 0 && (
+                    {parts.children.count > 0 && (
                       <Row
                         label={t("rowChildAllowance")}
+                        info={
+                          <PartsInfo
+                            parts={[]}
+                            note={t("infoChildNote", {
+                              amount: eur(parts.children.allowance),
+                              used: String(parts.children.withAllowance),
+                              count: String(parts.children.count),
+                            })}
+                            money={money}
+                          />
+                        }
                         value={money(result.childAllowanceUsed)}
                       />
                     )}
@@ -878,7 +917,7 @@ function MinijobPanel({
       <div className="flex flex-col gap-0.5 text-sm">
         <Row label={t("minijobLimit", { year: String(mini.paramsYear) })} value={limit} />
         <Row
-          label={`${t("taxPension")} · ${formatNumber(mini.pensionRate, locale, 2, true, 0)}${NBSP}%`}
+          label={`${t("taxPension")} · ${formatPercent(mini.pensionRate / 100, locale, 2, 0)}`}
           value={formatMoney(mini.pension, currency, locale, 0)}
         />
       </div>

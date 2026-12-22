@@ -251,6 +251,30 @@ describe("German taxes and social security", () => {
     expect(personal.taxableIncome).toBe(20_000 - 1_000 - 36);
   });
 
+  it("compares the child allowance with Kindergeld for each child", () => {
+    const of = (children: number, gross = 64_000) =>
+      computeGermanTax(input(gross, { hasChildren: true, children }));
+    const { tariff, childAllowance, childBenefit } = TAX_YEARS[2026];
+    const used = [1, 2, 3, 4, 5, 8].map((n) => of(n).parts.children.withAllowance);
+    // More children never cost an allowance that pays off for fewer.
+    expect(used).toEqual(used.toSorted((a, b) => a - b));
+    expect(used[0]).toBe(1);
+
+    const r = of(5);
+    const { withAllowance, count, allowance } = r.parts.children;
+    expect(count).toBe(5);
+    expect(allowance).toBe(childAllowance / 2);
+    expect(withAllowance).toBeGreaterThan(0);
+    expect(withAllowance).toBeLessThan(5);
+    expect(r.childAllowanceUsed).toBe(withAllowance * allowance);
+    // The count used is the cheapest one.
+    const taxWith = (n: number) =>
+      incomeTaxTariff(r.taxableIncome - n * allowance, tariff) + n * childBenefit * 6;
+    const best = Math.min(...[0, 1, 2, 3, 4, 5].map(taxWith));
+    expect(r.amounts.incomeTax).toBeCloseTo(best, 6);
+    expect(of(5, 150_000).parts.children.withAllowance).toBe(5);
+  });
+
   it("deducts more insurance where no employer contributes to it", () => {
     const deductions = [{ category: "insurance", yearly: 5_000 }] as const;
     const self = computeGermanTax(

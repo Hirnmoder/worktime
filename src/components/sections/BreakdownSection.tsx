@@ -46,7 +46,6 @@ import {
 import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/messages";
 import {
-  NBSP,
   formatDayRange,
   formatDuration,
   formatMoney,
@@ -54,6 +53,7 @@ import {
   formatPercent,
   moneyDecimals,
 } from "@/lib/format";
+import { NBSP } from "@/lib/typography";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/state/store";
 import { ACCENT, CHART_COLOR, CHART_DOT, Section, childShade, incomeColor } from "../Section";
@@ -144,15 +144,15 @@ export function BreakdownSection() {
   const timeFor = (share: number, cumulativeEnd: number): string => {
     switch (timeframe) {
       case "day":
-        return formatDuration(share * time.hoursPerDay, units);
+        return formatDuration(share * time.hoursPerDay, units, locale);
       case "week":
-        return formatDuration(share * time.hoursPerWeek, units);
+        return formatDuration(share * time.hoursPerWeek, units, locale);
       case "month": {
         // Below one work day, hours and minutes say more than "0.1 days".
         const days = (share * time.workDaysPerYear.value) / 12;
         return days >= 1
           ? `${formatNumber(days, locale, 1, true, 1)}${NBSP}${t("unitDays")}`
-          : formatDuration(days * time.hoursPerDay, units);
+          : formatDuration(days * time.hoursPerDay, units, locale);
       }
       case "year": {
         const start = Math.min(1, cumulativeEnd - share);
@@ -233,9 +233,9 @@ export function BreakdownSection() {
 
   const centerTop =
     timeframe === "day"
-      ? formatDuration(time.hoursPerDay, units)
+      ? formatDuration(time.hoursPerDay, units, locale)
       : timeframe === "week"
-        ? formatDuration(time.hoursPerWeek, units)
+        ? formatDuration(time.hoursPerWeek, units, locale)
         : timeframe === "month"
           ? `${formatNumber(time.workDaysPerYear.value / 12, locale, 1, true, 1)}${NBSP}${t("unitDays")}`
           : String(year);

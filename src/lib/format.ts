@@ -1,3 +1,5 @@
+import { MINUS, NBSP, typographyOf } from "./typography";
+
 /** Unit labels of a duration ("h", "min", "s"), from the UI language. */
 export interface DurationUnits {
   hours: string;
@@ -8,9 +10,11 @@ export interface DurationUnits {
 export interface Parts {
   value: string;
   unit?: string;
+  /** The unit stands before the value in this language ("€ 5"). */
+  unitFirst?: boolean;
 }
 
-/** ISO-like codes (3 letters) are formatted by Intl; anything else is shown verbatim as a unit. */
+/** ISO-like codes (3 letters) are known to Intl; anything else is shown verbatim as a unit. */
 function isCurrencyCode(currency: string): boolean {
   return /^[A-Z]{3}$/.test(currency);
 }
@@ -34,54 +38,53 @@ export function formatNumber(
   grouping = true,
   minDecimals = decimals,
 ): string {
+  const { group, groupFromFive } = typographyOf(locale);
   return numberFormat(locale, {
     minimumFractionDigits: Math.min(minDecimals, decimals),
     maximumFractionDigits: decimals,
-    useGrouping: grouping,
-  }).format(value);
+    useGrouping: grouping && (groupFromFive ? "min2" : "always"),
+    signDisplay: "negative", // no "−0"
+  })
+    .formatToParts(value)
+    .map((p) => (p.type === "group" ? group : p.type === "minusSign" ? MINUS : p.value))
+    .join("");
+}
+
+/** The symbol of a currency ("€"), its code if it has none ("CHF"), or the text as entered. */
+function currencyUnit(currency: string, locale: string): string {
+  const code = currency.trim().toUpperCase();
+  if (!isCurrencyCode(code)) return currency.trim();
+  const options = { style: "currency", currency: code, currencyDisplay: "narrowSymbol" } as const;
+  const parts = numberFormat(locale, options).formatToParts(0);
+  return parts.find((p) => p.type === "currency")?.value ?? code;
+}
+
+function placementOf(unit: string, locale: string) {
+  const { symbol, code } = typographyOf(locale);
+  const placement = isCurrencyCode(unit) ? code : symbol;
+  // Letters never touch the number: "$5", but "kr 5".
+  return /\p{L}$/u.test(unit) && !placement.space ? { ...placement, space: NBSP } : placement;
 }
 
 /** Money split into number and currency symbol, e.g. { value: "5,333", unit: "€" }. */
 export function moneyParts(value: number, currency: string, locale: string, decimals = 0): Parts {
-  const code = currency.trim().toUpperCase();
-  if (!isCurrencyCode(code)) {
-    return { value: formatNumber(value, locale, decimals), unit: currency.trim() || undefined };
-  }
-  const parts = numberFormat(locale, {
-    style: "currency",
-    currency: code,
-    currencyDisplay: "narrowSymbol",
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).formatToParts(value);
-  const unit = parts.find((p) => p.type === "currency")?.value;
-  const number = parts
-    .filter((p) => p.type !== "currency" && p.type !== "literal")
-    .map((p) => p.value)
-    .join("");
-  return { value: number, unit };
+  const unit = currencyUnit(currency, locale);
+  const number = formatNumber(value, locale, decimals);
+  if (!unit) return { value: number };
+  return placementOf(unit, locale).before
+    ? { value: number, unit, unitFirst: true }
+    : { value: number, unit };
 }
 
-function formatMoneyRaw(value: number, currency: string, locale: string, decimals = 0): string {
-  const code = currency.trim().toUpperCase();
-  if (!isCurrencyCode(code)) {
-    const unit = currency.trim();
-    return unit
-      ? `${formatNumber(value, locale, decimals)}${NBSP}${unit}`
-      : formatNumber(value, locale, decimals);
-  }
-  return numberFormat(locale, {
-    style: "currency",
-    currency: code,
-    currencyDisplay: "narrowSymbol",
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(value);
-}
-
-/** Money as one unbreakable string, e.g. "5.333 €" or "$64,000". */
+/** Money as one unbreakable string, set as usual in the language: "5.333 €" or "$64,000". */
 export function formatMoney(value: number, currency: string, locale: string, decimals = 0): string {
-  return nowrap(formatMoneyRaw(value, currency, locale, decimals));
+  const { value: number, unit } = moneyParts(value, currency, locale, decimals);
+  if (!unit) return number;
+  const { before, space } = placementOf(unit, locale);
+  if (!before) return number + space + unit;
+  if (typographyOf(locale).minusFirst && number.startsWith(MINUS))
+    return MINUS + unit + space + number.slice(MINUS.length);
+  return unit + space + number;
 }
 
 /** Sensible decimals for a money amount: fewer for big values, more for tiny per-second pay. */
@@ -93,45 +96,90 @@ export function moneyDecimals(value: number): number {
   return 4;
 }
 
-/** Non-breaking space: keeps numbers and their units on one line. */
-export const NBSP = "\u00a0";
-
-/** Replaces ordinary and thin spaces with non-breaking ones. */
-export function nowrap(text: string): string {
-  return text.replace(/ /g, NBSP).replace(/\u2009/g, "\u202f");
+/** A share as percentage, spaced as usual in the language: "37.5%" or "37,5 %". */
+export function formatPercent(
+  share: number,
+  locale: string,
+  decimals = 1,
+  minDecimals = decimals,
+): string {
+  const number = formatNumber(share * 100, locale, decimals, true, minDecimals);
+  return `${number}${typographyOf(locale).percent}%`;
 }
 
-export function formatPercent(share: number, locale: string, decimals = 1): string {
-  return `${formatNumber(share * 100, locale, decimals, true, decimals)}${NBSP}%`;
+/** A label and what it introduces: "Total: 5". */
+export function labelled(label: string, text: string, locale: string): string {
+  return `${label}${typographyOf(locale).colon ?? ":"}${NBSP}${text}`;
+}
+
+/** A number with a unit symbol such as h: "40 h". */
+export function withUnit(number: string, unit: string, locale: string): string {
+  return `${number}${typographyOf(locale).unit}${unit}`;
+}
+
+/** A count times an amount: "2 × €259". */
+export function formatProduct(count: number, amount: string, locale: string): string {
+  const { times } = typographyOf(locale);
+  return `${formatNumber(count, locale)}${times}×${times}${amount}`;
 }
 
 /**
  * Duration in hours, with the unit scale chosen by size so small values stay meaningful:
- * ≥ 1 h → "3 h 05 min" · ≥ 10 min → "32 min" · ≥ 1 min → "3 min 20 s" · ≥ 1 s → "35 s" · else "< 1 s".
+ * ≥ 1 h → "3 h 5 min" · ≥ 10 min → "32 min" · ≥ 1 min → "3 min 20 s" · ≥ 1 s → "35 s" · else "< 1 s".
  */
-export function formatDuration(hours: number, units: DurationUnits): string {
+export function formatDuration(hours: number, units: DurationUnits, locale: string): string {
   const seconds = Math.max(0, hours * 3600);
   const { hours: hUnit, minutes: mUnit, seconds: sUnit } = units;
-  const join = (...parts: string[]) => parts.join(NBSP);
-  if (seconds === 0) return join("0", mUnit);
-  if (seconds < 0.5) return join("<", "1", sUnit);
-  if (seconds < 60) return join(String(Math.round(seconds)), sUnit);
+  const { unit: space } = typographyOf(locale);
+  const pair = (value: number, unit: string) => `${value}${space}${unit}`;
+  if (seconds === 0) return pair(0, mUnit);
+  if (seconds < 0.5) return `<${NBSP}${pair(1, sUnit)}`;
+  if (seconds < 60) return pair(Math.round(seconds), sUnit);
   if (seconds < 600) {
     const total = Math.round(seconds);
-    const m = Math.floor(total / 60);
-    const sec = total % 60;
-    return sec === 0 ? join(String(m), mUnit) : join(String(m), mUnit, String(sec), sUnit);
+    const m = pair(Math.floor(total / 60), mUnit);
+    return total % 60 === 0 ? m : `${m}${NBSP}${pair(total % 60, sUnit)}`;
   }
   const totalMinutes = Math.round(seconds / 60);
   const h = Math.floor(totalMinutes / 60);
   const m = totalMinutes % 60;
-  if (h === 0) return join(String(m), mUnit);
-  return join(String(h), hUnit, String(m).padStart(2, "0"), mUnit);
+  if (h === 0) return pair(m, mUnit);
+  return m === 0 ? pair(h, hUnit) : `${pair(h, hUnit)}${NBSP}${pair(m, mUnit)}`;
+}
+
+function monthName(date: Date, locale: string): string {
+  const monthOf = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" })
+      .formatToParts(date)
+      .find((p) => p.type === "month")?.value ?? "";
+  if (locale.startsWith("fi")) return `${date.getUTCMonth() + 1}.`;
+  const inDate = monthOf({ day: "numeric", month: "short" });
+  // Some languages fall back to a number next to a day, although the name is more usual.
+  return /^\d/.test(inDate) ? monthOf({ month: "short" }) : inDate;
+}
+
+/** Day and month: "Jan 1", "1. Jan.", "1er janv.". */
+export function formatDay(date: Date, locale: string): string {
+  const { day, date: join } = typographyOf(locale);
+  return join(day(date.getUTCDate()), monthName(date, locale));
+}
+
+/** With the weekday before it: "Thu, Jan 1". */
+export function formatWeekday(date: Date, locale: string): string {
+  const options = { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" } as const;
+  const parts = new Intl.DateTimeFormat(locale, options).formatToParts(date);
+  const at = parts.findIndex((p) => p.type === "weekday");
+  return `${parts[at].value}${parts[at + 1].value}${formatDay(date, locale)}`;
 }
 
 export function formatDayRange(start: Date, end: Date, locale: string): string {
-  const fmt = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "UTC" });
-  return nowrap(fmt.formatRange(start, end));
+  const { day, date, dayRange, dateRange } = typographyOf(locale);
+  const last = formatDay(end, locale);
+  if (formatDay(start, locale) === last) return last;
+  if (start.getUTCMonth() !== end.getUTCMonth())
+    return `${formatDay(start, locale)}${dateRange}${last}`;
+  const days = `${day(start.getUTCDate())}${dayRange}${day(end.getUTCDate())}`;
+  return date(days, monthName(end, locale));
 }
 
 export function decimalSeparator(locale: string): string {
@@ -149,7 +197,10 @@ export function decimalSeparator(locale: string): string {
  *   grouping if every occurrence is followed by exactly three digits, else decimal.
  */
 export function parseNumber(text: string, decimal = "."): number | undefined {
-  let s = text.replace(/[\s'\u00a0\u202f]/g, "").replace(/[^\d.,-]/g, "");
+  let s = text
+    .replace(/\u2212/g, "-")
+    .replace(/[\s'\u00a0\u202f]/g, "")
+    .replace(/[^\d.,-]/g, "");
   if (!/\d/.test(s)) return undefined;
 
   const hasDot = s.includes(".");

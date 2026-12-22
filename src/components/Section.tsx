@@ -90,6 +90,8 @@ export function useSectionCollapse(id: string) {
 
 export function Section({
   title,
+  titleInput,
+  titleAction,
   accent,
   actions,
   collapse,
@@ -97,6 +99,10 @@ export function Section({
   className,
 }: {
   title: string;
+  /** Takes the place of the title (and its collapse button) while it is edited. */
+  titleInput?: ReactNode;
+  /** Button next to the title; hidden while collapsed, like `actions`. */
+  titleAction?: ReactNode;
   /** A CSS colour, or any CSS background (e.g. a gradient) for the title dot. */
   accent: string;
   actions?: ReactNode;
@@ -126,32 +132,40 @@ export function Section({
     >
       <header className="flex min-h-9 flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-          <h2 className="text-lg font-semibold tracking-tight">
-            {collapse ? (
-              <button
-                type="button"
-                aria-expanded={!collapsed}
-                aria-controls={contentId}
-                onClick={collapse.onToggle}
-                className="-mx-1.5 flex items-center gap-2.5 rounded-lg px-1.5 py-0.5 outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                {dot}
-                {title}
-                <ChevronDownIcon
-                  aria-hidden
-                  className={cn(
-                    "size-4 text-muted-foreground transition-transform duration-300",
-                    collapsed && "-rotate-90",
-                  )}
-                />
-              </button>
-            ) : (
-              <span className="flex items-center gap-2.5">
-                {dot}
-                {title}
-              </span>
-            )}
-          </h2>
+          <div className="flex min-w-0 items-center gap-1">
+            <h2 className="min-w-0 text-lg font-semibold tracking-tight">
+              {titleInput ? (
+                <span className="flex items-center gap-2.5">
+                  {dot}
+                  {titleInput}
+                </span>
+              ) : collapse ? (
+                <button
+                  type="button"
+                  aria-expanded={!collapsed}
+                  aria-controls={contentId}
+                  onClick={collapse.onToggle}
+                  className="-mx-1.5 flex items-center gap-2.5 rounded-lg px-1.5 py-0.5 text-left outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  {dot}
+                  <span className="min-w-0 wrap-anywhere">{title}</span>
+                  <ChevronDownIcon
+                    aria-hidden
+                    className={cn(
+                      "size-4 shrink-0 text-muted-foreground transition-transform duration-300",
+                      collapsed && "-rotate-90",
+                    )}
+                  />
+                </button>
+              ) : (
+                <span className="flex items-center gap-2.5">
+                  {dot}
+                  {title}
+                </span>
+              )}
+            </h2>
+            {!collapsed && titleAction}
+          </div>
           {collapse && collapsed && (
             <div className="flex animate-in flex-wrap gap-1.5 duration-300 fade-in-0 slide-in-from-left-2">
               {collapse.summary}
@@ -184,22 +198,38 @@ export function Section({
 export function SummaryBadge({
   label,
   accent,
+  action,
   children,
 }: {
   /** Muted caption in front of the value, e.g. "Savings". */
   label?: ReactNode;
   /** Overrides the section accent for this badge's tint. */
   accent?: string;
+  /** Makes the badge a button; `name` is its accessible name. */
+  action?: { name: string; onClick: () => void };
   children: ReactNode;
 }) {
-  return (
-    <span
-      style={accent ? ({ "--accent": accent } as CSSProperties) : undefined}
-      className="inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_oklch,var(--accent)_45%,transparent)] bg-[color-mix(in_oklch,var(--accent)_12%,transparent)] px-2.5 py-0.5 font-mono text-xs whitespace-nowrap tabular-nums"
-    >
+  const props = {
+    style: accent ? ({ "--accent": accent } as CSSProperties) : undefined,
+    className: cn(
+      "inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_oklch,var(--accent)_45%,transparent)] bg-[color-mix(in_oklch,var(--accent)_12%,transparent)] px-2.5 py-0.5 font-mono text-xs whitespace-nowrap tabular-nums",
+      // The pseudo-element enlarges the tap area beyond the small pill.
+      action &&
+        "relative transition-colors outline-none after:absolute after:-inset-x-1 after:-inset-y-2.5 hover:bg-[color-mix(in_oklch,var(--accent)_28%,transparent)] focus-visible:ring-3 focus-visible:ring-ring/50",
+    ),
+  };
+  const content = (
+    <>
       {label && <span className="font-sans text-muted-foreground">{label}</span>}
       {children}
-    </span>
+    </>
+  );
+  return action ? (
+    <button type="button" aria-label={action.name} onClick={action.onClick} {...props}>
+      {content}
+    </button>
+  ) : (
+    <span {...props}>{content}</span>
   );
 }
 

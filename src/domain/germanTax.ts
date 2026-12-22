@@ -503,13 +503,20 @@ export interface GermanTaxResult {
       /** Deducted instead of the actual expenses if these are lower (§10c EStG). */
       lumpSum: number;
     };
+    children: {
+      /** Children under 25, and for how many of them the allowance beats Kindergeld. */
+      count: number;
+      withAllowance: number;
+      /** Allowance per child. */
+      allowance: number;
+    };
   };
   extraordinary: number;
   disabilityAllowance: number;
   /** Own taxable income (zvE) and, for joint assessment, the couple's. */
   taxableIncome: number;
   jointTaxableIncome: number | null;
-  /** Kinderfreibetrag used in the assessment (0 if Kindergeld is better). */
+  /** Kinderfreibetrag used in the assessment (0 if Kindergeld is better for every child). */
   childAllowanceUsed: number;
   /** Rates actually applied, in %. */
   rates: {
@@ -653,11 +660,23 @@ export function computeGermanTax({
       : 0;
 
   const share = married ? 1 : 0.5;
-  const childAllowance = p.childAllowance * share * children;
-  const childBenefitOffset = p.childBenefit * 12 * share * children;
+  const allowancePerChild = p.childAllowance * share;
+  const benefitPerChild = p.childBenefit * 12 * share;
   const tariff = (zvE: number) =>
     married ? splittingTariff(zvE, p.tariff) : incomeTaxTariff(zvE, p.tariff);
   const churchRate = s.churchTax ? churchTaxRate(state) : 0;
+
+  /**
+   * For how many children the allowance saves more than Kindergeld. Compared child by
+   * child (BFH III R 86/07): each further allowance saves less, so with several children
+   * it may pay off for the first ones only.
+   */
+  function childrenWithAllowance(joint: number): number {
+    let n = 0;
+    const taxWith = (count: number) => tariff(joint - allowancePerChild * count);
+    while (n < children && taxWith(n) - taxWith(n + 1) > benefitPerChild) n++;
+    return n;
+  }
 
   /** The assessment at the personal rate for wages, other income and `capitalIncluded`. */
   function assess(capitalIncluded: number) {
@@ -684,7 +703,7 @@ export function computeGermanTax({
       special: { riester, childcare, donations, other: 0, churchTax: 0, lumpSum: 0 },
       zvE: 0,
       joint: null as number | null,
-      allowanceUsed: 0,
+      allowanceChildren: 0,
     };
     for (let i = 0; i < 4; i++) {
       const special = {
@@ -713,12 +732,13 @@ export function computeGermanTax({
       const joint = married ? zvE + s.partnerIncome : zvE;
       const ownShare = joint > 0 ? zvE / joint : 0;
 
-      const plain = tariff(joint);
-      const withAllowance = tariff(joint - childAllowance);
-      const allowanceBetter = children > 0 && plain - withAllowance > childBenefitOffset;
-      const assessed = allowanceBetter ? withAllowance + childBenefitOffset : plain;
+      // Where the allowance is used, the Kindergeld received is added back (§31 EStG).
+      const allowanceChildren = childrenWithAllowance(joint);
+      const assessed =
+        tariff(joint - allowancePerChild * allowanceChildren) + benefitPerChild * allowanceChildren;
 
-      // Soli and church tax always use the tax after child allowances (§51a EStG).
+      // Soli and church tax always use the tax after the allowances of all children (§51a EStG).
+      const withAllowance = tariff(joint - allowancePerChild * children);
       const exemption = p.soliExemption * (married ? 2 : 1);
       const soliJoint =
         withAllowance <= exemption
@@ -738,7 +758,7 @@ export function computeGermanTax({
         special,
         zvE,
         joint: married ? joint : null,
-        allowanceUsed: allowanceBetter ? childAllowance : 0,
+        allowanceChildren,
       };
     }
     const taxes = result.incomeTax + result.soli + result.churchTax;
@@ -810,12 +830,17 @@ export function computeGermanTax({
         cap: insuranceCap,
       },
       special: result.special,
+      children: {
+        count: children,
+        withAllowance: result.allowanceChildren,
+        allowance: allowancePerChild,
+      },
     },
     extraordinary: result.extraordinary,
     disabilityAllowance: disability,
     taxableIncome: result.zvE,
     jointTaxableIncome: result.joint,
-    childAllowanceUsed: result.allowanceUsed,
+    childAllowanceUsed: allowancePerChild * result.allowanceChildren,
     rates: {
       healthEmployee: s.health === "public" ? healthEmployeeRate : 0,
       healthExtra,

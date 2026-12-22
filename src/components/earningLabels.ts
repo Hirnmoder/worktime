@@ -8,6 +8,7 @@ export const EARNING_TYPE_LABEL: Record<EarningType, MessageKey> = {
   capital: "typeCapital",
   other: "typeOther",
   taxFree: "typeTaxFree",
+  childBenefit: "typeChildBenefit",
 };
 
 /**

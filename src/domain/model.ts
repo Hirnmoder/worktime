@@ -12,7 +12,7 @@ z.config({ jitless: true });
  * Version of the persisted/exported/shared data shape. Bump it on every change
  * and register a migration in MIGRATIONS, so nobody loses their data.
  */
-export const DATA_VERSION = 5;
+export const DATA_VERSION = 6;
 
 /**
  * Migrations by the version they upgrade *from* (data of version v → v + 1).
@@ -23,6 +23,7 @@ const MIGRATIONS: Record<number, (data: unknown) => unknown> = {
   2: splitEarnings,
   3: shareTaxAuto,
   4: separateHasChildren,
+  5: addCalculated,
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -76,6 +77,15 @@ function separateHasChildren(data: unknown): unknown {
   return { ...data, germanTax: { ...germanTax, hasChildren: Number(germanTax.children) > 0 } };
 }
 
+/** Version 6: child benefit is calculated unless its amount was set by hand. */
+function addCalculated(data: unknown): unknown {
+  if (!isRecord(data) || !Array.isArray(data.earnings)) return data;
+  const earnings = data.earnings.map((e: unknown) =>
+    isRecord(e) ? { calculated: true, ...e } : e,
+  );
+  return { ...data, earnings };
+}
+
 /** Upgrades data of an older version step by step to DATA_VERSION. */
 export function migrateAppState(data: unknown, fromVersion: number): unknown {
   let current = data;
@@ -125,6 +135,7 @@ export const COLLAPSIBLE_SECTIONS = ["settings", "time", "expenses"] as const;
  * - selfEmployed, other (e.g. rent): income tax only
  * - capital: flat tax on investment income
  * - taxFree: no taxes at all
+ * - childBenefit: German Kindergeld, tax-free and calculated from the children; only one
  */
 export const EARNING_TYPES = [
   "job",
@@ -133,6 +144,7 @@ export const EARNING_TYPES = [
   "capital",
   "other",
   "taxFree",
+  "childBenefit",
 ] as const;
 /** Unit of the manual taxes & social security figure: share of gross or yearly amount. */
 export const TAX_UNITS = ["percent", "amount"] as const;
@@ -238,6 +250,8 @@ const earningSchema = z.object({
   pensionExempt: z.boolean(),
   /** Capital: from equity funds, which are partly tax-free (Teilfreistellung). */
   equityFund: z.boolean(),
+  /** Child benefit: `yearlyGross` follows the children and the year; false once set by hand. */
+  calculated: z.boolean(),
 });
 
 export function defaultGermanTax(year: number, state: GermanState = "NW"): GermanTaxSettings {
@@ -326,6 +340,7 @@ const DEFAULT_TAX_RATE: Record<EarningType, number> = {
   capital: 26.375, // 25 % flat tax plus 5.5 % solidarity surcharge on it
   other: 30,
   taxFree: 0,
+  childBenefit: 0,
 };
 
 export function newEarning(type: EarningType): Earning {
@@ -343,6 +358,7 @@ export function newEarning(type: EarningType): Earning {
     commuteKm: 0,
     pensionExempt: false,
     equityFund: false,
+    calculated: true,
   };
 }
 
@@ -352,6 +368,7 @@ export function setEarningType(e: Earning, type: EarningType): void {
   e.taxRate = DEFAULT_TAX_RATE[type];
   e.taxAmount = 0;
   e.taxUnit = "percent";
+  e.calculated = true;
 }
 
 function defaultRegion(locale: string): RegionId {
@@ -399,7 +416,7 @@ export function initialGermanTax(state: AppState): GermanTaxSettings {
   return defaultGermanTax(state.settings.year, germanStateOfRegion(state.time.region));
 }
 
-/** Initial state for first-time visitors, with sample data so the charts are not empty. */
+/** The simple example: one job with a manual tax rate, and the basis of all others (see demos.ts). */
 export function createDefaultState(
   locale = preferredLocale(),
   now = new Date(),

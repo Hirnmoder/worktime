@@ -15,7 +15,7 @@ import { GERMAN_STATES, REGIONS, isRegionId } from "@/domain/holidays";
 import type { OverrideKey } from "@/domain/model";
 import { useI18n } from "@/i18n/i18n";
 import { WEEK_ORDER, isStandardWeek, setDayCount, withWeeklyHours } from "@/domain/workweek";
-import { NBSP, formatNumber } from "@/lib/format";
+import { formatNumber, formatWeekday, labelled } from "@/lib/format";
 import { useStore } from "@/state/store";
 import { ACCENT, Section, SliderGrid, SummaryBadge, useSectionCollapse } from "../Section";
 import { SliderBox } from "../SliderBox";
@@ -66,7 +66,7 @@ export function TimeSection() {
     },
     hint: figure.linked
       ? t("calculated")
-      : `${t("calculated")}:${NBSP}${formatNumber(figure.computed, locale, 1, true, 0)}`,
+      : labelled(t("calculated"), formatNumber(figure.computed, locale, 1, true, 0), locale),
   });
 
   const regionItems = Object.fromEntries(
@@ -86,14 +86,7 @@ export function TimeSection() {
             }
           >
             <span>{holidayName(h.key)}</span>
-            <span className="tabular-nums opacity-70">
-              {h.date.toLocaleDateString(locale, {
-                weekday: "short",
-                day: "numeric",
-                month: "short",
-                timeZone: "UTC",
-              })}
-            </span>
+            <span className="tabular-nums opacity-70">{formatWeekday(h.date, locale)}</span>
           </li>
         ))}
         <li className="mt-1 border-t border-background/20 pt-1 opacity-70">{t("holidayLegend")}</li>
@@ -122,7 +115,7 @@ export function TimeSection() {
         ),
       }}
       actions={
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
           {t("region")}
           <Select
             items={regionItems}
@@ -135,7 +128,7 @@ export function TimeSection() {
                 });
             }}
           >
-            <SelectTrigger className="min-w-56 text-foreground">
+            <SelectTrigger className="min-w-0 text-foreground sm:min-w-56">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

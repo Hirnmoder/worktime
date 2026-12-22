@@ -8,8 +8,15 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { computeBreakdown, computeTime, type Breakdown, type TimeFigures } from "@/domain/compute";
-import { createDefaultState, parseStoredState, toStoredState, type AppState } from "@/domain/model";
+import {
+  computeBreakdown,
+  computeTime,
+  withChildBenefit,
+  type Breakdown,
+  type TimeFigures,
+} from "@/domain/compute";
+import { createDemo, startDemo } from "@/domain/demos";
+import { parseStoredState, toStoredState, type AppState } from "@/domain/model";
 import { backupLocal, loadLocal, removeLocal, saveLocal } from "@/lib/storage";
 
 const STORAGE_KEY = "state";
@@ -17,6 +24,8 @@ const STORAGE_KEY = "state";
 const BACKUP_KEY = "state-unreadable";
 /** The shared data being previewed: per tab, so it survives a reload. */
 const PREVIEW_KEY = "preview";
+/** Set while the saved data is still the example shown on the first visit. */
+const SAMPLE_KEY = "sample";
 const SAVE_DELAY_MS = 300;
 
 export type Updater = (draft: AppState) => void;
@@ -27,7 +36,7 @@ interface Store {
   breakdown: Breakdown;
   /** Mutate a copy of the state; the copy replaces the current state. */
   update: (fn: Updater) => void;
-  /** Replace the state (import, reset). During a preview only the preview changes. */
+  /** Replace the state (import, preset). During a preview only the preview changes. */
   replace: (next: AppState) => void;
   /** True while showing shared data that is not saved as the user's own. */
   previewing: boolean;
@@ -35,22 +44,47 @@ interface Store {
   startPreview: (shared: AppState) => void;
   /** Keep the previewed data as the user's own, or go back to the saved data. */
   endPreview: (keep: boolean) => void;
+  /** True while the figures are the example of the first visit, not chosen by the user. */
+  sample: boolean;
+  /** The user has understood that the figures are an example. */
+  dismissSample: () => void;
 }
 
 const StoreContext = createContext<Store | null>(null);
 
-/** Loads persisted state; reports whether stored data had to be discarded. */
-export function loadInitialState(): { state: AppState; corrupt: boolean } {
+function loadSample(): boolean {
+  try {
+    return loadLocal(SAMPLE_KEY, (data) => data === true) ?? false;
+  } catch {
+    return false;
+  }
+}
+
+function persistSample(sample: boolean): void {
+  try {
+    if (sample) saveLocal(SAMPLE_KEY, true);
+    else removeLocal(SAMPLE_KEY);
+  } catch {
+    // Storage is blocked: the next visit starts with the example again anyway.
+  }
+}
+
+/**
+ * Loads persisted state; reports whether stored data had to be discarded and
+ * whether the state is example data the user has not chosen.
+ */
+export function loadInitialState(): { state: AppState; corrupt: boolean; sample: boolean } {
   try {
     const stored = loadLocal(STORAGE_KEY, parseStoredState);
-    return { state: stored ?? createDefaultState(), corrupt: false };
+    if (stored) return { state: stored, corrupt: false, sample: loadSample() };
+    return { state: createDemo(startDemo()), corrupt: false, sample: true };
   } catch {
     try {
       backupLocal(STORAGE_KEY, BACKUP_KEY);
     } catch {
       // Storage is blocked or full: nothing to back up to.
     }
-    return { state: createDefaultState(), corrupt: true };
+    return { state: createDemo(startDemo()), corrupt: true, sample: true };
   }
 }
 
@@ -80,10 +114,19 @@ function clearPreview(): void {
   }
 }
 
-export function StoreProvider({ initial, children }: { initial: AppState; children: ReactNode }) {
+export function StoreProvider({
+  initial,
+  initialSample = false,
+  children,
+}: {
+  initial: AppState;
+  initialSample?: boolean;
+  children: ReactNode;
+}) {
   const [restored] = useState(loadPreview);
-  const [state, setState] = useState(restored ?? initial);
+  const [state, setState] = useState(() => withChildBenefit(restored ?? initial));
   const [previewing, setPreviewing] = useState(restored !== undefined);
+  const [sample, setSample] = useState(initialSample);
   /** Writes the latest change now instead of after the delay; null once written. */
   const pendingSave = useRef<(() => void) | null>(null);
 
@@ -91,7 +134,7 @@ export function StoreProvider({ initial, children }: { initial: AppState; childr
     setState((prev) => {
       const draft = structuredClone(prev);
       fn(draft);
-      return draft;
+      return withChildBenefit(draft);
     });
   }, []);
 
@@ -127,17 +170,30 @@ export function StoreProvider({ initial, children }: { initial: AppState; childr
     };
   }, []);
 
+  useEffect(() => persistSample(sample), [sample]);
+  const dismissSample = useCallback(() => setSample(false), []);
+
+  const replace = useCallback(
+    (next: AppState) => {
+      setState(withChildBenefit(next));
+      // Replacing a preview leaves the user's own data, and so the example, as it is.
+      if (!previewing) setSample(false);
+    },
+    [previewing],
+  );
+
   const startPreview = useCallback((shared: AppState) => {
     pendingSave.current?.(); // the user's own last change
     setPreviewing(true);
-    setState(shared);
+    setState(withChildBenefit(shared));
   }, []);
 
   const endPreview = useCallback((keep: boolean) => {
     pendingSave.current = null;
     clearPreview();
     // The saved data was left untouched during the preview, so reload it.
-    if (!keep) setState(loadInitialState().state);
+    if (keep) setSample(false);
+    else setState(withChildBenefit(loadInitialState().state));
     setPreviewing(false);
   }, []);
 
@@ -150,12 +206,25 @@ export function StoreProvider({ initial, children }: { initial: AppState; childr
       time,
       breakdown,
       update,
-      replace: setState,
+      replace,
       previewing,
       startPreview,
       endPreview,
+      sample: sample && !previewing,
+      dismissSample,
     }),
-    [state, time, breakdown, update, previewing, startPreview, endPreview],
+    [
+      state,
+      time,
+      breakdown,
+      update,
+      replace,
+      previewing,
+      startPreview,
+      endPreview,
+      sample,
+      dismissSample,
+    ],
   );
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

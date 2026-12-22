@@ -6,7 +6,7 @@ import { computeGermanTax } from "./domain/germanTax";
 import { createDefaultState, defaultGermanTax, newEarning } from "./domain/model";
 import { encodeSharedState } from "./domain/sharing";
 
-// en-US → region US, 2026: 365 − 104 weekend − 11 holidays − 15 vacation = 235 work days.
+// en-US → region US, 2026: 365 − 104 weekend − 11 holidays − 15 vacation = 235 workdays.
 // Settings start collapsed for new users; most tests need them open.
 const initial = () => {
   const s = createDefaultState("en-US", new Date("2026-06-01T12:00:00Z"));
@@ -40,16 +40,10 @@ describe("App", () => {
 
   it("renders all sections", () => {
     render(<App initial={initial()} />);
-    for (const heading of [
-      "Global settings",
-      "Time",
-      "Earnings",
-      "Expenses",
-      "Where your money goes",
-    ]) {
+    for (const heading of ["General", "Time", "Earnings", "Expenses", "Where your money goes"]) {
       expect(screen.getByRole("heading", { name: heading })).toBeInTheDocument();
     }
-    expect(now("Work days per year")).toBe(235);
+    expect(now("Workdays per year")).toBe(235);
     expect(now("Per year")).toBe(64_000); // 60k base + 4k bonus
   });
 
@@ -57,12 +51,12 @@ describe("App", () => {
     render(<App initial={createDefaultState("en-US", new Date("2026-06-01T12:00:00Z"))} />);
     const chartTotal = () => screen.getAllByText("€64,000");
     expect(now("Per year")).toBe(60_000);
-    expect(within(slider("Taxes & social security")).getByText("€24,320 / year")).toBeVisible();
+    expect(within(slider("Taxes & social security")).getByText("€24,320/year")).toBeVisible();
     expect(chartTotal()).toHaveLength(2); // chart centre and earnings row
 
     await userEvent.setup().click(screen.getByRole("switch", { name: "With bonus" }));
     expect(now("Per year")).toBe(64_000);
-    expect(within(slider("Taxes & social security")).getByText("€24,320 / year")).toBeVisible();
+    expect(within(slider("Taxes & social security")).getByText("€24,320/year")).toBeVisible();
     expect(chartTotal()).toHaveLength(2); // chart centre and earnings row
   });
 
@@ -91,14 +85,14 @@ describe("App", () => {
 
   it("unlinks work days when overridden and links them again", async () => {
     render(<App initial={initial()} />);
-    await typeInto("Work days per year", "200");
-    expect(now("Work days per year")).toBe(200);
+    await typeInto("Workdays per year", "200");
+    expect(now("Workdays per year")).toBe(200);
     expect(now("Work hours per year")).toBe(1600);
 
-    const toggle = within(slider("Work days per year")).getByRole("button");
+    const toggle = within(slider("Workdays per year")).getByRole("button");
     expect(toggle).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(toggle);
-    expect(now("Work days per year")).toBe(235);
+    expect(now("Workdays per year")).toBe(235);
   });
 
   it("switches the UI language", async () => {
@@ -106,6 +100,28 @@ describe("App", () => {
     await pickLanguage("Deutsch");
     expect(screen.getByRole("heading", { name: "Zeit" })).toBeInTheDocument();
     expect(slider("Arbeitstage pro Jahr")).toBeInTheDocument();
+  });
+
+  it("shows the language next to the collapsed general settings", async () => {
+    const state = initial();
+    state.view.collapsed = [];
+    render(<App initial={state} />);
+    const header = () => screen.getByRole("button", { name: /^(General|Allgemein)$/ });
+    const badge = (name: string) => within(header().closest("header")!).queryByText(name);
+    await pickLanguage("Deutsch");
+    expect(badge("Deutsch")).toBeNull();
+    fireEvent.click(header());
+    expect(badge("Deutsch")).toBeInTheDocument();
+  });
+
+  it("opens the general settings at the language selector from the language badge", () => {
+    const state = initial();
+    state.view.collapsed = ["settings"];
+    render(<App initial={state} />);
+    const header = screen.getByRole("button", { name: "General" });
+    fireEvent.click(screen.getByRole("button", { name: /^Language:\sEnglish$/ }));
+    expect(header).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("combobox", { name: "Language" })).toHaveFocus();
   });
 
   it("autosaves to localStorage", async () => {
@@ -248,7 +264,7 @@ describe("App", () => {
     await typeInto("Hours per day", "0");
     expect(slider("Per hour")).toHaveAttribute("aria-disabled", "true");
     expect(slider("Per hour")).toHaveAttribute("aria-valuetext", "—");
-    expect(within(slider("Per hour")).getByText("no work time")).toBeInTheDocument();
+    expect(within(slider("Per hour")).getByText("no working time")).toBeInTheDocument();
   });
 
   it("lists breakdown groups collapsed and expands them on demand", async () => {
@@ -267,18 +283,18 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Choose currency" }));
     await user.click(await screen.findByRole("menuitem", { name: /JPY/ }));
     expect(screen.getByLabelText("Currency")).toHaveValue("JPY");
-    expect(slider("Per year")).toHaveAttribute("aria-valuetext", "64,000 ¥");
+    expect(slider("Per year")).toHaveAttribute("aria-valuetext", "¥ 64,000");
 
     const input = screen.getByLabelText("Currency");
     await user.clear(input);
     await user.type(input, "GBP");
-    expect(slider("Per year")).toHaveAttribute("aria-valuetext", "64,000 £");
+    expect(slider("Per year")).toHaveAttribute("aria-valuetext", "£ 64,000");
   });
 
   it("edits the work week per weekday from the gear dialog", async () => {
     render(<App initial={initial()} />);
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Edit work week" }));
+    await user.click(screen.getByRole("button", { name: "Edit workweek" }));
     const dialog = await screen.findByRole("dialog");
 
     const friday = within(dialog).getByRole("textbox", { name: "Fri h" });
@@ -307,7 +323,7 @@ describe("App", () => {
 
   it("starts new users with the global settings collapsed", () => {
     render(<App initial={createDefaultState("en-US", new Date("2026-06-01T12:00:00Z"))} />);
-    expect(screen.getByRole("button", { name: "Global settings" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "General" })).toHaveAttribute(
       "aria-expanded",
       "false",
     );
@@ -322,14 +338,14 @@ describe("App", () => {
     expect(slider(tax)).toHaveAttribute("aria-valuemax", "100");
     // Always one decimal for the tax rate, even when it is whole.
     expect(within(slider(tax)).getByText("38.0")).toBeInTheDocument();
-    expect(within(slider(tax)).getByText("€24,320 / year")).toBeInTheDocument();
+    expect(within(slider(tax)).getByText("€24,320/year")).toBeInTheDocument();
 
     await user.click(within(slider(tax)).getByRole("button", { name: "€" }));
     expect(now(tax)).toBeCloseTo(24_320, 6);
     // The new unit shows at once (no easing from 38 up to 24,320) and spans 0 – gross.
     expect(within(slider(tax)).getByText("24,320")).toBeInTheDocument();
     expect(slider(tax)).toHaveAttribute("aria-valuemax", "64000");
-    expect(within(slider(tax)).getByText("38.0 % of gross")).toBeInTheDocument();
+    expect(within(slider(tax)).getByText("38.0% of gross")).toBeInTheDocument();
 
     // A fixed amount stays put when the salary changes.
     await typeInto("Per year", "100000");
@@ -345,16 +361,22 @@ describe("App", () => {
     const tax = "Taxes & social security";
     await user.click(screen.getByRole("button", { name: "German tax calculation" }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("switch", { name: "Calculate automatically" }));
+    await user.click(
+      within(dialog).getByRole("switch", { name: "Calculate with the German tax system" }),
+    );
     expect(within(dialog).getByText("Income tax")).toBeInTheDocument();
     // An info icon explains where the lump sum comes from.
     const details = within(dialog).getByRole("button", {
       name: /^Details: Other special expenses/,
     });
     await user.click(details);
-    expect(await screen.findByText(/at least the lump sum of €36/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/at least the lump sum \(Sonderausgaben-Pauschbetrag\) of €36/),
+    ).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    expect(screen.queryByText(/at least the lump sum of €36/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/at least the lump sum \(Sonderausgaben-Pauschbetrag\) of €36/),
+    ).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Done" }));
 
     const expected = computeGermanTax({
@@ -372,7 +394,7 @@ describe("App", () => {
 
     // Setting the slider by hand leaves the automatic calculation.
     await typeInto(tax, "30");
-    expect(within(slider(tax)).getByText("€19,200 / year")).toBeInTheDocument();
+    expect(within(slider(tax)).getByText("€19,200/year")).toBeInTheDocument();
   });
 
   it("shares tax-deductible expenses between the Expenses tab and the tax dialog", async () => {
@@ -381,7 +403,7 @@ describe("App", () => {
     await user.click(screen.getByRole("tab", { name: /Tax-deductible/ }));
     const panel = screen.getByRole("tabpanel");
     expect(
-      within(panel).getByText(/applied to your gross minus these expenses/),
+      within(panel).getByText(/applied to your gross pay minus these expenses/),
     ).toBeInTheDocument();
     await user.click(within(panel).getByRole("button", { name: "Add" }));
     const name = within(panel).getByDisplayValue("New item");
@@ -394,11 +416,11 @@ describe("App", () => {
     await user.click(within(dialog).getByRole("button", { name: "Done" }));
 
     // The note's shortcut turns on the German calculation.
-    await user.click(within(panel).getByRole("button", { name: "Use German tax calculation" }));
+    await user.click(within(panel).getByRole("button", { name: "Use the German tax calculation" }));
     expect(
       within(slider("Taxes & social security")).getByText("German tax system 2026"),
     ).toBeInTheDocument();
-    expect(within(panel).getByText(/deducts them and lowers your taxes/)).toBeInTheDocument();
+    expect(within(panel).getByText(/also deducts these expenses/)).toBeInTheDocument();
   });
 
   it("clears all expenses after confirmation", async () => {
@@ -412,15 +434,36 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: "Clear all" })).toBeDisabled();
   });
 
-  it("keeps the chosen language when resetting, including the sample entries", async () => {
+  it("keeps the chosen language with a preset, including the sample entries", async () => {
     render(<App initial={initial()} />);
     const user = userEvent.setup();
     await pickLanguage("Deutsch");
-    await user.click(screen.getByRole("button", { name: "Zurücksetzen" }));
+    await user.click(screen.getByRole("button", { name: "Vorlagen" }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Zurücksetzen" }));
+    await user.click(within(dialog).getByRole("button", { name: "Daten ersetzen" }));
     expect(screen.getByRole("heading", { name: "Zeit" })).toBeInTheDocument();
     expect(screen.getByDisplayValue("Miete")).toBeInTheDocument();
+  });
+
+  it("starts over with an example, or blank", async () => {
+    render(<App initial={initial()} />);
+    const user = userEvent.setup();
+    const load = async (name: string) => {
+      await user.click(screen.getByRole("button", { name: "Presets" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      await user.click(dialog.getByRole("radio", { name }));
+      await user.click(dialog.getByRole("button", { name: "Replace data" }));
+    };
+    await load("Family in Bavaria");
+    expect(screen.getByRole("heading", { name: "Investment income" })).toBeInTheDocument();
+    expect(screen.getByText("2 × €259")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Groceries")).toBeInTheDocument();
+
+    await load("Start blank");
+    expect(screen.queryByRole("heading", { name: "Investment income" })).not.toBeInTheDocument();
+    expect(now("Per year")).toBe(0);
+    expect(now("Days per week")).toBe(5);
+    expect(screen.queryByDisplayValue("Rent")).not.toBeInTheDocument();
   });
 
   it("warns when the holiday region and the tax state differ, at both places", async () => {
@@ -431,7 +474,7 @@ describe("App", () => {
     render(<App initial={s} />);
     const user = userEvent.setup();
     const message =
-      "Holiday region (North Rhine-Westphalia) differs from the federal state of the tax calculation (Bavaria).";
+      "The holiday region (North Rhine-Westphalia) differs from the federal state used for the tax calculation (Bavaria).";
     expect(screen.getByRole("alert")).toHaveTextContent(message);
 
     await user.click(screen.getByRole("button", { name: "German tax calculation" }));
@@ -455,25 +498,25 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: "Time" })).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("slider", { name: "Hours per day" })).not.toBeInTheDocument();
     expect(header("Time").getByText("8 h/day")).toBeInTheDocument();
-    expect(header("Time").getByText("235 work days")).toBeInTheDocument();
+    expect(header("Time").getByText("235 workdays")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Earnings" }));
-    expect(header("Earnings").getByText("€64,000 / year")).toBeInTheDocument();
+    expect(header("Earnings").getByText("€64,000/year")).toBeInTheDocument();
     expect(header("Earnings").getByText("Gross · incl. bonus")).toBeInTheDocument();
     // 38 % of 64,000
-    expect(header("Earnings").getByText("€24,320 / year")).toBeInTheDocument();
+    expect(header("Earnings").getByText("€24,320/year")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Global settings" }));
-    expect(header("Global settings").getByText("€ EUR")).toBeInTheDocument();
-    expect(header("Global settings").getByText("2026")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "General" }));
+    expect(header("General").getByText("€ EUR")).toBeInTheDocument();
+    expect(header("General").getByText("2026")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Expenses" }));
     // Recurring 1,100×12 + 450×12 + 900 + 45×12 plus one-off 900/3 + 24,000/8
-    expect(header("Expenses").getByText("€23,340 / year")).toBeInTheDocument();
+    expect(header("Expenses").getByText("€23,340/year")).toBeInTheDocument();
     // Savings 300×12 + 100×12
-    expect(header("Expenses").getByText("€4,800 / year")).toBeInTheDocument();
+    expect(header("Expenses").getByText("€4,800/year")).toBeInTheDocument();
     expect(header("Expenses").getByText("Tax-deductible")).toBeInTheDocument();
-    expect(header("Expenses").getByText("€0 / year")).toBeInTheDocument();
+    expect(header("Expenses").getByText("€0/year")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Time" }));
     expect(slider("Hours per day")).toBeInTheDocument();
@@ -508,7 +551,20 @@ describe("App", () => {
       expect(value(group("Job"), "Per year")).toBe(64_000);
       expect(screen.getAllByText("€80,000").length).toBeGreaterThan(0);
 
-      await user.type(added.getByRole("textbox", { name: "Name" }), "ETF");
+      // The name only turns into an input on request; Escape restores the old one.
+      const input = () => added.queryByRole("textbox", { name: "Name" });
+      const editName = () => added.getByRole("button", { name: /^Edit name/ });
+      expect(input()).not.toBeInTheDocument();
+      await user.click(editName());
+      expect(input()).toHaveFocus();
+      await user.keyboard("Oops{Escape}");
+      expect(input()).not.toBeInTheDocument();
+      expect(editName()).toHaveFocus();
+      expect(legend("Investment income")).toBeInTheDocument();
+      await user.click(editName());
+      await user.keyboard("ETF");
+      await user.click(added.getByRole("button", { name: "Done" }));
+      expect(input()).not.toBeInTheDocument();
       expect(legend("ETF")).toBeInTheDocument();
       expect(legend("Investment income")).not.toBeInTheDocument();
 
@@ -569,21 +625,77 @@ describe("App", () => {
       const job = await open(0);
       expect(job.queryByRole("textbox", { name: "Children under 25" })).not.toBeInTheDocument();
       await user.click(job.getByRole("switch", { name: "I have children" }));
-      expect(job.getByRole("textbox", { name: "Children under 25" })).toHaveValue("0");
+      const children = job.getByRole("textbox", { name: "Children under 25" });
+      expect(children).toHaveValue("0");
+      await user.clear(children);
+      await user.type(children, "5{Enter}");
+      await user.click(job.getByRole("button", { name: /^Details: Child tax allowance/ }));
+      expect(await screen.findByText(/Children with the allowance: \d of 5/)).toBeInTheDocument();
+      await user.keyboard("{Escape}");
       await user.click(job.getByRole("button", { name: /^Details: Work expenses/ }));
-      expect(await screen.findByText("Commuting allowance")).toBeInTheDocument();
-      expect(screen.getByText(/at least the lump sum of €1,230/)).toBeInTheDocument();
+      expect(
+        await screen.findByText("Commuting allowance (Entfernungspauschale)"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/at least the lump sum \(Arbeitnehmer-Pauschbetrag\) of €1,230/),
+      ).toBeInTheDocument();
       await user.keyboard("{Escape}");
       await user.click(job.getByRole("button", { name: "Done" }));
 
       const first = await open(1);
       expect(first.getByText("€603")).toBeInTheDocument();
-      expect(first.queryByText(/only one mini-job is exempt/)).not.toBeInTheDocument();
+      expect(
+        first.queryByText(/only the first mini-job in your list is exempt/),
+      ).not.toBeInTheDocument();
       await user.click(first.getByRole("button", { name: "Done" }));
       const second = await open(2);
-      expect(second.getByText(/only one mini-job is exempt/)).toBeInTheDocument();
+      expect(
+        second.getByText(/only the first mini-job in your list is exempt/),
+      ).toBeInTheDocument();
       expect(second.getByText("Taxes & social security for “Second”")).toBeInTheDocument();
       expect(second.queryByText(/days → /)).not.toBeInTheDocument(); // the job's commute, not its own
+    });
+
+    it("adds the child benefit from the tax popup and keeps it up to date", async () => {
+      const s = initial();
+      s.taxAuto = true;
+      s.germanTax = { ...defaultGermanTax(2026), hasChildren: true, children: 2 };
+      render(<App initial={s} />);
+      const user = userEvent.setup();
+      const name = "Child benefit (Kindergeld)";
+      await user.click(screen.getByRole("button", { name: "German tax calculation" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      const button = { name: "Count child benefit as income (€518/month)" };
+      await user.click(dialog.getByRole("button", button));
+      expect(dialog.queryByRole("button", button)).not.toBeInTheDocument();
+      expect(dialog.getByText("Child benefit is counted as income")).toBeInTheDocument();
+      await user.click(dialog.getByRole("button", { name: "Done" }));
+
+      const benefit = group(name);
+      expect(legend(name)).toBeInTheDocument();
+      expect(value(benefit, "Per month")).toBe(518);
+      expect(benefit.getByText("2 × €259")).toBeInTheDocument();
+      expect(benefit.getByText("2 × €3,108")).toBeInTheDocument();
+      expect(benefit.queryByRole("switch")).not.toBeInTheDocument();
+      const children = benefit.getByRole("textbox", { name: "Children under 25" });
+      await user.clear(children);
+      await user.type(children, "3{Enter}");
+      expect(value(benefit, "Per month")).toBe(777);
+
+      // An own amount stays until it is linked again.
+      await user.dblClick(benefit.getByRole("slider", { name: "Per month" }));
+      await user.keyboard("{Control>}a{/Control}259{Enter}");
+      expect(value(benefit, "Per month")).toBe(259);
+      expect(benefit.getByText(/^calculated:\s3 × €3,108$/)).toBeInTheDocument();
+      const links = benefit.getAllByRole("button", { name: /Manual value/ });
+      expect(links).toHaveLength(5); // year to hour; smaller units make no sense here
+      await user.click(links[0]);
+      expect(value(benefit, "Per month")).toBe(777);
+
+      // There is only one child benefit.
+      await user.click(screen.getByRole("button", { name: "Add earnings" }));
+      expect(await screen.findByRole("menuitem", { name: "Tax-free income" })).toBeVisible();
+      expect(screen.queryByRole("menuitem", { name })).not.toBeInTheDocument();
     });
 
     it("draws no line in an info popup without any parts", async () => {
@@ -595,10 +707,12 @@ describe("App", () => {
       await user.click(screen.getByRole("button", { name: "German tax calculation" }));
       const dialog = within(await screen.findByRole("dialog"));
       await user.click(dialog.getByRole("button", { name: /^Details: Pension/ }));
-      expect(await screen.findByText(/per year counts/)).not.toHaveClass("border-t");
+      expect(await screen.findByText(/Contributions count up to/)).not.toHaveClass("border-t");
       await user.keyboard("{Escape}");
       await user.click(dialog.getByRole("button", { name: /^Details: Other special expenses/ }));
-      expect(await screen.findByText(/at least the lump sum of €36/)).toHaveClass("border-t");
+      expect(
+        await screen.findByText(/at least the lump sum \(Sonderausgaben-Pauschbetrag\) of €36/),
+      ).toHaveClass("border-t");
     });
   });
 });

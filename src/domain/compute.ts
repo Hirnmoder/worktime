@@ -13,6 +13,7 @@ import {
   minijobContributions,
   type GermanTaxResult,
   type TaxComponent,
+  taxYearFor,
 } from "./germanTax";
 import {
   SLICE_GROUPS,
@@ -163,9 +164,12 @@ export function periodsPerYear(
 /** Only jobs have a bonus; other types keep a stored one without counting it. */
 export const hasBonus = (e: Earning): boolean => e.type === "job";
 
+/** No taxes at all, whatever the settings. */
+export const isTaxFree = (e: Earning): boolean => e.type === "taxFree" || e.type === "childBenefit";
+
 /** Earned by the calendar (365 days, 24 hours), not by the work week. */
 export const isPassive = (e: Earning): boolean =>
-  e.type === "capital" || e.type === "other" || e.type === "taxFree";
+  e.type === "capital" || e.type === "other" || isTaxFree(e);
 
 /** Taxed at the personal rate, so tax-deductible expenses lower its taxes. */
 const isDeductionBasis = (e: Earning): boolean =>
@@ -212,6 +216,40 @@ export function earningGross(e: Earning): number {
 /** Everything earned in the year, from all sources. */
 export function yearlyEarnings(state: AppState): number {
   return state.earnings.reduce((acc, e) => acc + earningGross(e), 0);
+}
+
+/* --------------------------------------------------------- child benefit */
+
+/** German child benefit (Kindergeld): children under 25 times the monthly rate of the year. */
+export function childBenefit(state: AppState): {
+  children: number;
+  /** Per child and month. */
+  rate: number;
+  monthly: number;
+} {
+  const g = state.germanTax;
+  const children = g?.hasChildren ? g.children : 0;
+  const rate = taxYearFor(state.settings.year).params.childBenefit;
+  return { children, rate, monthly: children * rate };
+}
+
+/** Child benefit is paid once per family, so it can only be one source. */
+export const hasChildBenefit = (state: AppState): boolean =>
+  state.earnings.some((e) => e.type === "childBenefit");
+
+/**
+ * Brings the calculated child benefit up to date with the children and the year. It is
+ * stored like any other amount, so nothing else has to know that it is calculated.
+ */
+export function withChildBenefit(state: AppState): AppState {
+  const yearly = childBenefit(state).monthly * 12;
+  const outdated = (e: Earning) =>
+    e.type === "childBenefit" && e.calculated && e.yearlyGross !== yearly;
+  if (!state.earnings.some(outdated)) return state;
+  return {
+    ...state,
+    earnings: state.earnings.map((e) => (outdated(e) ? { ...e, yearlyGross: yearly } : e)),
+  };
 }
 
 /* ------------------------------------------------- taxes: German system */
@@ -283,7 +321,7 @@ export function germanTaxesOf(
   e: Earning,
   gross = earningGross(e),
 ): number {
-  if (e.type === "taxFree") return 0;
+  if (isTaxFree(e)) return 0;
   if (e.type === "minijob" && !isChargedMinijob(state, e))
     return minijobContributions(gross, state.settings.year, e.pensionExempt).pension;
   const sources = assessedSources(state);
@@ -353,7 +391,7 @@ export function earningTaxes(
   e: Earning,
   basis = earningGross(e),
 ): number {
-  if (e.type === "taxFree") return 0;
+  if (isTaxFree(e)) return 0;
   if (state.taxAuto) return germanTaxesOf(state, time, e, basis);
   // A fixed amount stays fixed; a rate applies to the gross minus deductions.
   return e.taxUnit === "percent" ? (manualTaxBase(state, e, basis) * e.taxRate) / 100 : e.taxAmount;
@@ -437,7 +475,7 @@ export function yearlyGrossFor(
   if (n <= 0) return undefined;
   const displayed = value * n;
   let total: number | undefined;
-  if (!e.showNet || e.type === "taxFree") total = displayed;
+  if (!e.showNet || isTaxFree(e)) total = displayed;
   else if (state.taxAuto) total = grossForNet(displayed, state, time, e);
   else if (e.taxUnit === "percent") {
     // net = total − r·(total − D)  ⇒  total = (net − r·D) / (1 − r); no tax below D.

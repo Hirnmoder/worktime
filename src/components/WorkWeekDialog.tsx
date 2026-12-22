@@ -20,7 +20,7 @@ import {
 } from "@/domain/workweek";
 import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/messages";
-import { NBSP, formatNumber } from "@/lib/format";
+import { formatNumber, labelled, withUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { NumberField } from "./NumberField";
 
@@ -127,11 +127,9 @@ export function WorkWeekDialog({
             ))}
           </div>
           <span className="text-muted-foreground">
-            {t("perWeekTotal")}:{NBSP}
+            {labelled(t("perWeekTotal"), "", locale)}
             <span className="font-mono font-semibold whitespace-nowrap text-foreground tabular-nums">
-              {formatNumber(weeklyHours(week), locale, 2, true, 0)}
-              {NBSP}
-              {hoursUnit}
+              {withUnit(formatNumber(weeklyHours(week), locale, 2, true, 0), hoursUnit, locale)}
             </span>
           </span>
         </div>

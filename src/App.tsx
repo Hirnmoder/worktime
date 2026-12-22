@@ -2,7 +2,7 @@ import {
   CheckIcon,
   CopyIcon,
   DownloadIcon,
-  RotateCcwIcon,
+  LayoutTemplateIcon,
   Share2Icon,
   UploadIcon,
 } from "lucide-react";
@@ -12,31 +12,25 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { InstallButton } from "@/components/InstallButton";
+import { PresetDialog } from "@/components/PresetDialog";
 import { BreakdownSection } from "@/components/sections/BreakdownSection";
 import { ExpensesSection } from "@/components/sections/ExpensesSection";
 import { EarningsSections } from "@/components/sections/EarningsSection";
 import { SettingsSection } from "@/components/sections/SettingsSection";
 import { TimeSection } from "@/components/sections/TimeSection";
-import {
-  DATA_VERSION,
-  createDefaultState,
-  migrateAppState,
-  parseAppState,
-  type AppState,
-} from "@/domain/model";
+import { DATA_VERSION, migrateAppState, parseAppState, type AppState } from "@/domain/model";
 import { decodeSharedState, encodeSharedState } from "@/domain/sharing";
 import { I18nProvider, useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/messages";
+import { formatNumber } from "@/lib/format";
 import { clearShareHash, shareTokenOf, shareUrl } from "@/lib/share";
 import {
   ImportError,
@@ -55,9 +49,18 @@ const IMPORT_PROBLEM: Record<ImportProblem, MessageKey> = {
   invalidData: "invalidData",
 };
 
-export function App({ initial, corrupt = false }: { initial: AppState; corrupt?: boolean }) {
+export function App({
+  initial,
+  corrupt = false,
+  sample = false,
+}: {
+  initial: AppState;
+  corrupt?: boolean;
+  /** `initial` is example data the user has not chosen. */
+  sample?: boolean;
+}) {
   return (
-    <StoreProvider initial={initial}>
+    <StoreProvider initial={initial} initialSample={sample}>
       <LocalizedApp corrupt={corrupt} />
     </StoreProvider>
   );
@@ -126,6 +129,26 @@ function SharedBanner() {
   );
 }
 
+/** Tells first-time visitors that the figures are only an example. */
+function SampleBanner({ onChoose }: { onChoose: () => void }) {
+  const { sample, dismissSample } = useStore();
+  const { t } = useI18n();
+  if (!sample) return null;
+  return (
+    <output className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-prime-cyan/50 bg-card px-4 py-3">
+      <p className="text-sm">{t("sampleHint")}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="ghost" onClick={dismissSample}>
+          {t("sampleOk")}
+        </Button>
+        <Button onClick={onChoose}>
+          <LayoutTemplateIcon /> {t("presetsTitle")}
+        </Button>
+      </div>
+    </output>
+  );
+}
+
 function ShareDialog({
   open,
   onOpenChange,
@@ -183,7 +206,7 @@ function ShareDialog({
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            {t("shareLength", { count: link.length.toLocaleString(locale) })}
+            {t("shareLength", { count: formatNumber(link.length, locale) })}
           </p>
         </div>
       </DialogContent>
@@ -194,7 +217,7 @@ function ShareDialog({
 function Shell({ corrupt }: { corrupt: boolean }) {
   const { state, replace } = useStore();
   const { t, language } = useI18n();
-  const [resetOpen, setResetOpen] = useState(false);
+  const [presetsOpen, setPresetsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState(false);
 
@@ -236,8 +259,8 @@ function Shell({ corrupt }: { corrupt: boolean }) {
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
           <InstallButton />
-          <Button variant="ghost" onClick={() => setResetOpen(true)}>
-            <RotateCcwIcon /> {t("reset")}
+          <Button variant="outline" onClick={() => setPresetsOpen(true)}>
+            <LayoutTemplateIcon /> {t("presets")}
           </Button>
           <Button variant="outline" onClick={() => setShareOpen(true)}>
             <Share2Icon /> {t("shareLink")}
@@ -250,6 +273,8 @@ function Shell({ corrupt }: { corrupt: boolean }) {
           </Button>
         </div>
       </header>
+
+      <SampleBanner onChoose={() => setPresetsOpen(true)} />
 
       <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_440px]">
         <main className="flex min-w-0 flex-col gap-10">
@@ -289,27 +314,7 @@ function Shell({ corrupt }: { corrupt: boolean }) {
 
       <ShareDialog open={shareOpen} onOpenChange={setShareOpen} />
 
-      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("resetTitle")}</DialogTitle>
-            <DialogDescription>{t("resetConfirm")}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>{t("cancel")}</DialogClose>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                // Keep the chosen UI language, so the sample entries match it.
-                replace(createDefaultState(undefined, undefined, language));
-                setResetOpen(false);
-              }}
-            >
-              {t("reset")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <PresetDialog open={presetsOpen} onOpenChange={setPresetsOpen} />
     </div>
   );
 }

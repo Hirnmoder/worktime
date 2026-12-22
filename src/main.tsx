@@ -6,10 +6,10 @@ import { initPwa } from "./lib/pwa";
 import { loadInitialState } from "./state/store";
 
 initPwa();
-const { state, corrupt } = loadInitialState();
+const { state, corrupt, sample } = loadInitialState();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App initial={state} corrupt={corrupt} />
+    <App initial={state} corrupt={corrupt} sample={sample} />
   </StrictMode>,
 );

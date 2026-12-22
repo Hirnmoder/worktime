@@ -112,6 +112,10 @@ function useAnimatedNumber(target: number, resetKey?: string): [number, (v: numb
   return [Number.isFinite(target) ? shown : target, setShown];
 }
 
+function joinParts({ value, unit, unitFirst }: Parts): string {
+  return (unitFirst ? [unit, value] : [value, unit]).filter(Boolean).join(" ");
+}
+
 interface DragState {
   pointerId: number;
   startX: number;
@@ -162,13 +166,14 @@ export function SliderBox({
   const cornerIcons = Math.max(info ? 1 : 0, (action ? 1 : 0) + (link ? 1 : 0));
 
   const fill = rangeMax > min ? Math.min(1, Math.max(0, (shown - min) / (rangeMax - min))) : 0;
-  const parts = unavailable ? { value: "—" } : format(shown);
+  const parts: Parts = unavailable ? { value: "—" } : format(shown);
+  const unit = parts.unit && (
+    <span className="font-sans text-base font-medium text-muted-foreground">{parts.unit}</span>
+  );
   // Shrinks long values to the width of the box: 1ch = 0.6em in the mono font, next
   // to the padding and the unit (or the wider unit switch).
   const fitWidth = `calc((100cqi - ${units ? 7 : 4}rem) / ${(0.6 * Math.max(1, parts.value.length)).toFixed(1)})`;
-  const valueText = unavailable
-    ? "—"
-    : [format(value).value, format(value).unit].filter(Boolean).join(" ");
+  const valueText = unavailable ? "—" : joinParts(format(value));
 
   function emit(next: number) {
     if (next === value || !Number.isFinite(next)) return;
@@ -344,6 +349,7 @@ export function SliderBox({
               size === "sm" ? "text-2xl" : "text-3xl sm:text-4xl",
             )}
           >
+            {!units && parts.unitFirst && unit}
             <span style={{ fontSize: `min(1em, ${fitWidth})` }}>{parts.value}</span>
             {units ? (
               <span
@@ -373,11 +379,7 @@ export function SliderBox({
                 })}
               </span>
             ) : (
-              parts.unit && (
-                <span className="font-sans text-base font-medium text-muted-foreground">
-                  {parts.unit}
-                </span>
-              )
+              !parts.unitFirst && unit
             )}
           </span>
         )}

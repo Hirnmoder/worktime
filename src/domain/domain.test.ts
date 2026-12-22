@@ -18,6 +18,7 @@ import {
   normalizeGroupOrder,
   payPer,
   setTaxAuto,
+  withChildBenefit,
   yearlyFromFrequency,
   yearlyGrossFor,
   yearlyOneOff,
@@ -539,22 +540,27 @@ describe("several earnings", () => {
     expect(payPer("day", s, t, s.earnings[0])).toBeCloseTo(64_000 / 223, 9);
   });
 
-  it.each(["job", "minijob", "selfEmployed", "capital", "other", "taxFree"] as const)(
-    "inverts the net pay of a second %s",
-    (type) => {
-      for (const taxAuto of [true, false]) {
-        const s = auto(withMore({ type, yearlyGross: 7_000, showNet: true }));
-        s.taxAuto = taxAuto;
-        const t = computeTime(s);
-        const pay = payPer("month", s, t, s.earnings[1]);
-        // Within a cent: income tax is in whole euros, so several gross amounts can match.
-        const back = yearlyGrossFor("month", pay, s, t, s.earnings[1]) ?? Number.NaN;
-        s.earnings[1].yearlyGross = back;
-        expect(payPer("month", s, t, s.earnings[1])).toBeCloseTo(pay, 0);
-        expect(Math.abs(back - 7_000)).toBeLessThan(5);
-      }
-    },
-  );
+  it.each([
+    "job",
+    "minijob",
+    "selfEmployed",
+    "capital",
+    "other",
+    "taxFree",
+    "childBenefit",
+  ] as const)("inverts the net pay of a second %s", (type) => {
+    for (const taxAuto of [true, false]) {
+      const s = auto(withMore({ type, yearlyGross: 7_000, showNet: true }));
+      s.taxAuto = taxAuto;
+      const t = computeTime(s);
+      const pay = payPer("month", s, t, s.earnings[1]);
+      // Within a cent: income tax is in whole euros, so several gross amounts can match.
+      const back = yearlyGrossFor("month", pay, s, t, s.earnings[1]) ?? Number.NaN;
+      s.earnings[1].yearlyGross = back;
+      expect(payPer("month", s, t, s.earnings[1])).toBeCloseTo(pay, 0);
+      expect(Math.abs(back - 7_000)).toBeLessThan(5);
+    }
+  });
 
   it("deducts tax-deductible expenses once, carrying over what exceeds the first earnings", () => {
     const s = withMore({ type: "other", yearlyGross: 10_000 });
@@ -579,6 +585,33 @@ describe("several earnings", () => {
     setTaxAuto(s, false);
     expect(s.taxAuto).toBe(false);
     taxesOf(s).forEach((tax, i) => expect(tax).toBeCloseTo(before[i], 6));
+  });
+
+  it("calculates child benefit from the children and the year, unless set by hand", () => {
+    const s = auto(withMore({ type: "childBenefit" }));
+    const amount = (x: AppState) => withChildBenefit(x).earnings[1].yearlyGross;
+    expect(amount(s)).toBe(0); // no personal data yet
+    expect(withChildBenefit(s)).toBe(s);
+    s.germanTax = { ...defaultGermanTax(2026), hasChildren: true, children: 2 };
+    expect(amount(s)).toBe(2 * 259 * 12);
+    s.settings.year = 2024;
+    expect(amount(s)).toBe(2 * 250 * 12);
+    s.settings.year = 2026;
+
+    // Tax-free money by the calendar; the job's own taxes do not change.
+    const next = withChildBenefit(s);
+    const [job, benefit] = next.earnings;
+    const time = computeTime(next);
+    expect(earningTaxes(next, time, benefit)).toBe(0);
+    expect(earningTaxes(next, time, job)).toBe(earningTaxes(s, time, s.earnings[0]));
+    expect(payPer("day", next, time, benefit)).toBeCloseTo((2 * 259 * 12) / 365, 9);
+    expect(breakdownOf(next).basis).toBe(64_000 + 2 * 259 * 12);
+
+    Object.assign(s.earnings[1], { calculated: false, yearlyGross: 3_108 });
+    expect(amount(s)).toBe(3_108);
+    s.earnings[1].calculated = true;
+    s.germanTax.hasChildren = false;
+    expect(amount(s)).toBe(0);
   });
 
   it("keeps only the first mini-job exempt next to a job", () => {
@@ -710,6 +743,12 @@ describe("state validation", () => {
     });
     expect(parseStoredState(version4(0)).germanTax?.hasChildren).toBe(false);
     expect(parseStoredState({ version: 4, data: state() }).germanTax).toBeNull();
+  });
+
+  it("calculates the child benefit of data without that setting (version 5)", () => {
+    const s = state((x) => void x.earnings.push(newEarning("taxFree")));
+    const earnings = s.earnings.map(({ calculated: _calculated, ...e }) => e);
+    expect(parseStoredState({ version: 5, data: { ...s, earnings } })).toEqual(s);
   });
 
   it("stores the data version and reads data stored before there was one", () => {
