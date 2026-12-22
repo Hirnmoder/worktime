@@ -13,6 +13,7 @@ const TOOLTIP_FLIP_SPACE = 180;
  * - Grows anticlockwise from 12 o'clock.
  * - Inner ring: groups. Outer ring: the group's children. Groups with fewer
  *   than two children span both rings (no redundant outer layer).
+ * - Optional thin ring inside: the sources of income that pay for it all.
  * - Sectors are keyed by id, so colours never jump between slices when
  *   entries appear or disappear; geometry eases smoothly between states.
  */
@@ -52,6 +53,9 @@ export const SUNBURST_SIZE = 320;
 const SIZE = SUNBURST_SIZE;
 const C = SIZE / 2;
 const R_HOLE = 84;
+/** The income ring, inside the hole. */
+const R_INCOME_INNER = 68;
+const R_INCOME_OUTER = 81;
 const R_SPLIT = 113;
 const R_OUTER = 152;
 /** Gap between neighbouring slices and between the rings. */
@@ -103,8 +107,24 @@ export function roundedSector({ f0, f1, r0, r1 }: Sector): { d: string; stroke: 
   };
 }
 
-export function layout(groups: SunburstGroup[]): Sector[] {
+/** Id that highlights the whole income ring. */
+export const INCOME_RING = "income";
+
+export function layout(groups: SunburstGroup[], income: SunburstChild[] = []): Sector[] {
   const sectors: Sector[] = [];
+  let fi = 0;
+  for (const s of income) {
+    sectors.push({
+      id: s.id,
+      group: INCOME_RING,
+      color: s.color,
+      f0: fi,
+      f1: fi + s.share,
+      r0: R_INCOME_INNER,
+      r1: R_INCOME_OUTER,
+    });
+    fi += s.share;
+  }
   let f = 0;
   for (const g of groups) {
     const split = g.children.length > 1;
@@ -153,7 +173,8 @@ function closingPoint(s: Sector, shown: Sector[], target: Map<string, Sector>): 
   const parentTarget = target.get(s.group);
   if (!isGroup(s) && !parentTarget) {
     const parent = shown.find((x) => x.id === s.group);
-    return parent ? closingPoint(parent, shown, target) : 0;
+    // The income ring has no group sector: its sectors only follow each other.
+    if (parent) return closingPoint(parent, shown, target);
   }
   let best: Sector | undefined;
   for (const x of shown) {
@@ -173,7 +194,7 @@ function openingPoint(t: Sector, targets: Sector[], shown: Map<string, Sector>):
   const parentShown = shown.get(t.group);
   if (!isGroup(t) && !parentShown) {
     const parent = targets.find((x) => x.id === t.group);
-    return parent ? openingPoint(parent, targets, shown) : 0;
+    if (parent) return openingPoint(parent, targets, shown);
   }
   let edge = isGroup(t) ? 0 : (parentShown?.f0 ?? 0);
   for (const x of targets) {
@@ -245,6 +266,7 @@ function useEasedSectors(target: Sector[]): Sector[] {
 
 export function Sunburst({
   groups,
+  income = [],
   highlight,
   onHover,
   tooltip,
@@ -252,6 +274,8 @@ export function Sunburst({
   label,
 }: {
   groups: SunburstGroup[];
+  /** Sources of income for the inner ring; none = no ring. */
+  income?: SunburstChild[];
   /** Id of the highlighted group or child (from the chart or the list). */
   highlight: string | null;
   onHover: (id: string | null) => void;
@@ -259,14 +283,16 @@ export function Sunburst({
   center: ReactNode;
   label: string;
 }) {
-  const sectors = useEasedSectors(layout(groups));
+  const sectors = useEasedSectors(layout(groups, income));
   const [pointer, setPointer] = useState<{ x: number; y: number; id: string } | null>(null);
 
   const highlightGroup =
     highlight === null
       ? null
-      : (groups.find((g) => g.id === highlight || g.children.some((c) => c.id === highlight))?.id ??
-        null);
+      : highlight === INCOME_RING || income.some((s) => s.id === highlight)
+        ? INCOME_RING
+        : (groups.find((g) => g.id === highlight || g.children.some((c) => c.id === highlight))
+            ?.id ?? null);
 
   const isLit = (s: Sector) => {
     if (highlight === null) return true;
@@ -283,7 +309,12 @@ export function Sunburst({
         aria-label={label}
         className="size-full overflow-visible"
       >
-        <circle cx={C} cy={C} r={R_HOLE - 10} className="fill-muted/25" />
+        <circle
+          cx={C}
+          cy={C}
+          r={(income.length > 0 ? R_INCOME_INNER : R_HOLE) - 10}
+          className="fill-muted/25"
+        />
         {sectors.map((s) => {
           const { d, stroke } = roundedSector(s);
           return (

@@ -22,7 +22,7 @@ export const sv: LocaleData = {
     time: "Tid",
     earnings: "Inkomst",
     expenses: "Utgifter",
-    breakdown: "Vart din lön tar vägen",
+    breakdown: "Vart dina pengar tar vägen",
 
     // settings
     currency: "Valuta",
@@ -67,18 +67,18 @@ export const sv: LocaleData = {
 
     // expenses
     recurring: "Löpande",
-    oneOff: "Engångs",
+    oneOff: "Enstaka",
     savings: "Sparande",
     deductible: "Avdragsgilla",
     clearAll: "Rensa alla",
     clearAllTitle: "Ta bort alla utgifter?",
     clearAllConfirm:
-      "Detta tar bort alla poster under Löpande, Engångs, Avdragsgilla och Sparande. Allt annat förblir som det är.",
+      "Detta tar bort alla poster under Löpande, Enstaka, Avdragsgilla och Sparande. Allt annat förblir som det är.",
     deductibleNote: "Räknas som vilken annan utgift som helst.",
     deductibleNoteAuto:
       "Den tyska skatteberäkningen drar av dem och sänker din skatt i motsvarande grad.",
     deductibleNotePercent:
-      "Skatten anges som en procentsats, som tillämpas på bruttolönen minus dessa utgifter. Bara en grov uppskattning: satsen innehåller oftast sociala avgifter, som avdrag inte minskar.",
+      "Skatten anges som en procentsats, som tillämpas på din bruttoinkomst minus dessa utgifter. Bara en grov uppskattning: satsen innehåller oftast sociala avgifter, som avdrag inte minskar.",
     deductibleNoteAmount: "Skatten anges som ett fast belopp, så dessa utgifter ändrar den inte.",
     deductibleEnableGerman: "Använd tysk skatteberäkning",
     amountPerYearAfterDeductions: "{amount}\u00a0/\u00a0år efter avdrag",
@@ -91,7 +91,7 @@ export const sv: LocaleData = {
     yearly: "varje år",
     spread: "Fördela",
     usageYears: "År",
-    purchased: "Köpt den",
+    purchased: "Inköpsdatum",
     purchasedHint:
       "Inköpsdatumet är valfritt. Med ett datum räknas bara den del av användningstiden som infaller under det valda året.",
     inYear: "under {year}",
@@ -107,7 +107,7 @@ export const sv: LocaleData = {
     day: "Dag",
     week: "Vecka",
     month: "Månad",
-    deficit: "Utgifterna överstiger din lön med {amount} per år.",
+    deficit: "Utgifterna överstiger din inkomst med {amount} per år.",
     inclBonus: "inkl. bonus",
     unitHours: "h",
     unitDays: "dagar",
@@ -125,7 +125,7 @@ export const sv: LocaleData = {
     expand: "Visa mer",
     collapse: "Visa mindre",
     currencyPick: "Välj valuta",
-    currencyCustom: "Eller skriv valfri kod / symbol (max. 3 tecken)",
+    currencyCustom: "Eller skriv valfri kod / symbol (max 3 tecken)",
     workWeek: "Arbetsvecka",
     workWeekEdit: "Redigera arbetsvecka",
     workWeekDescription:
@@ -153,7 +153,7 @@ export const sv: LocaleData = {
     taxCurrencyNote: "Det tyska systemet räknar i euro; belopp behandlas som EUR.",
     taxAutomatic: "Beräkna automatiskt",
     taxEstimateNote:
-      "Uppskattning endast för löneinkomst; ingen skatterådgivning. Månadens preliminärskatt på lönebeskedet kan avvika, den slutliga taxeringen jämnar ut skillnaden.",
+      "Endast en uppskattning; ingen skatterådgivning. Månadens preliminärskatt på lönebeskedet kan avvika; den slutliga taxeringen jämnar ut skillnaden.",
     personal: "Personlig situation",
     federalState: "Förbundsland",
     federalStateHint: "Kyrkoskattesats och regionala regler för socialförsäkring",
@@ -170,6 +170,8 @@ export const sv: LocaleData = {
     partnerIncomeHint: "Gemensam beskattning (splitting)",
     birthYear: "Födelseår",
     ageYears: "{age} år",
+    hasChildren: "Jag har barn",
+    hasChildrenHint: "Oavsett ålder: föräldrar betalar mindre för vårdförsäkringen",
     children: "Barn under 25",
     churchTax: "Kyrkoskatt",
     disability: "Grad av funktionsnedsättning",
@@ -189,7 +191,7 @@ export const sv: LocaleData = {
     commuteKm: "Arbetsresa (enkel väg)",
     commuteAllowance: "{days} dagar → {amount}",
     deductibleExpenses: "Avdragsgilla utgifter (delas med avsnittet Utgifter)",
-    noDeductions: "Inga ännu, t.ex. privat pension, gåvor eller arbetsutrustning.",
+    noDeductions: "Inga ännu, t.ex. Rürup-pension, gåvor eller arbetsutrustning.",
     deductionNew: "Nytt avdrag",
     category: "Kategori",
     catBasePension: "Grundpension (Rürup)",
@@ -208,13 +210,27 @@ export const sv: LocaleData = {
     rowTotalIncome: "Total inkomst",
     rowPensionDeduction: "Pensionsavgifter",
     rowHealthDeduction: "Sjuk-, vård- & övriga försäkringar",
-    rowOtherSpecial: "Övriga särskilda utgifter",
+    rowOtherSpecial: "Övriga särskilda utgifter (minst schablonbelopp)",
     rowExtraordinary: "Extraordinära kostnader & funktionsnedsättning",
     rowTaxable: "Beskattningsbar inkomst",
     rowTaxableJoint: "Beskattningsbar inkomst (gemensam)",
     rowChildAllowance: "Tillämpat barnavdrag (Kinderfreibetrag)",
     rowTotal: "Summa",
     rowNet: "Netto",
+    showDetails: "Detaljer",
+    infoAboveCap: "Över maxbeloppet",
+    infoPensionNote: "Högst {amount} per år räknas, inklusive arbetsgivarens avgifter.",
+    infoSickPay: "Andel för sjukpenning (4\u00a0%)",
+    infoOtherInsurance: "Arbetslöshets- & övriga försäkringar",
+    infoHealthNote:
+      "Grundskyddet i sjuk- och vårdförsäkringen räknas alltid fullt ut. Arbetslöshets- och övriga försäkringar räknas bara tills summan når {amount} per år.",
+    infoCommute: "Reseavdrag",
+    infoOtherWork: "Övriga kostnader i arbetet",
+    infoWorkNote:
+      "Med ett jobb dras minst schablonbeloppet på {amount} alltid av (§\u00a09a EStG). Högre faktiska kostnader som arbetsresor eller arbetsutrustning ersätter det.",
+    infoLumpSum: "Schablonbelopp",
+    infoSpecialNote:
+      "Minst schablonbeloppet på {amount} dras alltid av (§\u00a010c EStG). Högre faktiska utgifter som kyrkoskatt eller gåvor ersätter det.",
     ofGross: "{percent} av brutto",
     taxIncome: "Inkomstskatt",
     taxSoli: "Solidaritetstillägg",
@@ -223,6 +239,52 @@ export const sv: LocaleData = {
     taxCare: "Vårdförsäkring",
     taxPension: "Pensionsförsäkring",
     taxUnemployment: "Arbetslöshetsförsäkring",
+
+    // several earnings
+    earningType: "Typ av inkomst",
+    typeJob: "Jobb",
+    typeMinijob: "Minijobb (Tyskland)",
+    typeSelfEmployed: "Egenföretagande",
+    typeCapital: "Kapitalinkomster",
+    typeOther: "Hyra & övriga inkomster",
+    typeTaxFree: "Skattefri inkomst",
+    addEarnings: "Lägg till inkomst",
+    removeEarnings: "Ta bort inkomst",
+    removeEarningsTitle: "Ta bort ”{name}”?",
+    removeEarningsConfirm:
+      "Detta tar bort inkomsten och dess skatteinställningar. Allt annat förblir som det är.",
+    grossPerYear: "Brutto per år",
+    perCalendarDay: "Per dag",
+    aroundTheClock: "{days} dagar, 24 h",
+    personalShared: "gäller alla dina inkomster",
+    socialNotCovered:
+      "Ange din vinst, alltså efter avdrag för kostnader i verksamheten eller för fastigheten. För den här typen av inkomst beräknas bara skatt, inte sjuk- och pensionsförsäkring.",
+    minijobNote:
+      "Arbetsgivaren betalar normalt schablonavgifterna. Du betalar som mest en pensionsavgift.",
+    minijobCharged:
+      "Vid sidan av ett jobb är bara ett minijobb befriat: det första i din lista. Det här belastas som ett vanligt jobb, men utan arbetslöshetsförsäkring.",
+    minijobExempt: "Befriad från pensionsförsäkring",
+    minijobExemptHint: "På begäran via arbetsgivaren",
+    minijobLimit: "Gräns per månad ({year})",
+    minijobOverLimit:
+      "Dina minijobb överstiger gränsen på {amount} per månad. Välj ”Jobb” i stället.",
+    equityFund: "Aktiefonder / aktie-ETF:er",
+    equityFundHint: "30\u00a0% av avkastningen är skattefri",
+    rowCapital: "Kapitalinkomster",
+    rowPartialExemption: "Skattefri del (fonder)",
+    rowSaverAllowance: "Fribelopp för sparare",
+    rowCapitalTaxable: "Skattepliktiga kapitalinkomster",
+    capitalFavourable:
+      "Beskattas med din personliga skattesats, eftersom det är billigare än den fasta skattesatsen på {rate}. Du måste begära detta i din deklaration (Anlage KAP).",
+    rowOtherIncome: "Egenföretagande, hyra & övrigt",
+    rowOwnShare: "Skatt & avgifter för ”{name}”",
+    taxShareNote:
+      "Alla inkomster utom befriade minijobb och skattefria inkomster beskattas tillsammans. Det första jobbet beskattas som om det vore din enda inkomst; varje ytterligare inkomst belastas med den extra skatt som den medför.",
+    taxCapital: "Skatt på kapitalinkomster",
+    rowFlatTax: "Fast skatt",
+    rowEffectiveRate: "Effektiv skattesats",
+    capitalChurchHint:
+      "Kyrkoskatten är avdragsgill, vilket lagen redan räknar in i den fasta skattesatsen: {rate} i stället för 25\u00a0%.",
     disclaimerTitle: "Inte juridiskt bindande.",
     disclaimer:
       "Alla siffror, skatte- och socialavgiftsberäkningar är grova uppskattningar utan garanti för riktighet eller fullständighet och utgör ingen skatte-, juridisk eller finansiell rådgivning. WorkTime är bara ett lekfullt visualiseringsverktyg. All data stannar i den här webbläsaren.",
@@ -234,7 +296,8 @@ export const sv: LocaleData = {
     chartBasis: "Diagrammets grund",
     chartGross: "Brutto",
     chartNet: "Netto",
-    chartNetHint: "Nettovy: skatter & sociala avgifter utelämnas; tiderna utgår från din nettolön.",
+    chartNetHint:
+      "Nettovy: skatter & sociala avgifter utelämnas; tiderna utgår från din nettoinkomst.",
 
     // chart export
     exportChart: "Exportera diagram",
@@ -248,7 +311,7 @@ export const sv: LocaleData = {
     shareLink: "Dela",
     shareTitle: "Dela som länk",
     shareDescription:
-      "Länken innehåller alla dina siffror. Alla du skickar den till kan se dem. Datan ligger efter # i länken och skickas aldrig till någon server.",
+      "Länken innehåller allt du har matat in, även dina personliga skatteuppgifter. Alla som har länken kan se det. Datan ligger efter # i länken; webbläsare skickar inte den delen till servern.",
     shareCopy: "Kopiera länk",
     shareCopied: "Länken kopierad",
     shareCopyFailed: "Det gick inte att kopiera. Markera länken och kopiera den manuellt.",
@@ -276,7 +339,7 @@ export const sv: LocaleData = {
     privacyLocal:
       "WorkTime körs helt i din webbläsare. Dina siffror sparas bara i den här webbläsarens lokala lagring och skickas aldrig till en server. Inga kakor, ingen spårning, ingen analys och inga externa resurser: alla typsnitt och all kod levereras med appen.",
     privacyShare:
-      "Delningslänkar innehåller dina siffror efter länkens #. Webbläsare skickar inte den delen till servern, men alla som får länken kan läsa siffrorna.",
+      "Delningslänkar innehåller efter # i länken allt du har matat in, även dina personliga skatteuppgifter. Webbläsare skickar inte den delen till servern, men alla som får länken kan läsa uppgifterna.",
     privacyServer:
       "Webbservern som levererar appen kan logga tekniska åtkomstuppgifter (som IP-adress, tid och begärd fil) vid normal drift. Det avgörs av den som driftar appen.",
     privacyMachineTranslated: "Maskinöversatt. Den engelska versionen gäller.",
@@ -301,7 +364,7 @@ export const sv: LocaleData = {
     germanUnity: "Tyska enhetens dag",
     nationalDay: "Nationaldagen",
     reformationDay: "Reformationsdagen",
-    allSaints: "Alla helgons dag",
+    allSaints: "Allhelgonadagen",
     repentanceDay: "Bot- och bönedagen",
     immaculateConception: "Jungfru Marie obefläckade avlelse",
     christmas: "Juldagen",

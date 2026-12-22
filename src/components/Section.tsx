@@ -1,6 +1,6 @@
 import { ChevronDownIcon } from "lucide-react";
 import { useId, type CSSProperties, type ReactNode } from "react";
-import type { CollapsibleSection } from "@/domain/model";
+
 import { cn } from "@/lib/utils";
 import { useStore } from "@/state/store";
 
@@ -15,13 +15,15 @@ export const ACCENT = {
   oneOff: "var(--prime-ember)",
   deductible: "var(--prime-plum)",
   savings: "var(--prime-green)",
-  free: "var(--prime-yellow)",
+  // Time is money: what is left over is time worked for yourself.
+  free: "var(--prime-cyan)",
 } as const;
 
 /**
  * Breakdown chart colours. Taxes are violet and tax-deductible expenses a deeper
  * plum of the same family; expenses pair the same way: orange (recurring) and a
- * deeper ember orange (one-off); savings green and the rest gold.
+ * deeper ember orange (one-off); savings green and the
+ * rest cyan like the Time section. Yellow is reserved for earnings (see incomeColor).
  */
 export const CHART_COLOR = {
   taxes: ACCENT.taxes,
@@ -44,6 +46,24 @@ export function childShade(base: string, i: number, n: number): string {
   return `oklch(from ${base} min(calc(l + ${dl}), 0.95) calc(c * ${k}) h)`;
 }
 
+/** Golds as [lightness, chroma factor], alternating light and dark so neighbours stand apart. */
+const INCOME_SHADES = [
+  [0.66, 0.85],
+  [0.94, 0.45],
+  [0.54, 0.65],
+  [0.8, 0.4],
+] as const;
+
+/**
+ * Colour of the i-th source in the chart's income ring and of its earnings group.
+ * It only depends on the position, so adding a source recolours no other.
+ */
+export function incomeColor(i: number): string {
+  if (i === 0) return ACCENT.earnings;
+  const [l, c] = INCOME_SHADES[(i - 1) % INCOME_SHADES.length];
+  return `oklch(from ${ACCENT.earnings} ${l} calc(c * ${c}) h)`;
+}
+
 /** A conic "mini donut" of the chart colours, used as the breakdown section's dot. */
 export const CHART_DOT = `conic-gradient(${[
   CHART_COLOR.taxes,
@@ -55,8 +75,8 @@ export const CHART_DOT = `conic-gradient(${[
   CHART_COLOR.taxes,
 ].join(", ")})`;
 
-/** Collapse state of an input section, persisted with the view settings. */
-export function useSectionCollapse(id: CollapsibleSection) {
+/** Collapse state of an input section (CollapsibleSection) or earnings group (its id), persisted with the view settings. */
+export function useSectionCollapse(id: string) {
   const { state, update } = useStore();
   const collapsed = state.view.collapsed.includes(id);
   const onToggle = () =>

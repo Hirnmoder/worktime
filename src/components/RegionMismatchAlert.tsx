@@ -1,5 +1,6 @@
 import { TriangleAlertIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { usesGermanAssessment } from "@/domain/compute";
 import { germanStateOfRegion, initialGermanTax } from "@/domain/model";
 import { useI18n } from "@/i18n/i18n";
 import { useStore } from "@/state/store";
@@ -12,11 +13,11 @@ import { useStore } from "@/state/store";
 export function RegionMismatchAlert({ fix }: { fix: "region" | "taxState" }) {
   const { state, update } = useStore();
   const { t, regionName } = useI18n();
-  const taxState = (state.money.germanTax ?? initialGermanTax(state)).state;
+  const taxState = (state.germanTax ?? initialGermanTax(state)).state;
   const region = state.time.region;
   // Manual holidays have no region to compare; in Time it only matters while the German calculation is on.
   if (region === "OTHER" || region === `DE-${taxState}`) return null;
-  if (fix === "region" && !state.money.taxAuto) return null;
+  if (fix === "region" && !usesGermanAssessment(state)) return null;
 
   const regionLabel = regionName(region);
   const stateLabel = regionName(`DE-${taxState}`);
@@ -51,7 +52,7 @@ export function RegionMismatchAlert({ fix }: { fix: "region" | "taxState" }) {
             size="xs"
             onClick={() =>
               update((s) => {
-                (s.money.germanTax ??= initialGermanTax(s)).state = regionState;
+                (s.germanTax ??= initialGermanTax(s)).state = regionState;
               })
             }
           >

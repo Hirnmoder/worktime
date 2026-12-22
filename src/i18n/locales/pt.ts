@@ -14,15 +14,16 @@ export const pt: LocaleData = {
     invalidData: "O ficheiro contém dados do WorkTime inválidos.",
     importNotJson: "O ficheiro não é um JSON válido.",
     importNotExport: "O ficheiro não é uma exportação do WorkTime.",
-    importNewer: "O ficheiro vem de uma versão mais recente do WorkTime. Atualize a aplicação.",
-    storageCorrupt: "Não foi possível ler os dados guardados, por isso foram repostos.",
+    importNewer: "O ficheiro vem de uma versão mais recente do WorkTime. Atualiza a aplicação.",
+    storageCorrupt:
+      "Não foi possível ler os dados guardados; foram repostos os valores predefinidos.",
 
     // sections
     settings: "Definições gerais",
     time: "Tempo",
     earnings: "Rendimentos",
     expenses: "Despesas",
-    breakdown: "Para onde vai o teu salário",
+    breakdown: "Para onde vai o teu dinheiro",
 
     // settings
     currency: "Moeda",
@@ -78,7 +79,7 @@ export const pt: LocaleData = {
     deductibleNoteAuto:
       "O cálculo fiscal alemão deduz estas despesas e reduz os teus impostos em conformidade.",
     deductibleNotePercent:
-      "Os impostos estão indicados como taxa, aplicada ao teu salário bruto menos estas despesas. É apenas uma estimativa aproximada: a taxa costuma incluir a segurança social, que as deduções não reduzem.",
+      "Os impostos estão indicados como taxa, aplicada ao teu rendimento bruto menos estas despesas. É apenas uma estimativa aproximada: a taxa costuma incluir a segurança social, que as deduções não reduzem.",
     deductibleNoteAmount:
       "Os impostos estão indicados como valor fixo, por isso estas despesas não os alteram.",
     deductibleEnableGerman: "Usar o cálculo fiscal alemão",
@@ -108,7 +109,7 @@ export const pt: LocaleData = {
     day: "Dia",
     week: "Semana",
     month: "Mês",
-    deficit: "As despesas excedem o teu salário em {amount} por ano.",
+    deficit: "As despesas excedem os teus rendimentos em {amount} por ano.",
     inclBonus: "incl. bónus",
     unitHours: "h",
     unitDays: "dias",
@@ -154,7 +155,7 @@ export const pt: LocaleData = {
     taxCurrencyNote: "O sistema alemão funciona em euros; os valores são tratados como EUR.",
     taxAutomatic: "Calcular automaticamente",
     taxEstimateNote:
-      "Estimativa apenas para rendimentos do trabalho; não constitui aconselhamento fiscal. Os recibos de vencimento mensais podem diferir (retenção na fonte); a liquidação anual acerta a diferença.",
+      "Apenas uma estimativa; não constitui aconselhamento fiscal. Os recibos de vencimento mensais podem diferir (retenção na fonte); a liquidação anual acerta a diferença.",
     personal: "Situação pessoal",
     federalState: "Estado federado",
     federalStateHint: "Taxa do imposto eclesiástico e regras regionais da segurança social",
@@ -171,6 +172,8 @@ export const pt: LocaleData = {
     partnerIncomeHint: "Tributação conjunta (splitting)",
     birthYear: "Ano de nascimento",
     ageYears: "{age} anos",
+    hasChildren: "Tenho filhos",
+    hasChildrenHint: "De qualquer idade: os pais pagam menos pelo seguro de dependência",
     children: "Filhos com menos de 25 anos",
     churchTax: "Imposto eclesiástico",
     disability: "Grau de incapacidade",
@@ -190,11 +193,11 @@ export const pt: LocaleData = {
     commuteKm: "Deslocação casa-trabalho (só ida)",
     commuteAllowance: "{days} dias → {amount}",
     deductibleExpenses: "Despesas dedutíveis (partilhadas com a secção Despesas)",
-    noDeductions: "Ainda nenhuma, p. ex. reforma privada, donativos ou material de trabalho.",
+    noDeductions: "Ainda nenhuma, p. ex. pensão Rürup, donativos ou material de trabalho.",
     deductionNew: "Nova dedução",
     category: "Categoria",
-    catBasePension: "Reforma base (Rürup)",
-    catRiester: "Reforma Riester",
+    catBasePension: "Pensão base (Rürup)",
+    catRiester: "Pensão Riester",
     catInsurance: "Outros seguros (responsabilidade civil, invalidez …)",
     catWorkExpenses: "Despesas profissionais",
     catChildcare: "Guarda de crianças",
@@ -207,15 +210,30 @@ export const pt: LocaleData = {
     rowAgeRelief: "Dedução por idade",
     rowSingleParent: "Dedução para família monoparental",
     rowTotalIncome: "Rendimento total",
-    rowPensionDeduction: "Contribuições para a reforma",
+    rowPensionDeduction: "Contribuições para pensões",
     rowHealthDeduction: "Seguros de saúde, dependência e outros",
-    rowOtherSpecial: "Outras despesas especiais",
+    rowOtherSpecial: "Outras despesas especiais (no mínimo o montante fixo)",
     rowExtraordinary: "Encargos extraordinários e incapacidade",
     rowTaxable: "Rendimento coletável",
     rowTaxableJoint: "Rendimento coletável (conjunto)",
     rowChildAllowance: "Dedução por filhos aplicada (Kinderfreibetrag)",
     rowTotal: "Total",
     rowNet: "Líquido",
+    showDetails: "Detalhes",
+    infoAboveCap: "Acima do máximo",
+    infoPensionNote:
+      "Contam no máximo {amount} por ano, incluindo as contribuições do teu empregador.",
+    infoSickPay: "Parte para o subsídio de doença (4\u00a0%)",
+    infoOtherInsurance: "Desemprego e outros seguros",
+    infoHealthNote:
+      "A cobertura básica dos seguros de saúde e de dependência conta sempre por inteiro. O seguro de desemprego e os outros seguros só contam até o total atingir {amount} por ano.",
+    infoCommute: "Dedução pela deslocação",
+    infoOtherWork: "Outras despesas profissionais",
+    infoWorkNote:
+      "Com um emprego, é sempre deduzido pelo menos o montante fixo de {amount} (§\u00a09a EStG). Despesas reais mais altas, como deslocações ou material de trabalho, substituem-no.",
+    infoLumpSum: "Montante fixo",
+    infoSpecialNote:
+      "É sempre deduzido pelo menos o montante fixo de {amount} (§\u00a010c EStG). Despesas reais mais altas, como o imposto eclesiástico ou donativos, substituem-no.",
     ofGross: "{percent} do bruto",
     taxIncome: "Imposto sobre o rendimento",
     taxSoli: "Sobretaxa de solidariedade",
@@ -224,9 +242,55 @@ export const pt: LocaleData = {
     taxCare: "Seguro de dependência",
     taxPension: "Seguro de pensões",
     taxUnemployment: "Seguro de desemprego",
+
+    // several earnings
+    earningType: "Tipo de rendimento",
+    typeJob: "Emprego",
+    typeMinijob: "Minijob (Alemanha)",
+    typeSelfEmployed: "Trabalho independente",
+    typeCapital: "Rendimentos de capital",
+    typeOther: "Arrendamento e outros rendimentos",
+    typeTaxFree: "Rendimento isento de impostos",
+    addEarnings: "Adicionar rendimento",
+    removeEarnings: "Remover rendimento",
+    removeEarningsTitle: "Remover “{name}”?",
+    removeEarningsConfirm:
+      "Isto remove este rendimento e as suas definições fiscais. Tudo o resto fica como está.",
+    grossPerYear: "Bruto por ano",
+    perCalendarDay: "Por dia",
+    aroundTheClock: "{days} dias, 24 h",
+    personalShared: "aplica-se a todos os teus rendimentos",
+    socialNotCovered:
+      "Indica o teu lucro, ou seja, depois de descontados os custos da atividade ou do imóvel. Para este tipo de rendimento só são calculados impostos, não os seguros de saúde e de pensões.",
+    minijobNote:
+      "Em regra, o empregador paga os impostos e contribuições fixos. Tu pagas, no máximo, uma contribuição para o seguro de pensões.",
+    minijobCharged:
+      "A par de um emprego, só um minijob está isento: o primeiro da tua lista. Este paga impostos e contribuições como um emprego normal, mas sem seguro de desemprego.",
+    minijobExempt: "Isento do seguro de pensões",
+    minijobExemptHint: "A pedido, através do empregador",
+    minijobLimit: "Limite mensal ({year})",
+    minijobOverLimit:
+      "Os teus minijobs excedem o limite de {amount} por mês. Escolhe antes “Emprego”.",
+    equityFund: "Fundos de ações / ETF de ações",
+    equityFundHint: "30\u00a0% dos ganhos são isentos",
+    rowCapital: "Rendimentos de capital",
+    rowPartialExemption: "Parte isenta (fundos)",
+    rowSaverAllowance: "Isenção para aforradores",
+    rowCapitalTaxable: "Rendimentos de capital tributáveis",
+    capitalFavourable:
+      "Tributados à tua taxa pessoal, mais favorável do que os {rate} fixos. Tens de o pedir na declaração de impostos (Anlage KAP).",
+    rowOtherIncome: "Trabalho independente, arrendamento e outros",
+    rowOwnShare: "Impostos e contribuições de “{name}”",
+    taxShareNote:
+      "Todos os rendimentos, exceto minijobs isentos e rendimentos isentos, são tributados em conjunto. O primeiro emprego é tributado como se fosse o teu único rendimento; a cada rendimento adicional é atribuído o imposto que acrescenta.",
+    taxCapital: "Impostos sobre rendimentos de capital",
+    rowFlatTax: "Imposto à taxa fixa",
+    rowEffectiveRate: "Taxa efetiva",
+    capitalChurchHint:
+      "O imposto eclesiástico é dedutível, o que a lei já tem em conta na taxa fixa: {rate} em vez de 25\u00a0%.",
     disclaimerTitle: "Não é juridicamente vinculativo.",
     disclaimer:
-      "Todos os valores e cálculos de impostos e segurança social são estimativas aproximadas, sem qualquer garantia de exatidão ou integridade, e não constituem aconselhamento fiscal, jurídico ou financeiro. O WorkTime é apenas uma ferramenta lúdica de visualização. Todos os dados ficam neste navegador.",
+      "Todos os valores e cálculos de impostos e segurança social são estimativas aproximadas, sem qualquer garantia de exatidão ou exaustividade, e não constituem aconselhamento fiscal, jurídico ou financeiro. O WorkTime é apenas uma ferramenta lúdica de visualização. Todos os dados ficam neste navegador.",
     // durations
     unitMinutes: "min",
     unitSeconds: "s",
@@ -236,7 +300,7 @@ export const pt: LocaleData = {
     chartGross: "Bruto",
     chartNet: "Líquido",
     chartNetHint:
-      "Vista líquida: impostos e segurança social excluídos; os tempos baseiam-se no teu salário líquido.",
+      "Vista líquida: impostos e segurança social excluídos; os tempos baseiam-se no teu rendimento líquido.",
 
     // chart export
     exportChart: "Exportar gráfico",
@@ -250,7 +314,7 @@ export const pt: LocaleData = {
     shareLink: "Partilhar",
     shareTitle: "Partilhar como link",
     shareDescription:
-      "O link contém todos os teus valores. Qualquer pessoa a quem o enviares pode vê-los. Os dados ficam depois do # do link e nunca são enviados para um servidor.",
+      "O link contém tudo o que introduziste, incluindo os teus dados fiscais pessoais. Quem tiver o link pode vê-lo. Os dados ficam depois do # do link; os navegadores não enviam essa parte ao servidor.",
     shareCopy: "Copiar link",
     shareCopied: "Link copiado",
     shareCopyFailed: "Não foi possível copiar. Seleciona o link e copia-o manualmente.",
@@ -270,7 +334,7 @@ export const pt: LocaleData = {
     installAndroid: "Android: menu do navegador → Instalar ou Adicionar ao ecrã principal",
     installMac: "Safari no Mac: Ficheiro → Adicionar à Dock",
     installFirefox:
-      "Firefox no computador: o ícone de aplicação web na barra de endereço. Não está disponível em todos os sistemas; se faltar, use outro navegador.",
+      "Firefox no computador: o ícone de aplicação web na barra de endereço. Não está disponível em todos os sistemas; se faltar, usa outro navegador.",
     installHttps:
       "Esta página não foi aberta por HTTPS. Sem HTTPS, a aplicação não pode ser instalada corretamente nem funcionar offline.",
     legalNotices: "Licenças e privacidade",
@@ -278,7 +342,7 @@ export const pt: LocaleData = {
     privacyLocal:
       "O WorkTime funciona inteiramente no teu navegador. Os teus valores são guardados apenas no armazenamento local deste navegador e nunca são enviados para um servidor. Não há cookies, rastreio, estatísticas nem recursos externos: todos os tipos de letra e o código são fornecidos com a aplicação.",
     privacyShare:
-      "Os links de partilha contêm os teus valores depois do # do link. Os navegadores não enviam essa parte ao servidor, mas quem receber o link pode ler os valores.",
+      "Os links de partilha contêm, depois do # do link, tudo o que introduziste, incluindo os teus dados fiscais pessoais. Os navegadores não enviam essa parte ao servidor, mas quem receber o link pode ler os dados.",
     privacyServer:
       "O servidor web que fornece a aplicação pode registar dados técnicos de acesso (como endereço IP, hora e ficheiro pedido) no funcionamento normal. Isso depende de quem aloja a aplicação.",
     privacyMachineTranslated: "Tradução automática. A versão inglesa prevalece.",
@@ -302,7 +366,7 @@ export const pt: LocaleData = {
     childrensDay: "Dia Mundial da Criança",
     germanUnity: "Dia da Unidade Alemã",
     nationalDay: "Dia Nacional",
-    reformationDay: "Dia da Reforma",
+    reformationDay: "Dia da Reforma Protestante",
     allSaints: "Dia de Todos os Santos",
     repentanceDay: "Dia de Penitência e Oração",
     immaculateConception: "Imaculada Conceição",
@@ -341,7 +405,7 @@ export const pt: LocaleData = {
     US: "EUA (federal)",
   },
   samples: {
-    rent: "Renda",
+    rent: "Renda da casa",
     groceries: "Supermercado",
     insurance: "Seguros",
     subscriptions: "Subscrições",

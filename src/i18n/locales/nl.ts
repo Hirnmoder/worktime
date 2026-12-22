@@ -23,7 +23,7 @@ export const nl: LocaleData = {
     time: "Tijd",
     earnings: "Inkomen",
     expenses: "Uitgaven",
-    breakdown: "Waar je salaris naartoe gaat",
+    breakdown: "Waar je geld naartoe gaat",
 
     // settings
     currency: "Valuta",
@@ -77,9 +77,9 @@ export const nl: LocaleData = {
       "Hiermee verwijder je alle items in Terugkerend, Eenmalig, Aftrekbaar en Sparen. Al het andere blijft zoals het is.",
     deductibleNote: "Telt als uitgave, net als alle andere uitgaven.",
     deductibleNoteAuto:
-      "De Duitse belastingberekening trekt ze af en verlaagt je belasting dienovereenkomstig.",
+      "De Duitse belastingberekening trekt deze uitgaven af en verlaagt je belasting dienovereenkomstig.",
     deductibleNotePercent:
-      "Belastingen zijn ingevoerd als percentage, dat wordt toegepast op je brutoloon min deze uitgaven. Slechts een ruwe schatting: het percentage omvat meestal ook sociale premies, die door aftrekposten niet dalen.",
+      "Belastingen zijn ingevoerd als percentage, dat wordt toegepast op je bruto-inkomen min deze uitgaven. Slechts een ruwe schatting: het percentage omvat meestal ook sociale premies, die door aftrekposten niet dalen.",
     deductibleNoteAmount:
       "Belastingen zijn ingevoerd als vast bedrag, dus deze uitgaven veranderen er niets aan.",
     deductibleEnableGerman: "Duitse belastingberekening gebruiken",
@@ -109,7 +109,7 @@ export const nl: LocaleData = {
     day: "Dag",
     week: "Week",
     month: "Maand",
-    deficit: "Je uitgaven zijn {amount} per jaar hoger dan je salaris.",
+    deficit: "Je uitgaven zijn {amount} per jaar hoger dan je inkomen.",
     inclBonus: "incl. bonus",
     unitHours: "u",
     unitDays: "dagen",
@@ -156,7 +156,7 @@ export const nl: LocaleData = {
     taxCurrencyNote: "Het Duitse stelsel rekent in euro's; bedragen worden als EUR behandeld.",
     taxAutomatic: "Automatisch berekenen",
     taxEstimateNote:
-      "Schatting alleen voor inkomen uit loon; geen belastingadvies. Maandelijkse loonstroken kunnen afwijken (loonheffing); de aanslag verrekent het verschil.",
+      "Slechts een schatting; geen belastingadvies. Maandelijkse loonstroken kunnen afwijken (loonheffing); de aanslag verrekent het verschil.",
     personal: "Persoonlijke situatie",
     federalState: "Deelstaat",
     federalStateHint: "Kerkbelastingtarief en regionale regels voor sociale premies",
@@ -173,6 +173,8 @@ export const nl: LocaleData = {
     partnerIncomeHint: "Gezamenlijke aanslag (splitting)",
     birthYear: "Geboortejaar",
     ageYears: "{age} jaar",
+    hasChildren: "Ik heb kinderen",
+    hasChildrenHint: "Van elke leeftijd: ouders betalen minder voor de verpleegverzekering",
     children: "Kinderen onder 25",
     churchTax: "Kerkbelasting",
     disability: "Mate van handicap",
@@ -186,13 +188,13 @@ export const nl: LocaleData = {
     privatePremium: "Premie per maand (zorg + verpleging)",
     employerSubsidy: "Werkgeversbijdrage {amount} / maand",
     belowPrivateThreshold: "Onder de inkomensgrens voor een particuliere verzekering ({amount}).",
-    employeeRates: "Werknemerstarieven {year}",
+    employeeRates: "Werknemerspremies {year}",
     ceiling: "plafond {amount}",
     deductions: "Aftrekposten",
     commuteKm: "Woon-werkafstand (enkele reis)",
     commuteAllowance: "{days} dagen → {amount}",
     deductibleExpenses: "Aftrekbare uitgaven (gedeeld met de sectie Uitgaven)",
-    noDeductions: "Nog geen, bijv. privépensioen, giften of werkmiddelen.",
+    noDeductions: "Nog geen, bijv. Rürup-pensioen, giften of werkmiddelen.",
     deductionNew: "Nieuwe aftrekpost",
     category: "Categorie",
     catBasePension: "Basispensioen (Rürup)",
@@ -210,14 +212,28 @@ export const nl: LocaleData = {
     rowSingleParent: "Aftrek alleenstaande ouder",
     rowTotalIncome: "Totaal inkomen",
     rowPensionDeduction: "Pensioenpremies",
-    rowHealthDeduction: "Zorg-, verplegings- & overige verzekeringen",
-    rowOtherSpecial: "Overige bijzondere uitgaven",
+    rowHealthDeduction: "Zorg-, verpleeg- & overige verzekeringen",
+    rowOtherSpecial: "Overige bijzondere uitgaven (minimaal het forfait)",
     rowExtraordinary: "Buitengewone lasten & handicap",
     rowTaxable: "Belastbaar inkomen",
     rowTaxableJoint: "Belastbaar inkomen (gezamenlijk)",
     rowChildAllowance: "Toegepaste kinderaftrek (Kinderfreibetrag)",
     rowTotal: "Totaal",
     rowNet: "Netto",
+    showDetails: "Details",
+    infoAboveCap: "Boven het maximum",
+    infoPensionNote: "Per jaar telt hooguit {amount} mee, inclusief de bijdragen van je werkgever.",
+    infoSickPay: "Deel voor ziekengeld (4\u00a0%)",
+    infoOtherInsurance: "Werkloosheid & overige verzekeringen",
+    infoHealthNote:
+      "De basisdekking van de zorg- en verpleegverzekering telt altijd volledig mee. Werkloosheids- en overige verzekeringen tellen alleen mee tot het totaal {amount} per jaar bereikt.",
+    infoCommute: "Reiskostenaftrek",
+    infoOtherWork: "Overige beroepskosten",
+    infoWorkNote:
+      "Met een baan wordt minstens het forfait van {amount} altijd afgetrokken (§\u00a09a EStG). Hogere werkelijke kosten, zoals woon-werkverkeer of werkmiddelen, komen ervoor in de plaats.",
+    infoLumpSum: "Forfait",
+    infoSpecialNote:
+      "Minstens het forfait van {amount} wordt altijd afgetrokken (§\u00a010c EStG). Hogere werkelijke uitgaven, zoals kerkbelasting of giften, komen ervoor in de plaats.",
     ofGross: "{percent} van bruto",
     taxIncome: "Inkomstenbelasting",
     taxSoli: "Solidariteitstoeslag",
@@ -226,6 +242,52 @@ export const nl: LocaleData = {
     taxCare: "Verpleegverzekering",
     taxPension: "Pensioenverzekering",
     taxUnemployment: "Werkloosheidsverzekering",
+
+    // several earnings
+    earningType: "Soort inkomen",
+    typeJob: "Baan",
+    typeMinijob: "Minijob (Duitsland)",
+    typeSelfEmployed: "Zelfstandig werk",
+    typeCapital: "Kapitaalinkomsten",
+    typeOther: "Verhuur & overig inkomen",
+    typeTaxFree: "Belastingvrij inkomen",
+    addEarnings: "Inkomen toevoegen",
+    removeEarnings: "Inkomen verwijderen",
+    removeEarningsTitle: "“{name}” verwijderen?",
+    removeEarningsConfirm:
+      "Hiermee verwijder je dit inkomen en de bijbehorende belastinginstellingen. Al het andere blijft zoals het is.",
+    grossPerYear: "Bruto per jaar",
+    perCalendarDay: "Per dag",
+    aroundTheClock: "{days} dagen, 24 u",
+    personalShared: "geldt voor al je inkomen",
+    socialNotCovered:
+      "Vul je winst in, dus na aftrek van bedrijfs- of vastgoedkosten. Voor dit soort inkomen worden alleen belastingen berekend, geen zorg- en pensioenverzekering.",
+    minijobNote:
+      "Meestal betaalt de werkgever de forfaitaire heffingen. Jij betaalt hooguit een pensioenpremie.",
+    minijobCharged:
+      "Naast een baan is maar één minijob vrijgesteld: de eerste in je lijst. Deze wordt belast als een gewone baan, alleen zonder werkloosheidsverzekering.",
+    minijobExempt: "Vrijgesteld van pensioenverzekering",
+    minijobExemptHint: "Op verzoek, via de werkgever",
+    minijobLimit: "Grens per maand ({year})",
+    minijobOverLimit:
+      "Je minijobs komen boven de grens van {amount} per maand. Kies in plaats daarvan “Baan”.",
+    equityFund: "Aandelenfondsen / aandelen-ETF's",
+    equityFundHint: "30\u00a0% van de opbrengst is belastingvrij",
+    rowCapital: "Kapitaalinkomsten",
+    rowPartialExemption: "Vrijgesteld deel (fondsen)",
+    rowSaverAllowance: "Vrijstelling voor spaarders",
+    rowCapitalTaxable: "Belastbare kapitaalinkomsten",
+    capitalFavourable:
+      "Belast tegen je persoonlijke tarief, want dat is voordeliger dan het vaste tarief van {rate}. Je moet dit aanvragen in je belastingaangifte (Anlage KAP).",
+    rowOtherIncome: "Zelfstandig werk, verhuur & overig",
+    rowOwnShare: "Belastingen & premies voor “{name}”",
+    taxShareNote:
+      "Alle inkomsten behalve vrijgestelde minijobs en belastingvrij inkomen worden samen belast. De eerste baan wordt belast alsof dat je enige inkomen is; bij elk ander inkomen telt de belasting die er daardoor bij komt.",
+    taxCapital: "Belasting op kapitaalinkomsten",
+    rowFlatTax: "Vast tarief",
+    rowEffectiveRate: "Effectief tarief",
+    capitalChurchHint:
+      "Kerkbelasting is aftrekbaar; de wet verwerkt dat al in het vaste tarief: {rate} in plaats van 25\u00a0%.",
     disclaimerTitle: "Niet juridisch bindend.",
     disclaimer:
       "Alle cijfers en berekeningen van belastingen en sociale premies zijn ruwe schattingen zonder enige garantie op juistheid of volledigheid en vormen geen belasting-, juridisch of financieel advies. WorkTime is slechts een speelse visualisatietool. Alle gegevens blijven in deze browser.",
@@ -238,7 +300,7 @@ export const nl: LocaleData = {
     chartGross: "Bruto",
     chartNet: "Netto",
     chartNetHint:
-      "Nettoweergave: belastingen & sociale premies weggelaten; tijden zijn gebaseerd op je nettoloon.",
+      "Nettoweergave: belastingen & sociale premies weggelaten; tijden zijn gebaseerd op je netto-inkomen.",
 
     // chart export
     exportChart: "Grafiek exporteren",
@@ -252,7 +314,7 @@ export const nl: LocaleData = {
     shareLink: "Delen",
     shareTitle: "Delen als link",
     shareDescription:
-      "De link bevat al je cijfers. Iedereen naar wie je hem stuurt, kan ze zien. De gegevens staan achter de # van de link en worden nooit naar een server gestuurd.",
+      "De link bevat alles wat je hebt ingevuld, ook je persoonlijke belastinggegevens. Iedereen die de link heeft, kan het zien. De gegevens staan achter de # van de link; browsers sturen dat deel niet naar de server.",
     shareCopy: "Link kopiëren",
     shareCopied: "Link gekopieerd",
     shareCopyFailed: "Kopiëren mislukt. Selecteer de link en kopieer hem handmatig.",
@@ -280,7 +342,7 @@ export const nl: LocaleData = {
     privacyLocal:
       "WorkTime draait volledig in je browser. Je gegevens worden alleen in de lokale opslag van deze browser bewaard en nooit naar een server gestuurd. Geen cookies, geen tracking, geen analyse en geen externe bronnen: alle lettertypen en code worden met de app meegeleverd.",
     privacyShare:
-      "Deellinks bevatten je gegevens na de # van de link. Browsers sturen dat deel niet naar de server, maar iedereen die de link ontvangt, kan de gegevens lezen.",
+      "Deellinks bevatten na de # van de link alles wat je hebt ingevuld, ook je persoonlijke belastinggegevens. Browsers sturen dat deel niet naar de server, maar iedereen die de link ontvangt, kan de gegevens lezen.",
     privacyServer:
       "De webserver die de app levert, kan bij normaal gebruik technische toegangsgegevens vastleggen (zoals IP-adres, tijdstip en opgevraagd bestand). Dat is aan degene die de app host.",
     privacyMachineTranslated: "Machinaal vertaald. De Engelse versie is leidend.",
@@ -307,7 +369,7 @@ export const nl: LocaleData = {
     reformationDay: "Hervormingsdag",
     allSaints: "Allerheiligen",
     repentanceDay: "Boete- en Biddag",
-    immaculateConception: "Maria-Onbevlekte Ontvangenis",
+    immaculateConception: "Onbevlekte Ontvangenis",
     christmas: "Eerste Kerstdag",
     boxingDay: "Tweede Kerstdag",
     stStephensDay: "Sint-Stefanusdag",

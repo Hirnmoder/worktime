@@ -1,28 +1,72 @@
-import { Settings2Icon } from "lucide-react";
+import { PlusIcon, Settings2Icon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
   PAY_PERIODS,
+  assessedCount,
+  earningGross,
+  earningTaxes,
+  germanAssessment,
+  hasBonus,
+  isPassive,
+  manualDeduction,
   payPer,
-  germanTaxFor,
   periodsPerYear,
   rateForTaxes,
-  yearlyDeductible,
+  setTaxAuto,
   yearlyGrossFor,
-  yearlyEarnings,
-  yearlyTaxes,
   type PayPeriod,
 } from "@/domain/compute";
+import {
+  EARNING_TYPES,
+  newEarning,
+  setEarningType,
+  type AppState,
+  type Earning,
+  type EarningType,
+} from "@/domain/model";
 import type { MessageKey } from "@/i18n/messages";
 import { useI18n } from "@/i18n/i18n";
 import { formatMoney, formatNumber, moneyParts } from "@/lib/format";
 import { useStore } from "@/state/store";
 import { typicalYearlySalary } from "@/domain/currency";
-import { TAX_COMPONENTS } from "@/domain/germanTax";
-import { ACCENT, Section, SliderGrid, SummaryBadge, useSectionCollapse } from "../Section";
+import { TAX_COMPONENTS, taxYearFor } from "@/domain/germanTax";
+import {
+  ACCENT,
+  Section,
+  SliderGrid,
+  SummaryBadge,
+  incomeColor,
+  useSectionCollapse,
+} from "../Section";
 import { SliderBox, niceCeil, niceStep } from "../SliderBox";
 import { TaxDialog } from "../TaxDialog";
+import { EARNING_TYPE_LABEL, earningName } from "../earningLabels";
 import { TAX_COMPONENT_LABEL } from "../taxLabels";
 
 const LABELS: Record<PayPeriod, MessageKey> = {
@@ -45,50 +89,109 @@ const DECIMALS: Record<PayPeriod, number> = {
   second: 4,
 };
 
-/** The yearly slider spans ~3 × a typical salary in the selected currency. */
-const RANGE_FACTOR = 3;
+/** Span of the yearly slider by type, as a multiple of a typical salary in the currency. */
+const RANGE_FACTOR: Record<EarningType, number> = {
+  job: 3,
+  minijob: 0.2,
+  selfEmployed: 3,
+  capital: 0.5,
+  other: 1,
+  taxFree: 0.5,
+};
 /** The bonus slider spans ~40 % of a typical salary. */
 const BONUS_FACTOR = 0.4;
 
-export function EarningsSection() {
+/** All sources of income, each in its own group, and a button to add another one. */
+export function EarningsSections() {
+  const { state, update } = useStore();
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-col gap-8">
+      {state.earnings.map((e, i) => (
+        <EarningsGroup key={e.id} earning={e} index={i} />
+      ))}
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="self-start" />}>
+          <PlusIcon /> {t("addEarnings")}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-auto">
+          {EARNING_TYPES.map((type) => (
+            <DropdownMenuItem
+              key={type}
+              onClick={() =>
+                update((s) => {
+                  s.earnings.push(newEarning(type));
+                })
+              }
+            >
+              {t(EARNING_TYPE_LABEL[type])}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+function EarningsGroup({ earning: m, index }: { earning: Earning; index: number }) {
   const { state, time, update } = useStore();
   const { currency } = state.settings;
   const { t, locale } = useI18n();
-  const collapse = useSectionCollapse("earnings");
-  const accent = ACCENT.earnings;
+  const collapse = useSectionCollapse(m.id);
+  const accent = incomeColor(index);
+  const name = earningName(m, state, t);
+  const taxed = m.type !== "taxFree";
+  const passive = isPassive(m);
   const typical = typicalYearlySalary(currency);
-  const yearlyRange = niceCeil(typical * RANGE_FACTOR);
+  const yearlyRange = niceCeil(typical * RANGE_FACTOR[m.type]);
   const bonusRange = niceCeil(typical * BONUS_FACTOR);
-  const m = state.money;
   const [taxDialogOpen, setTaxDialogOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
+
+  const edit = (fn: (e: Earning, s: AppState) => void) =>
+    update((s) => {
+      const e = s.earnings.find((x) => x.id === m.id);
+      if (e) fn(e, s);
+    });
+  const remove = () =>
+    update((s) => {
+      if (s.earnings.length < 2) return; // at least one must stay
+      s.earnings = s.earnings.filter((x) => x.id !== m.id);
+      s.view.collapsed = s.view.collapsed.filter((x) => x !== m.id);
+    });
 
   // Taxes are due on everything earned, whether or not the pay figures show the bonus.
-  const basis = yearlyEarnings(state);
-  const taxes = yearlyTaxes(state, time, basis);
+  const basis = earningGross(m);
+  const taxes = earningTaxes(state, time, m);
   const taxMax = Math.max(1, basis);
   const percentUnit = m.taxUnit === "percent";
   // Share of the gross; in manual % mode the slider shows the rate as entered.
   const taxShare = basis > 0 ? (taxes / basis) * 100 : 0;
-  const taxPercent = percentUnit && !m.taxAuto ? m.taxRate : taxShare;
-  const deducted = !m.taxAuto && percentUnit && yearlyDeductible(state) > 0;
-  const german = m.taxAuto ? germanTaxFor(state, time, basis) : null;
+  const taxPercent = percentUnit && !state.taxAuto ? m.taxRate : taxShare;
+  const deducted = !state.taxAuto && percentUnit && manualDeduction(state, m) > 0;
+  const german = state.taxAuto ? taxYearFor(state.settings.year) : null;
   // The hint shows the figure in the other unit, or where the automatic value comes from.
   const taxHint = german
-    ? t(german.exactYear ? "taxGermanyHint" : "taxGermanyHintFallback", {
-        year: String(german.paramsYear),
+    ? t(german.exact ? "taxGermanyHint" : "taxGermanyHintFallback", {
+        year: String(german.year),
       })
     : percentUnit
       ? t(deducted ? "amountPerYearAfterDeductions" : "amountPerYear", {
           amount: formatMoney(taxes, currency, locale, 0),
         })
       : t("ofGross", { percent: formatNumber(taxShare, locale, 1, true, 1) + "\u00a0%" });
-  const taxInfo = german && (
+  // The parts of the tax are known for a source assessed on its own; several are assessed jointly.
+  const parts =
+    state.taxAuto && m.type !== "minijob" && assessedCount(state) === 1
+      ? germanAssessment(state, time)
+      : null;
+  const taxInfo = parts && (
     <div className="flex min-w-56 flex-col gap-0.5">
-      {TAX_COMPONENTS.filter((c) => german.amounts[c] > 0).map((c) => (
+      {TAX_COMPONENTS.filter((c) => parts.amounts[c] > 0).map((c) => (
         <div key={c} className="flex justify-between gap-4">
           <span>{t(TAX_COMPONENT_LABEL[c])}</span>
           <span className="font-mono tabular-nums">
-            {formatMoney(german.amounts[c], currency, locale, 0)}
+            {formatMoney(parts.amounts[c], currency, locale, 0)}
           </span>
         </div>
       ))}
@@ -104,103 +207,64 @@ export function EarningsSection() {
     onChange: (unit: string) =>
       update((s) => {
         if (unit !== "percent" && unit !== "amount") return;
-        s.money.taxUnit = unit;
+        const e = s.earnings.find((x) => x.id === m.id);
+        if (!e) return;
+        e.taxUnit = unit;
         // Keep today's figure when switching, so only the unit changes.
-        if (unit === "amount") s.money.taxAmount = taxes;
-        else s.money.taxRate = rateForTaxes(state, taxes, basis);
+        if (unit === "amount") e.taxAmount = Math.max(0, taxes);
+        else e.taxRate = rateForTaxes(s, e, taxes);
       }),
   };
 
   const money = (decimals: number) => (v: number) => moneyParts(v, currency, locale, decimals);
-  const variant = [m.showNet ? t("netShort") : t("gross"), m.withBonus ? t("inclBonus") : null]
-    .filter(Boolean)
-    .join(" · ");
+  const variant = taxed
+    ? [m.showNet ? t("netShort") : t("gross"), hasBonus(m) && m.withBonus ? t("inclBonus") : null]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const aroundTheClock = t("aroundTheClock", { days: String(time.daysInYear) });
+  const typeItems = Object.fromEntries(EARNING_TYPES.map((x) => [x, t(EARNING_TYPE_LABEL[x])]));
 
-  return (
-    <Section
-      title={t("earnings")}
-      accent={accent}
-      collapse={{
-        ...collapse,
-        summary: (
-          <>
-            <SummaryBadge label={variant.charAt(0).toUpperCase() + variant.slice(1)}>
-              {t("amountPerYear", {
-                amount: formatMoney(payPer("year", state, time), currency, locale, 0),
-              })}
-            </SummaryBadge>
-            <SummaryBadge label={t("taxes")} accent={ACCENT.taxes}>
-              {t("amountPerYear", { amount: formatMoney(taxes, currency, locale, 0) })}
-            </SummaryBadge>
-          </>
-        ),
-      }}
-      actions={
-        <div className="flex flex-wrap items-center gap-5 text-sm">
-          <Label className="flex items-center gap-2">
-            <Switch
-              checked={m.withBonus}
-              onCheckedChange={(checked: boolean) =>
-                update((s) => {
-                  s.money.withBonus = checked;
-                })
-              }
-            />
-            {t("withBonus")}
-          </Label>
-          <Label className="flex items-center gap-2">
-            <Switch
-              checked={m.showNet}
-              onCheckedChange={(checked: boolean) =>
-                update((s) => {
-                  s.money.showNet = checked;
-                })
-              }
-            />
-            {t("net")}
-          </Label>
-        </div>
-      }
-    >
-      <SliderGrid>
-        {PAY_PERIODS.map((period) => {
-          const n = periodsPerYear(period, time);
-          const value = payPer(period, state, time);
-          return (
-            <SliderBox
-              key={period}
-              label={t(LABELS[period])}
-              value={value}
-              max={n > 0 ? yearlyRange / n : 1}
-              accent={accent}
-              format={money(DECIMALS[period])}
-              hint={Number.isFinite(value) ? variant : t("noWorkTime")}
-              onChange={(v) => {
-                const yearly = yearlyGrossFor(period, v, state, time);
-                if (yearly !== undefined)
-                  update((s) => {
-                    s.money.yearlyGross = yearly;
-                  });
-              }}
-            />
-          );
-        })}
-      </SliderGrid>
-
-      <SliderGrid>
-        <SliderBox
-          label={t("baseSalary")}
-          value={m.yearlyGross}
-          max={yearlyRange}
-          step={niceStep(yearlyRange / 300)}
-          accent={accent}
-          format={money(0)}
-          onChange={(v) =>
-            update((s) => {
-              s.money.yearlyGross = v;
-            })
-          }
-        />
+  const payBoxes = (
+    <>
+      {PAY_PERIODS.map((period) => {
+        const n = periodsPerYear(period, time, passive);
+        const value = payPer(period, state, time, m);
+        const byTheClock = passive && ["day", "hour", "minute", "second"].includes(period);
+        return (
+          <SliderBox
+            key={period}
+            label={t(passive && period === "day" ? "perCalendarDay" : LABELS[period])}
+            value={value}
+            max={n > 0 ? yearlyRange / n : 1}
+            accent={accent}
+            format={money(DECIMALS[period])}
+            hint={
+              Number.isFinite(value)
+                ? [variant, byTheClock ? aroundTheClock : ""].filter(Boolean).join(" · ")
+                : t("noWorkTime")
+            }
+            onChange={(v) => {
+              const yearly = yearlyGrossFor(period, v, state, time, m);
+              if (yearly !== undefined) edit((e) => void (e.yearlyGross = yearly));
+            }}
+          />
+        );
+      })}
+    </>
+  );
+  const inputBoxes = taxed && (
+    <>
+      <SliderBox
+        label={t(hasBonus(m) ? "baseSalary" : "grossPerYear")}
+        value={m.yearlyGross}
+        max={yearlyRange}
+        step={niceStep(yearlyRange / 300)}
+        accent={accent}
+        format={money(0)}
+        onChange={(v) => edit((e) => void (e.yearlyGross = v))}
+      />
+      {hasBonus(m) && (
         <SliderBox
           label={t("bonus")}
           value={m.bonus}
@@ -208,44 +272,165 @@ export function EarningsSection() {
           step={niceStep(bonusRange / 200)}
           accent={accent}
           format={money(0)}
-          onChange={(v) =>
-            update((s) => {
-              s.money.bonus = v;
-            })
-          }
+          onChange={(v) => edit((e) => void (e.bonus = v))}
         />
-        <SliderBox
-          label={t("taxRate")}
-          value={percentUnit ? taxPercent : taxes}
-          // Neutral bounds: 0–100 % or 0 up to the total earnings.
-          max={percentUnit ? 100 : taxMax}
-          hardMax={percentUnit ? 100 : taxMax}
-          step={percentUnit ? 0.5 : niceStep(taxMax / 300)}
-          accent={ACCENT.taxes}
-          format={
-            percentUnit
-              ? (v) => ({ value: formatNumber(v, locale, 1, true, 1), unit: "%" })
-              : money(0)
-          }
-          units={taxUnits}
-          hint={taxHint}
-          info={taxInfo || undefined}
-          action={{
-            label: t("taxSettings"),
-            icon: <Settings2Icon />,
-            onClick: () => setTaxDialogOpen(true),
+      )}
+      <SliderBox
+        label={t("taxRate")}
+        value={percentUnit ? taxPercent : taxes}
+        // Neutral bounds: 0–100 % or 0 up to the total earnings.
+        max={percentUnit ? 100 : taxMax}
+        hardMax={percentUnit ? 100 : taxMax}
+        step={percentUnit ? 0.5 : niceStep(taxMax / 300)}
+        accent={ACCENT.taxes}
+        format={
+          percentUnit
+            ? (v) => ({ value: formatNumber(v, locale, 1, true, 1), unit: "%" })
+            : money(0)
+        }
+        units={taxUnits}
+        hint={taxHint}
+        info={taxInfo || undefined}
+        action={{
+          label: t("taxSettings"),
+          icon: <Settings2Icon />,
+          onClick: () => setTaxDialogOpen(true),
+        }}
+        // Moving the slider sets a manual figure (and leaves the automatic calculation for all earnings).
+        onChange={(v) =>
+          edit((e, s) => {
+            setTaxAuto(s, false);
+            if (percentUnit) e.taxRate = v;
+            else e.taxAmount = v;
+          })
+        }
+      />
+    </>
+  );
+
+  return (
+    <Section
+      title={name}
+      accent={accent}
+      collapse={{
+        ...collapse,
+        summary: (
+          <>
+            <SummaryBadge label={variant.charAt(0).toUpperCase() + variant.slice(1)}>
+              {t("amountPerYear", {
+                amount: formatMoney(payPer("year", state, time, m), currency, locale, 0),
+              })}
+            </SummaryBadge>
+            {taxed && (
+              <SummaryBadge label={t("taxes")} accent={ACCENT.taxes}>
+                {t("amountPerYear", { amount: formatMoney(taxes, currency, locale, 0) })}
+              </SummaryBadge>
+            )}
+          </>
+        ),
+      }}
+      actions={
+        <div className="flex flex-wrap items-center gap-5 text-sm">
+          {hasBonus(m) && (
+            <Label className="flex items-center gap-2">
+              <Switch
+                checked={m.withBonus}
+                onCheckedChange={(checked: boolean) => edit((e) => void (e.withBonus = checked))}
+              />
+              {t("withBonus")}
+            </Label>
+          )}
+          {taxed && (
+            <Label className="flex items-center gap-2">
+              <Switch
+                checked={m.showNet}
+                onCheckedChange={(checked: boolean) => edit((e) => void (e.showNet = checked))}
+              />
+              {t("net")}
+            </Label>
+          )}
+        </div>
+      }
+    >
+      <div className="flex items-center gap-2">
+        <Input
+          value={m.name}
+          placeholder={name}
+          aria-label={t("name")}
+          onChange={(ev) => {
+            const next = ev.target.value;
+            edit((e) => void (e.name = next));
           }}
-          // Moving the slider sets a manual figure (and leaves the automatic calculation).
-          onChange={(v) =>
-            update((s) => {
-              s.money.taxAuto = false;
-              if (percentUnit) s.money.taxRate = v;
-              else s.money.taxAmount = v;
-            })
-          }
+          className="min-w-0 flex-1 sm:max-w-64"
         />
-      </SliderGrid>
-      <TaxDialog open={taxDialogOpen} onOpenChange={setTaxDialogOpen} accent={ACCENT.taxes} />
+        <Select
+          items={typeItems}
+          value={m.type}
+          onValueChange={(v) => {
+            if (v && v !== m.type) edit((e) => setEarningType(e, v));
+          }}
+        >
+          <SelectTrigger className="min-w-0 max-sm:flex-1" aria-label={t("earningType")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {EARNING_TYPES.map((x) => (
+              <SelectItem key={x} value={x}>
+                {typeItems[x]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {state.earnings.length > 1 && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`${t("removeEarnings")}: ${name}`}
+            title={t("removeEarnings")}
+            // Nothing to lose yet: no need to ask.
+            onClick={() => (basis > 0 ? setRemoveOpen(true) : remove())}
+            className="text-muted-foreground hover:text-destructive"
+          >
+            <Trash2Icon />
+          </Button>
+        )}
+      </div>
+
+      {hasBonus(m) ? (
+        <>
+          <SliderGrid>{payBoxes}</SliderGrid>
+          <SliderGrid>{inputBoxes}</SliderGrid>
+        </>
+      ) : (
+        // Few boxes: one grid without a half-empty row in between.
+        <SliderGrid>
+          {payBoxes}
+          {inputBoxes}
+        </SliderGrid>
+      )}
+      {taxed && (
+        <TaxDialog
+          earning={m}
+          open={taxDialogOpen}
+          onOpenChange={setTaxDialogOpen}
+          accent={ACCENT.taxes}
+        />
+      )}
+
+      <Dialog open={removeOpen} onOpenChange={setRemoveOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("removeEarningsTitle", { name })}</DialogTitle>
+            <DialogDescription>{t("removeEarningsConfirm")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>{t("cancel")}</DialogClose>
+            <Button variant="destructive" onClick={remove}>
+              {t("remove")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Section>
   );
 }

@@ -20,7 +20,7 @@ export const messages = {
   time: "Time",
   earnings: "Earnings",
   expenses: "Expenses",
-  breakdown: "Where your salary goes",
+  breakdown: "Where your money goes",
 
   // settings
   currency: "Currency",
@@ -105,11 +105,11 @@ export const messages = {
   day: "Day",
   week: "Week",
   month: "Month",
-  deficit: "Expenses exceed your salary by {amount} per year.",
+  deficit: "Expenses exceed your earnings by {amount} per year.",
   inclBonus: "incl. bonus",
   unitHours: "h",
   unitDays: "days",
-  editHintShort: "Drag the boxes · double-click to type · Shift = fine",
+  editHintShort: "Drag the boxes · double-click to type · Shift = fine steps",
   resetTitle: "Reset everything?",
   cancel: "Cancel",
   share: "Share",
@@ -127,7 +127,7 @@ export const messages = {
   workWeek: "Work week",
   workWeekEdit: "Edit work week",
   workWeekDescription:
-    "Hours per weekday. Switch a day off to make it a day off; holidays only count on work days.",
+    "Hours per weekday. Turn off the days you don't work; holidays only count if they fall on a work day.",
   average: "average",
   dayOff: "off",
   perWeekTotal: "Total per week",
@@ -151,7 +151,7 @@ export const messages = {
   taxCurrencyNote: "The German system works in euros; amounts are treated as EUR.",
   taxAutomatic: "Calculate automatically",
   taxEstimateNote:
-    "Estimate for wage income only; no tax advice. Monthly payslips may differ (withholding), the assessment settles the difference.",
+    "Estimate only, not tax advice. Monthly payslips may differ (withholding); the annual assessment settles the difference.",
   personal: "Personal situation",
   federalState: "Federal state",
   federalStateHint: "Church tax rate and regional social security rules",
@@ -168,6 +168,8 @@ export const messages = {
   partnerIncomeHint: "Joint assessment (splitting)",
   birthYear: "Year of birth",
   ageYears: "{age} years",
+  hasChildren: "I have children",
+  hasChildrenHint: "Of any age: parents pay less for care insurance",
   children: "Children under 25",
   churchTax: "Church tax",
   disability: "Degree of disability",
@@ -187,7 +189,7 @@ export const messages = {
   commuteKm: "Commute (one way)",
   commuteAllowance: "{days} days → {amount}",
   deductibleExpenses: "Tax-deductible expenses (shared with the Expenses section)",
-  noDeductions: "None yet, e.g. private pension, donations or work equipment.",
+  noDeductions: "None yet, e.g. Rürup pension, donations or work equipment.",
   deductionNew: "New deduction",
   category: "Category",
   catBasePension: "Basic pension (Rürup)",
@@ -200,19 +202,33 @@ export const messages = {
   catExtraordinary: "Extraordinary burdens",
   calculation: "Calculation",
   rowGross: "Gross wage",
-  rowWorkExpenses: "Work expenses (at least lump sum)",
+  rowWorkExpenses: "Work expenses (at least the lump sum)",
   rowAgeRelief: "Age relief",
   rowSingleParent: "Single parent relief",
   rowTotalIncome: "Total income",
   rowPensionDeduction: "Pension contributions",
   rowHealthDeduction: "Health, care & other insurance",
-  rowOtherSpecial: "Other special expenses",
+  rowOtherSpecial: "Other special expenses (at least the lump sum)",
   rowExtraordinary: "Extraordinary burdens & disability",
   rowTaxable: "Taxable income",
   rowTaxableJoint: "Taxable income (joint)",
-  rowChildAllowance: "Child allowance applied",
+  rowChildAllowance: "Child tax allowance applied",
   rowTotal: "Total",
   rowNet: "Net",
+  showDetails: "Details",
+  infoAboveCap: "Above the maximum",
+  infoPensionNote: "At most {amount} per year counts, including your employer's contributions.",
+  infoSickPay: "Share for sick pay (4\u00a0%)",
+  infoOtherInsurance: "Unemployment & other insurance",
+  infoHealthNote:
+    "Basic health and care insurance always count in full. Unemployment and other insurance only count until the total reaches {amount} per year.",
+  infoCommute: "Commuting allowance",
+  infoOtherWork: "Other work expenses",
+  infoWorkNote:
+    "With a job, at least the lump sum of {amount} is always deducted (§\u00a09a EStG). Higher actual expenses such as commuting or work equipment replace it.",
+  infoLumpSum: "Lump sum",
+  infoSpecialNote:
+    "Everyone gets at least the lump sum of {amount} (§\u00a010c EStG). Higher actual expenses such as church tax or donations replace it.",
   ofGross: "{percent} of gross",
   taxIncome: "Income tax",
   taxSoli: "Solidarity surcharge",
@@ -221,9 +237,54 @@ export const messages = {
   taxCare: "Care insurance",
   taxPension: "Pension insurance",
   taxUnemployment: "Unemployment insurance",
+
+  // several earnings
+  earningType: "Type of earnings",
+  typeJob: "Job",
+  typeMinijob: "Mini-job (Germany)",
+  typeSelfEmployed: "Self-employment",
+  typeCapital: "Investment income",
+  typeOther: "Rental & other income",
+  typeTaxFree: "Tax-free income",
+  addEarnings: "Add earnings",
+  removeEarnings: "Remove earnings",
+  removeEarningsTitle: "Remove “{name}”?",
+  removeEarningsConfirm:
+    "This removes these earnings and their tax settings. Everything else stays as it is.",
+  grossPerYear: "Gross per year",
+  perCalendarDay: "Per day",
+  aroundTheClock: "{days} days, 24 h",
+  personalShared: "applies to all your earnings",
+  socialNotCovered:
+    "Enter your profit, i.e. after business or property costs. Only taxes are calculated for this type of earnings, not health or pension insurance.",
+  minijobNote:
+    "The employer usually pays the flat-rate taxes and contributions. All you may owe is a pension contribution.",
+  minijobCharged:
+    "Next to a job, only one mini-job is exempt: the first one in your list. This one is charged like a normal job, just without unemployment insurance.",
+  minijobExempt: "Exempt from pension insurance",
+  minijobExemptHint: "On request, via the employer",
+  minijobLimit: "Limit per month ({year})",
+  minijobOverLimit: "Your mini-jobs exceed the limit of {amount} per month. Choose “Job” instead.",
+  equityFund: "Equity funds / equity ETFs",
+  equityFundHint: "30\u00a0% of the income is tax-free",
+  rowCapital: "Investment income",
+  rowPartialExemption: "Tax-free part (funds)",
+  rowSaverAllowance: "Saver's allowance",
+  rowCapitalTaxable: "Taxable investment income",
+  capitalFavourable:
+    "Taxed at your personal rate, as that is cheaper than the flat {rate}. You have to request this in your tax return (form KAP).",
+  rowOtherIncome: "Self-employment, rental & other",
+  rowOwnShare: "Taxes & social security for “{name}”",
+  taxShareNote:
+    "All earnings except exempt mini-jobs and tax-free income are assessed together. The first job is taxed as if it were your only income; each further source bears the tax it adds on top.",
+  taxCapital: "Taxes on investment income",
+  rowFlatTax: "Flat tax",
+  rowEffectiveRate: "Effective rate",
+  capitalChurchHint:
+    "Church tax is deductible. The flat tax already takes this into account: {rate} instead of 25\u00a0%.",
   disclaimerTitle: "Not legally binding.",
   disclaimer:
-    "All figures, tax and social security calculations are rough estimates without any guarantee of accuracy or completeness and are no tax, legal or financial advice. WorkTime is just a playful visualisation tool. All data stays in this browser.",
+    "All figures, tax and social security calculations are rough estimates without any guarantee of accuracy or completeness and do not constitute tax, legal or financial advice. WorkTime is just a playful visualization tool. All data stays in this browser.",
   // durations
   unitMinutes: "min",
   unitSeconds: "s",
@@ -232,7 +293,7 @@ export const messages = {
   chartBasis: "Chart basis",
   chartGross: "Gross",
   chartNet: "Net",
-  chartNetHint: "Net view: taxes & social security left out; times are based on your net pay.",
+  chartNetHint: "Net view: taxes & social security left out; times are based on your net earnings.",
 
   // chart export
   exportChart: "Export chart",
@@ -246,7 +307,7 @@ export const messages = {
   shareLink: "Share",
   shareTitle: "Share as link",
   shareDescription:
-    "The link contains all your figures. Anyone you send it to can see them. The data sits after the # of the link and is never sent to a server.",
+    "The link contains everything you entered, including your personal tax details. Anyone who has the link can see it. The data sits after the # of the link; browsers do not send this part to the server.",
   shareCopy: "Copy link",
   shareCopied: "Link copied",
   shareCopyFailed: "Could not copy. Select the link and copy it manually.",
@@ -275,7 +336,7 @@ export const messages = {
   privacyLocal:
     "WorkTime runs entirely in your browser. Your figures are stored only in this browser's local storage and are never sent to a server. There are no cookies, no tracking, no analytics and no external resources: all fonts and code are delivered with the app.",
   privacyShare:
-    "Share links contain your figures after the # of the link. Browsers do not send this part to the server, but anyone who receives the link can read the figures.",
+    "Share links contain everything you entered, including your personal tax details, after the # of the link. Browsers do not send this part to the server, but anyone who receives the link can read the data.",
   privacyServer:
     "The web server that delivers the app may log technical access data (such as IP address, time and requested file) as part of normal operation. This is up to whoever hosts the app.",
   privacyMachineTranslated: "Machine-translated. The English version is authoritative.",

@@ -5,7 +5,7 @@ import { decodeSharedState, encodeSharedState, toSharedState } from "./sharing";
 
 const sender = () => {
   const s = createDefaultState("de-DE", new Date("2026-06-01T12:00:00Z"));
-  s.money.yearlyGross = 72_000;
+  s.earnings[0].yearlyGross = 72_000;
   s.view.chartBasis = "net";
   return s;
 };
@@ -23,7 +23,8 @@ describe("sharing state", () => {
       ...receiver,
       collapsed: [...receiver.collapsed],
     });
-    expect(result.money).toEqual(original.money);
+    expect(result.earnings).toEqual([{ ...original.earnings[0], id: result.earnings[0].id }]);
+    expect(result.earnings[0].id).not.toBe(original.earnings[0].id);
     expect(result.view.chartBasis).toBe("net");
     expect(result.settings.language).toBe("fr");
     expect(result.view.collapsed).toEqual(["time"]);
@@ -35,11 +36,12 @@ describe("sharing state", () => {
     expect(ids).not.toContain(original.expenses.recurring[0].id);
   });
 
-  it("opens links made before one-off expenses had a purchase date", async () => {
+  it("opens links made by the first version (one salary, no purchase dates)", async () => {
     const s = createDefaultState("en-US");
-    const old = toSharedState(s);
+    const { earnings, germanTax, taxAuto, ...old } = toSharedState(s);
     const data = {
       ...old,
+      money: { ...earnings[0], yearlyGross: 48_000, taxAuto, germanTax },
       expenses: {
         ...old.expenses,
         oneOff: old.expenses.oneOff.map(({ purchased: _purchased, ...item }) => item),
@@ -50,6 +52,7 @@ describe("sharing state", () => {
       collapsed: [],
     });
     expect(opened.expenses.oneOff.map((e) => e.purchased)).toEqual([null, null]);
+    expect(opened.earnings).toMatchObject([{ type: "job", yearlyGross: 48_000 }]);
   });
 
   it("refuses invalid or newer data", async () => {

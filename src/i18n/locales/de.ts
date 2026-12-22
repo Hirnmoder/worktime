@@ -22,7 +22,7 @@ export const de: LocaleData = {
     time: "Zeit",
     earnings: "Einkommen",
     expenses: "Ausgaben",
-    breakdown: "Wohin dein Gehalt geht",
+    breakdown: "Wohin dein Geld geht",
 
     currency: "Währung",
     year: "Jahr",
@@ -73,7 +73,7 @@ export const de: LocaleData = {
     deductibleNoteAuto:
       "Die deutsche Steuerberechnung zieht sie ab und senkt die Steuern entsprechend.",
     deductibleNotePercent:
-      "Steuern sind als Satz eingegeben; er wird auf das Brutto abzüglich dieser Ausgaben angewendet. Nur eine grobe Schätzung: Der Satz enthält meist Sozialabgaben, die durch Abzüge nicht sinken.",
+      "Steuern sind als Prozentsatz eingegeben; er wird auf das Brutto abzüglich dieser Ausgaben angewendet. Nur eine grobe Schätzung: Der Satz enthält meist Sozialabgaben, die durch Abzüge nicht sinken.",
     deductibleNoteAmount:
       "Steuern sind als fester Betrag eingegeben; diese Ausgaben ändern ihn nicht.",
     deductibleEnableGerman: "Deutsche Steuerberechnung verwenden",
@@ -102,7 +102,7 @@ export const de: LocaleData = {
     day: "Tag",
     week: "Woche",
     month: "Monat",
-    deficit: "Die Ausgaben übersteigen dein Gehalt um {amount} pro Jahr.",
+    deficit: "Die Ausgaben übersteigen dein Einkommen um {amount} pro Jahr.",
     inclBonus: "inkl. Bonus",
     unitHours: "Std.",
     unitDays: "Tage",
@@ -124,7 +124,7 @@ export const de: LocaleData = {
     workWeek: "Arbeitswoche",
     workWeekEdit: "Arbeitswoche bearbeiten",
     workWeekDescription:
-      "Stunden pro Wochentag. Schalte einen Tag aus, um ihn frei zu machen; Feiertage zählen nur an Arbeitstagen.",
+      "Stunden pro Wochentag. Schalte einen Tag aus, wenn er frei ist; Feiertage zählen nur an Arbeitstagen.",
     average: "Durchschnitt",
     dayOff: "frei",
     perWeekTotal: "Summe pro Woche",
@@ -147,7 +147,7 @@ export const de: LocaleData = {
     taxCurrencyNote: "Das deutsche System rechnet in Euro; Beträge werden als EUR behandelt.",
     taxAutomatic: "Automatisch berechnen",
     taxEstimateNote:
-      "Schätzung nur für Arbeitslohn, keine Steuerberatung. Die monatliche Lohnsteuer kann abweichen; die Veranlagung gleicht die Differenz aus.",
+      "Nur eine Schätzung, keine Steuerberatung. Die monatliche Lohnsteuer kann abweichen; die Veranlagung gleicht die Differenz aus.",
     personal: "Persönliche Situation",
     federalState: "Bundesland",
     federalStateHint: "Kirchensteuersatz und regionale Sozialversicherungsregeln",
@@ -164,6 +164,8 @@ export const de: LocaleData = {
     partnerIncomeHint: "Zusammenveranlagung (Splitting)",
     birthYear: "Geburtsjahr",
     ageYears: "{age} Jahre",
+    hasChildren: "Ich habe Kinder",
+    hasChildrenHint: "Egal wie alt: Eltern zahlen weniger für die Pflegeversicherung",
     children: "Kinder unter 25",
     churchTax: "Kirchensteuer",
     disability: "Grad der Behinderung",
@@ -182,8 +184,8 @@ export const de: LocaleData = {
     deductions: "Abzüge",
     commuteKm: "Arbeitsweg (einfach)",
     commuteAllowance: "{days} Tage → {amount}",
-    deductibleExpenses: "Steuerlich absetzbare Ausgaben (gemeinsam mit dem Bereich Ausgaben)",
-    noDeductions: "Noch keine, z. B. private Altersvorsorge, Spenden oder Arbeitsmittel.",
+    deductibleExpenses: "Steuerlich absetzbare Ausgaben (dieselbe Liste wie im Bereich „Ausgaben“)",
+    noDeductions: "Noch keine, z. B. Rürup-Rente, Spenden oder Arbeitsmittel.",
     deductionNew: "Neuer Abzug",
     category: "Kategorie",
     catBasePension: "Basisrente (Rürup)",
@@ -198,17 +200,32 @@ export const de: LocaleData = {
     rowGross: "Bruttoarbeitslohn",
     rowWorkExpenses: "Werbungskosten (mind. Pauschbetrag)",
     rowAgeRelief: "Altersentlastungsbetrag",
-    rowSingleParent: "Entlastungsbetrag Alleinerziehende",
+    rowSingleParent: "Entlastungsbetrag für Alleinerziehende",
     rowTotalIncome: "Gesamtbetrag der Einkünfte",
     rowPensionDeduction: "Altersvorsorgeaufwendungen",
-    rowHealthDeduction: "Kranken-, Pflege- & sonstige Vorsorge",
-    rowOtherSpecial: "Sonstige Sonderausgaben",
+    rowHealthDeduction: "Kranken-, Pflege- & sonstige Versicherungen",
+    rowOtherSpecial: "Sonstige Sonderausgaben (mind. Pauschbetrag)",
     rowExtraordinary: "Außergewöhnliche Belastungen & Behinderung",
     rowTaxable: "Zu versteuerndes Einkommen",
     rowTaxableJoint: "Zu versteuerndes Einkommen (gemeinsam)",
     rowChildAllowance: "Berücksichtigter Kinderfreibetrag",
     rowTotal: "Summe",
     rowNet: "Netto",
+    showDetails: "Details",
+    infoAboveCap: "Über dem Höchstbetrag",
+    infoPensionNote:
+      "Pro Jahr zählen höchstens {amount}, einschließlich der Beiträge deines Arbeitgebers.",
+    infoSickPay: "Anteil für Krankengeld (4\u00a0%)",
+    infoOtherInsurance: "Arbeitslosen- & sonstige Versicherungen",
+    infoHealthNote:
+      "Die Basisabsicherung in Kranken- und Pflegeversicherung zählt immer voll. Arbeitslosen- und sonstige Versicherungen zählen nur, bis die Summe {amount} pro Jahr erreicht.",
+    infoCommute: "Entfernungspauschale",
+    infoOtherWork: "Weitere Werbungskosten",
+    infoWorkNote:
+      "Mit einem Job wird mindestens der Arbeitnehmer-Pauschbetrag von {amount} immer abgezogen (§\u00a09a EStG). Höhere tatsächliche Kosten wie Arbeitsweg oder Arbeitsmittel ersetzen ihn.",
+    infoLumpSum: "Pauschbetrag",
+    infoSpecialNote:
+      "Mindestens der Sonderausgaben-Pauschbetrag von {amount} wird immer abgezogen (§\u00a010c EStG). Höhere tatsächliche Ausgaben wie Kirchensteuer oder Spenden ersetzen ihn.",
     ofGross: "{percent} vom Brutto",
     taxIncome: "Einkommensteuer",
     taxSoli: "Solidaritätszuschlag",
@@ -217,6 +234,52 @@ export const de: LocaleData = {
     taxCare: "Pflegeversicherung",
     taxPension: "Rentenversicherung",
     taxUnemployment: "Arbeitslosenversicherung",
+
+    // several earnings
+    earningType: "Art des Einkommens",
+    typeJob: "Job",
+    typeMinijob: "Minijob",
+    typeSelfEmployed: "Selbstständigkeit",
+    typeCapital: "Kapitalerträge",
+    typeOther: "Vermietung & Sonstiges",
+    typeTaxFree: "Steuerfreies Einkommen",
+    addEarnings: "Einkommen hinzufügen",
+    removeEarnings: "Einkommen entfernen",
+    removeEarningsTitle: "„{name}“ entfernen?",
+    removeEarningsConfirm:
+      "Damit werden dieses Einkommen und seine Steuereinstellungen entfernt. Alles andere bleibt erhalten.",
+    grossPerYear: "Brutto pro Jahr",
+    perCalendarDay: "Pro Tag",
+    aroundTheClock: "{days} Tage, 24 Std.",
+    personalShared: "gilt für alle Einkommen",
+    socialNotCovered:
+      "Gib deinen Gewinn an, also nach Abzug der Betriebsausgaben oder Werbungskosten. Berechnet werden für diese Einkommensart nur Steuern, keine Kranken- und Rentenversicherung.",
+    minijobNote:
+      "Die Pauschalabgaben zahlt in der Regel der Arbeitgeber. Für dich fällt höchstens ein Rentenbeitrag an.",
+    minijobCharged:
+      "Neben einem Job ist nur ein Minijob abgabenfrei: der erste in deiner Liste. Dieser hier wird wie ein normaler Job belastet, nur ohne Arbeitslosenversicherung.",
+    minijobExempt: "Von der Rentenversicherung befreit",
+    minijobExemptHint: "Auf Antrag beim Arbeitgeber",
+    minijobLimit: "Grenze pro Monat ({year})",
+    minijobOverLimit:
+      "Deine Minijobs liegen über der Grenze von {amount} pro Monat. Wähle stattdessen „Job“.",
+    equityFund: "Aktienfonds / Aktien-ETFs",
+    equityFundHint: "30\u00a0% der Erträge sind steuerfrei",
+    rowCapital: "Kapitalerträge",
+    rowPartialExemption: "Teilfreistellung (Fonds)",
+    rowSaverAllowance: "Sparer-Pauschbetrag",
+    rowCapitalTaxable: "Steuerpflichtige Kapitalerträge",
+    capitalFavourable:
+      "Mit deinem persönlichen Steuersatz besteuert, weil das günstiger ist als pauschal {rate}. Diese Günstigerprüfung musst du in der Steuererklärung beantragen (Anlage KAP).",
+    rowOtherIncome: "Selbstständigkeit, Vermietung & Sonstiges",
+    rowOwnShare: "Abgaben für „{name}“",
+    taxShareNote:
+      "Alle Einkommen außer abgabenfreien Minijobs und steuerfreien Einnahmen werden gemeinsam veranlagt. Der erste Job wird so besteuert, als wäre er dein einziges Einkommen; jedes weitere trägt die Steuern, die es zusätzlich auslöst.",
+    taxCapital: "Steuern auf Kapitalerträge",
+    rowFlatTax: "Abgeltungsteuer",
+    rowEffectiveRate: "Effektiver Steuersatz",
+    capitalChurchHint:
+      "Der Abzug der Kirchensteuer ist in der Abgeltungsteuer schon berücksichtigt: {rate} statt 25\u00a0%.",
     disclaimerTitle: "Ohne Gewähr, nicht rechtsverbindlich.",
     disclaimer:
       "Alle Zahlen, Steuer- und Sozialabgabenberechnungen sind grobe Schätzungen ohne Gewähr für Richtigkeit oder Vollständigkeit und keine Steuer-, Rechts- oder Finanzberatung. WorkTime ist nur ein spielerisches Visualisierungswerkzeug. Alle Daten bleiben in diesem Browser.",
@@ -243,14 +306,14 @@ export const de: LocaleData = {
     shareLink: "Teilen",
     shareTitle: "Als Link teilen",
     shareDescription:
-      "Der Link enthält alle deine Zahlen. Wer ihn bekommt, kann sie sehen. Die Daten stehen hinter dem # des Links und werden nie an einen Server gesendet.",
+      "Der Link enthält alle deine Eingaben, auch deine persönlichen Steuerangaben. Wer den Link hat, kann sie sehen. Die Daten stehen hinter dem # des Links; Browser senden diesen Teil nicht an den Server.",
     shareCopy: "Link kopieren",
     shareCopied: "Link kopiert",
     shareCopyFailed: "Kopieren fehlgeschlagen. Markiere den Link und kopiere ihn von Hand.",
     shareFailed: "Der Link konnte nicht erstellt werden.",
     shareLength: "{count} Zeichen",
     sharedBanner:
-      "Du siehst geteilte Daten. Deine eigenen Daten bleiben unverändert, bis du übernimmst.",
+      "Du siehst geteilte Daten. Deine eigenen Daten bleiben unverändert, bis du die geteilten übernimmst.",
     sharedKeep: "Als meine Daten übernehmen",
     sharedDiscard: "Verwerfen",
     sharedKept: "Die geteilten Daten sind jetzt deine Daten.",
@@ -269,9 +332,9 @@ export const de: LocaleData = {
     legalNotices: "Lizenzen & Datenschutz",
     imprint: "Impressum",
     privacyLocal:
-      "WorkTime läuft vollständig in deinem Browser. Deine Zahlen werden nur im lokalen Speicher dieses Browsers abgelegt und nie an einen Server gesendet. Es gibt keine Cookies, kein Tracking, keine Analyse und keine externen Ressourcen: Alle Schriften und der gesamte Code werden mit der App ausgeliefert.",
+      "WorkTime läuft vollständig in deinem Browser. Deine Zahlen werden nur im lokalen Speicher dieses Browsers abgelegt und nie an einen Server gesendet. Es gibt keine Cookies, kein Tracking, keine Analysedienste und keine externen Ressourcen: Alle Schriften und der gesamte Code werden mit der App ausgeliefert.",
     privacyShare:
-      "Teilen-Links enthalten deine Zahlen hinter dem # des Links. Browser senden diesen Teil nicht an den Server, aber alle, die den Link erhalten, können die Zahlen lesen.",
+      "Teilen-Links enthalten hinter dem # des Links alle deine Eingaben, auch deine persönlichen Steuerangaben. Browser senden diesen Teil nicht an den Server, aber alle, die den Link erhalten, können die Daten lesen.",
     privacyServer:
       "Der Webserver, der die App ausliefert, kann im normalen Betrieb technische Zugriffsdaten protokollieren (etwa IP-Adresse, Uhrzeit und abgerufene Datei). Dafür ist verantwortlich, wer die App betreibt.",
     privacyMachineTranslated: "Maschinell übersetzt. Maßgeblich ist die englische Fassung.",
@@ -301,7 +364,7 @@ export const de: LocaleData = {
     immaculateConception: "Mariä Empfängnis",
     christmas: "1. Weihnachtstag",
     boxingDay: "2. Weihnachtstag",
-    stStephensDay: "Stefanitag",
+    stStephensDay: "Stephanstag",
     mlkDay: "Martin Luther King Jr. Day",
     presidentsDay: "Washington's Birthday",
     memorialDay: "Memorial Day",

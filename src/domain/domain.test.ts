@@ -11,13 +11,17 @@ import {
   PAY_PERIODS,
   computeBreakdown,
   computeTime,
+  earningTaxes,
+  germanAssessment,
+  isChargedMinijob,
+  minijobMonthlyPay,
   normalizeGroupOrder,
   payPer,
+  setTaxAuto,
   yearlyFromFrequency,
-  germanTaxFor,
   yearlyGrossFor,
-  yearlyTaxes,
   yearlyOneOff,
+  yearlyTaxes,
 } from "./compute";
 import { holidaysFor, holidaysOnWorkdays, type RegionId } from "./holidays";
 import {
@@ -28,11 +32,14 @@ import {
   initialGermanTax,
   languageOf,
   migrateAppState,
+  newEarning,
   parseAppState,
   parseStoredState,
   preferredLocale,
+  setEarningType,
   toStoredState,
   type AppState,
+  type Earning,
 } from "./model";
 import { typicalYearlySalary } from "./currency";
 import {
@@ -49,7 +56,7 @@ const days = (region: RegionId, year: number) =>
 function state(patch: (s: AppState) => void = () => {}): AppState {
   const s = createDefaultState("de-DE", new Date("2026-06-01"));
   s.time.region = "DE-NW";
-  s.money.withBonus = true;
+  s.earnings[0].withBonus = true;
   patch(s);
   return s;
 }
@@ -210,18 +217,18 @@ describe("money", () => {
   it("derives pay per period, with bonus", () => {
     const s = state();
     const t = computeTime(s);
-    expect(payPer("year", s, t)).toBe(64_000);
-    expect(payPer("month", s, t)).toBeCloseTo(5333.33, 2);
-    expect(payPer("hour", s, t)).toBeCloseTo(64_000 / 1784, 6);
-    expect(payPer("second", s, t)).toBeCloseTo(64_000 / 1784 / 3600, 9);
+    expect(payPer("year", s, t, s.earnings[0])).toBe(64_000);
+    expect(payPer("month", s, t, s.earnings[0])).toBeCloseTo(5333.33, 2);
+    expect(payPer("hour", s, t, s.earnings[0])).toBeCloseTo(64_000 / 1784, 6);
+    expect(payPer("second", s, t, s.earnings[0])).toBeCloseTo(64_000 / 1784 / 3600, 9);
   });
 
   it("applies the tax rate for net values", () => {
     const s = state((x) => {
-      x.money.showNet = true;
-      x.money.withBonus = false;
+      x.earnings[0].showNet = true;
+      x.earnings[0].withBonus = false;
     });
-    expect(payPer("year", s, computeTime(s))).toBeCloseTo(60_000 * 0.62, 6);
+    expect(payPer("year", s, computeTime(s), s.earnings[0])).toBeCloseTo(60_000 * 0.62, 6);
   });
 
   it.each(PAY_PERIODS)("inverts pay per %s back to the base salary", (period) => {
@@ -229,9 +236,11 @@ describe("money", () => {
       { showNet: false, withBonus: false },
       { showNet: true, withBonus: true },
     ]) {
-      const s = state((x) => Object.assign(x.money, toggles));
+      const s = state((x) => Object.assign(x.earnings[0], toggles));
       const t = computeTime(s);
-      expect(yearlyGrossFor(period, payPer(period, s, t), s, t)).toBeCloseTo(60_000, 6);
+      expect(
+        yearlyGrossFor(period, payPer(period, s, t, s.earnings[0]), s, t, s.earnings[0]),
+      ).toBeCloseTo(60_000, 6);
     }
   });
 
@@ -240,9 +249,9 @@ describe("money", () => {
       x.time.weekHours = standardWeek(5, 0);
     });
     const t = computeTime(s);
-    expect(payPer("hour", s, t)).toBeNaN();
-    expect(payPer("month", s, t)).toBeCloseTo(5333.33, 2);
-    expect(yearlyGrossFor("hour", 50, s, t)).toBeUndefined();
+    expect(payPer("hour", s, t, s.earnings[0])).toBeNaN();
+    expect(payPer("month", s, t, s.earnings[0])).toBeCloseTo(5333.33, 2);
+    expect(yearlyGrossFor("hour", 50, s, t, s.earnings[0])).toBeUndefined();
   });
 
   it("normalises expense frequencies", () => {
@@ -316,10 +325,10 @@ describe("breakdown", () => {
   ] as const)("covers all earnings whatever the bonus switch says: %o", (options) => {
     const s = state((x) => {
       x.view.chartBasis = options.chartBasis;
-      x.money.taxAuto = options.taxAuto;
+      x.taxAuto = options.taxAuto;
     });
     const withBonus = breakdownOf(s);
-    s.money.withBonus = false;
+    s.earnings[0].withBonus = false;
     const without = breakdownOf(s);
     expect(without).toEqual(withBonus);
     expect(without.net + yearlyTaxes(s, computeTime(s))).toBeCloseTo(64_000, 6);
@@ -358,7 +367,7 @@ describe("breakdown", () => {
     expect(germanStateOfRegion("US")).toBeUndefined();
     const bavaria = state((s) => {
       s.time.region = "DE-BY";
-      s.money.taxAuto = true;
+      s.taxAuto = true;
     });
     expect(initialGermanTax(bavaria).state).toBe("BY");
     expect(initialGermanTax(state((s) => void (s.time.region = "US"))).state).toBe("NW");
@@ -367,10 +376,10 @@ describe("breakdown", () => {
     const church = (taxState: "BY" | "NW", region: "DE-BY" | "DE-NW") =>
       state((s) => {
         s.time.region = region;
-        s.money.taxAuto = true;
-        s.money.germanTax = { ...defaultGermanTax(2026, taxState), churchTax: true };
+        s.taxAuto = true;
+        s.germanTax = { ...defaultGermanTax(2026, taxState), churchTax: true };
       });
-    const rateOf = (s: AppState) => germanTaxFor(s, computeTime(s), 64_000).rates.churchTax;
+    const rateOf = (s: AppState) => germanAssessment(s, computeTime(s)).rates.churchTax;
     expect(rateOf(church("BY", "DE-NW"))).toBe(8);
     expect(rateOf(church("NW", "DE-BY"))).toBe(9);
   });
@@ -388,23 +397,25 @@ describe("breakdown", () => {
 
     // A fixed amount stays fixed.
     const fixed = withRow((s) => {
-      s.money.taxUnit = "amount";
-      s.money.taxAmount = 20_000;
+      s.earnings[0].taxUnit = "amount";
+      s.earnings[0].taxAmount = 20_000;
     });
     expect(yearlyTaxes(fixed, computeTime(fixed))).toBe(20_000);
 
     // Net pay solves back to the same gross with the deduction in place.
     const net = withRow((s) => {
-      s.money.showNet = true;
+      s.earnings[0].showNet = true;
     });
     const t = computeTime(net);
-    expect(yearlyGrossFor("month", payPer("month", net, t), net, t)).toBeCloseTo(60_000, 6);
+    expect(
+      yearlyGrossFor("month", payPer("month", net, t, net.earnings[0]), net, t, net.earnings[0]),
+    ).toBeCloseTo(60_000, 6);
   });
 
   it("counts tax-deductible expenses as spending and against German taxes", () => {
     const withRow = (auto: boolean) =>
       state((s) => {
-        s.money.taxAuto = auto;
+        s.taxAuto = auto;
         s.expenses.deductible = [
           { id: "d", name: "Rürup", amount: 250, frequency: "monthly", category: "basePension" },
         ];
@@ -416,7 +427,7 @@ describe("breakdown", () => {
 
     const auto = withRow(true);
     const none = state((s) => {
-      s.money.taxAuto = true;
+      s.taxAuto = true;
     });
     expect(yearlyTaxes(auto, computeTime(auto))).toBeLessThan(yearlyTaxes(none, computeTime(none)));
   });
@@ -447,8 +458,8 @@ describe("breakdown", () => {
   it("reports a deficit when expenses exceed the salary", () => {
     const b = breakdownOf(
       state((s) => {
-        s.money.yearlyGross = 10_000;
-        s.money.bonus = 0;
+        s.earnings[0].yearlyGross = 10_000;
+        s.earnings[0].bonus = 0;
       }),
     );
     expect(b.deficit).toBeGreaterThan(0);
@@ -456,22 +467,249 @@ describe("breakdown", () => {
   });
 });
 
+describe("several earnings", () => {
+  /** The default job (64,000 with bonus) plus further earnings. */
+  const withMore = (...more: Partial<Earning>[]) => {
+    const s = state();
+    for (const patch of more) s.earnings.push({ ...newEarning(patch.type ?? "job"), ...patch });
+    return s;
+  };
+  const taxesOf = (s: AppState) => s.earnings.map((e) => earningTaxes(s, computeTime(s), e));
+  const auto = (s: AppState) => {
+    s.taxAuto = true;
+    return s;
+  };
+
+  it("adds up all earnings in the chart and splits them by source", () => {
+    const s = withMore({ type: "capital", yearlyGross: 16_000 });
+    const b = breakdownOf(s);
+    expect(b.basis).toBe(80_000);
+    expect(b.income.map((i) => i.yearly)).toEqual([64_000, 16_000]);
+    expect(b.income.map((i) => i.share)).toEqual([0.8, 0.2]);
+    const taxes = b.groups.find((g) => g.group === "taxes");
+    expect(taxes?.yearly).toBeCloseTo(64_000 * 0.38 + 16_000 * 0.26375, 6);
+    expect(taxes?.children.map((c) => c.earning)).toEqual(s.earnings.map((e) => e.id));
+
+    s.view.chartBasis = "net";
+    const net = breakdownOf(s);
+    expect(net.income.map((i) => i.yearly)).toEqual([39_680, 11_780]);
+    expect(net.income.at(-1)?.cumulativeEnd).toBeCloseTo(1, 9);
+    expect(net.basis).toBeCloseTo(64_000 * 0.62 + 16_000 * (1 - 0.26375), 6);
+  });
+
+  it("does not change the main job when other earnings are added", () => {
+    const [alone] = taxesOf(auto(state()));
+    const s = auto(
+      withMore(
+        { type: "capital", yearlyGross: 5_000 },
+        { type: "job", yearlyGross: 12_000 },
+        { type: "minijob", yearlyGross: 6_000 },
+        { type: "other", yearlyGross: 9_000 },
+        { type: "taxFree", yearlyGross: 3_000 },
+      ),
+    );
+    const taxes = taxesOf(s);
+    expect(taxes[0]).toBe(alone);
+    // Further income is taxed at the top rate of the first one, not from zero.
+    expect(taxes[2] / 12_000).toBeGreaterThan(0.38);
+    expect(taxes[3]).toBeCloseTo(6_000 * 0.036, 6);
+    expect(taxes[4] / 9_000).toBeGreaterThan(0.3);
+    expect(taxes[5]).toBe(0);
+    // All shares together are the joint assessment (which leaves out the mini-job).
+    const joint = germanAssessment(s, computeTime(s)).total;
+    expect(taxes.reduce((a, b) => a + b)).toBeCloseTo(joint + 216, 6);
+    const parts = breakdownOf(s).groups.find((g) => g.group === "taxes");
+    expect(parts?.children.reduce((a, c) => a + c.yearly, 0)).toBeCloseTo(joint + 216, 6);
+  });
+
+  it("charges social security on two jobs only up to the ceilings", () => {
+    const s = auto(withMore({ type: "job", yearlyGross: 50_000 }));
+    const one = state((x) => {
+      x.earnings[0].yearlyGross = 110_000;
+      x.taxAuto = true;
+    });
+    expect(yearlyTaxes(s, computeTime(s))).toBeCloseTo(yearlyTaxes(one, computeTime(one)), 6);
+  });
+
+  it("pays passive earnings by the calendar and jobs by the work week", () => {
+    const s = withMore({ type: "capital", yearlyGross: 3_650 });
+    const t = computeTime(s);
+    expect(payPer("day", s, t, s.earnings[1])).toBe(10);
+    expect(payPer("hour", s, t, s.earnings[1])).toBeCloseTo(10 / 24, 9);
+    expect(payPer("day", s, t, s.earnings[0])).toBeCloseTo(64_000 / 223, 9);
+  });
+
+  it.each(["job", "minijob", "selfEmployed", "capital", "other", "taxFree"] as const)(
+    "inverts the net pay of a second %s",
+    (type) => {
+      for (const taxAuto of [true, false]) {
+        const s = auto(withMore({ type, yearlyGross: 7_000, showNet: true }));
+        s.taxAuto = taxAuto;
+        const t = computeTime(s);
+        const pay = payPer("month", s, t, s.earnings[1]);
+        // Within a cent: income tax is in whole euros, so several gross amounts can match.
+        const back = yearlyGrossFor("month", pay, s, t, s.earnings[1]) ?? Number.NaN;
+        s.earnings[1].yearlyGross = back;
+        expect(payPer("month", s, t, s.earnings[1])).toBeCloseTo(pay, 0);
+        expect(Math.abs(back - 7_000)).toBeLessThan(5);
+      }
+    },
+  );
+
+  it("deducts tax-deductible expenses once, carrying over what exceeds the first earnings", () => {
+    const s = withMore({ type: "other", yearlyGross: 10_000 });
+    s.expenses.deductible = [
+      { id: "d", name: "", amount: 66_000, frequency: "yearly", category: "special" },
+    ];
+    expect(taxesOf(s)[0]).toBe(0);
+    expect(taxesOf(s)[1]).toBeCloseTo((10_000 - 2_000) * 0.3, 6);
+  });
+
+  it("keeps every calculated figure when switching the calculation off for all", () => {
+    const s = auto(
+      withMore(
+        { type: "capital", yearlyGross: 9_000 },
+        { type: "minijob", yearlyGross: 6_000 },
+        { type: "other", yearlyGross: 8_000, taxUnit: "amount" },
+      ),
+    );
+    const before = taxesOf(s);
+    // The investment income is taxed on top of the job, so at the flat tax.
+    expect(before[1]).toBeCloseTo(8_000 * 0.26375, 6);
+    setTaxAuto(s, false);
+    expect(s.taxAuto).toBe(false);
+    taxesOf(s).forEach((tax, i) => expect(tax).toBeCloseTo(before[i], 6));
+  });
+
+  it("keeps only the first mini-job exempt next to a job", () => {
+    const minis = [
+      { type: "minijob", yearlyGross: 4_800 },
+      { type: "minijob", yearlyGross: 6_000 },
+    ] as const;
+    const s = auto(withMore(...minis));
+    const [, first, second] = s.earnings;
+    const [job, exempt, charged] = taxesOf(s);
+    expect(job).toBe(taxesOf(auto(state()))[0]);
+    expect(exempt).toBeCloseTo(4_800 * 0.036, 6);
+    expect(charged / 6_000).toBeGreaterThan(0.4);
+    expect(isChargedMinijob(s, first)).toBe(false);
+    expect(isChargedMinijob(s, second)).toBe(true);
+    // Only the exempt one counts towards the monthly limit.
+    expect(minijobMonthlyPay(s)).toBe(400);
+    // Added to the job, but without unemployment insurance.
+    const time = computeTime(s);
+    const alone = germanAssessment(auto(state()), time).amounts;
+    const together = germanAssessment(s, time).amounts;
+    expect(together.unemployment).toBeCloseTo(alone.unemployment, 6);
+    expect(together.pension).toBeCloseTo(alone.pension + 6_000 * 0.093, 6);
+
+    // Its place in the list does not make it the main job.
+    s.earnings.reverse();
+    expect(taxesOf(s)[2]).toBe(job);
+
+    // Without a job all mini-jobs stay exempt, up to the limit for all together.
+    s.earnings = s.earnings.filter((e) => e.type === "minijob");
+    expect(s.earnings.some((e) => isChargedMinijob(s, e))).toBe(false);
+    expect(minijobMonthlyPay(s)).toBe(900);
+  });
+
+  it("ignores a bonus kept from a job after changing the type", () => {
+    const s = state();
+    setEarningType(s.earnings[0], "capital");
+    expect(breakdownOf(s).basis).toBe(60_000);
+    expect(s.earnings[0].taxRate).toBe(26.375);
+  });
+
+  it("refuses data without any earnings", () => {
+    expect(() => parseAppState({ ...state(), earnings: [] })).toThrow(/earnings/);
+  });
+});
+
 describe("state validation", () => {
+  /** The state as version 2 stored it: one salary, and its commute with the tax settings. */
+  const version2 = (s: AppState) => {
+    const { earnings, germanTax, taxAuto, ...rest } = s;
+    const { hasChildren: _h, ...oldTax } = germanTax ?? defaultGermanTax(2026);
+    const {
+      id,
+      name: _n,
+      type: _t,
+      commuteKm,
+      pensionExempt: _p,
+      equityFund: _e,
+      ...salary
+    } = earnings[0];
+    return {
+      ...rest,
+      money: { ...salary, taxAuto, germanTax: germanTax && { ...oldTax, commuteKm } },
+      view: {
+        ...s.view,
+        collapsed: s.view.collapsed.map((x) => (x === id ? "earnings" : x)),
+      },
+    };
+  };
   /** The state as version 1 stored it: bare, and without purchase dates. */
   const version1 = (s: AppState) => ({
-    ...s,
+    ...version2(s),
     expenses: {
       ...s.expenses,
       oneOff: s.expenses.oneOff.map(({ purchased: _purchased, ...item }) => item),
     },
   });
+  /** Equal apart from the id a migrated salary gets. */
+  const withoutId = (s: AppState) => ({
+    ...s,
+    earnings: s.earnings.map((e) => ({ ...e, id: "" })),
+  });
 
   it("migrates older data step by step and refuses unknown versions", () => {
     const s = state();
     expect(migrateAppState(s, DATA_VERSION)).toBe(s);
-    expect(parseAppState(migrateAppState(version1(s), 1))).toEqual(s);
+    expect(withoutId(parseAppState(migrateAppState(version1(s), 1)))).toEqual(withoutId(s));
     expect(migrateAppState("garbage", 1)).toBe("garbage");
     expect(() => migrateAppState(s, 0)).toThrow(/No migration/);
+  });
+
+  it("turns the salary of older data into the first earnings, with everything set before", () => {
+    const s = state((x) => {
+      Object.assign(x.earnings[0], {
+        yearlyGross: 71_000,
+        taxUnit: "amount",
+        commuteKm: 12,
+      });
+      x.taxAuto = true;
+      x.germanTax = { ...defaultGermanTax(2026, "BY"), hasChildren: true, children: 2 };
+      x.view.collapsed = ["time", x.earnings[0].id];
+    });
+    const migrated = parseStoredState({ version: 2, data: version2(s) });
+    expect(migrated.earnings).toEqual([{ ...s.earnings[0], id: migrated.earnings[0].id }]);
+    expect(migrated.taxAuto).toBe(true);
+    expect(migrated.germanTax).toEqual(s.germanTax);
+    expect(migrated.view.collapsed).toEqual(["time", migrated.earnings[0].id]);
+    expect(yearlyTaxes(migrated, computeTime(migrated))).toBe(yearlyTaxes(s, computeTime(s)));
+  });
+
+  it("switches the calculation on for all earnings if it was on for any (version 3)", () => {
+    const { taxAuto: _, ...rest } = state((x) => void x.earnings.push(newEarning("capital")));
+    const version3 = (...auto: boolean[]) => ({
+      version: 3,
+      data: { ...rest, earnings: rest.earnings.map((e, i) => ({ ...e, taxAuto: auto[i] })) },
+    });
+    expect(parseStoredState(version3(false, true)).taxAuto).toBe(true);
+    expect(parseStoredState(version3(false, false))).toEqual({ ...rest, taxAuto: false });
+  });
+
+  it("takes over from the number of children whether there are any (version 4)", () => {
+    const version4 = (children: number) => {
+      const { hasChildren: _, ...germanTax } = { ...defaultGermanTax(2026), children };
+      return { version: 4, data: { ...state(), germanTax } };
+    };
+    expect(parseStoredState(version4(2)).germanTax).toMatchObject({
+      hasChildren: true,
+      children: 2,
+    });
+    expect(parseStoredState(version4(0)).germanTax?.hasChildren).toBe(false);
+    expect(parseStoredState({ version: 4, data: state() }).germanTax).toBeNull();
   });
 
   it("stores the data version and reads data stored before there was one", () => {
@@ -479,16 +717,16 @@ describe("state validation", () => {
     const stored: unknown = JSON.parse(JSON.stringify(toStoredState(s)));
     expect(stored).toMatchObject({ version: DATA_VERSION });
     expect(parseStoredState(stored)).toEqual(s);
-    expect(parseStoredState(version1(s))).toEqual(s);
+    expect(withoutId(parseStoredState(version1(s)))).toEqual(withoutId(s));
     expect(() => parseStoredState({ version: DATA_VERSION + 1, data: s })).toThrow(/newer/);
   });
 
   it("accepts the default state and rejects broken data", () => {
     const s = state();
     expect(parseAppState(JSON.parse(JSON.stringify(s)))).toEqual(s);
-    expect(() => parseAppState({ ...s, money: { ...s.money, yearlyGross: -1 } })).toThrow(
-      /yearlyGross|too small|>=0/i,
-    );
+    expect(() =>
+      parseAppState({ ...s, earnings: [{ ...s.earnings[0], yearlyGross: -1 }] }),
+    ).toThrow(/yearlyGross|too small|>=0/i);
     expect(() => parseAppState({ ...s, time: { ...s.time, region: "XX" } })).toThrow(
       /region|option|expected/i,
     );

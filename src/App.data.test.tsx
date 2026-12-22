@@ -11,7 +11,7 @@ import { loadInitialState } from "./state/store";
 const initial = (gross = 60_000) => {
   const s = createDefaultState("en-US", new Date("2026-06-01T12:00:00Z"));
   s.view.collapsed = [];
-  s.money.yearlyGross = gross;
+  s.earnings[0].yearlyGross = gross;
   return s;
 };
 const slider = (name: string) => screen.getByRole("slider", { name });
@@ -35,7 +35,7 @@ describe("user data", () => {
     expect(await screen.findByText(/could not be read/)).toBeInTheDocument();
     await autosave();
     expect(localStorage.getItem("worktime:state-unreadable")).toContain("precious");
-    expect(stored().money.yearlyGross).toBe(60_000);
+    expect(stored().earnings[0].yearlyGross).toBe(60_000);
   });
 
   it("saves the last change when the page is closed right after it", () => {
@@ -44,7 +44,7 @@ describe("user data", () => {
     const edited = now("Base salary (gross)");
     expect(edited).toBeGreaterThan(60_000);
     window.dispatchEvent(new Event("pagehide"));
-    expect(stored().money.yearlyGross).toBe(edited);
+    expect(stored().earnings[0].yearlyGross).toBe(edited);
   });
 
   it.each(["Per month", "Per hour", "Per second"])(
@@ -101,7 +101,7 @@ describe("user data", () => {
       await user.click(within(dialog).getByRole("button", { name: "Reset" }));
       expect(now("Base salary (gross)")).toBe(60_000);
       await autosave();
-      expect(stored().money.yearlyGross).toBe(77_000);
+      expect(stored().earnings[0].yearlyGross).toBe(77_000);
 
       await user.click(screen.getByRole("button", { name: "Discard" }));
       expect(now("Base salary (gross)")).toBe(77_000);

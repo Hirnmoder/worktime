@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { dateAtYearFraction } from "@/domain/calendar";
-import { normalizeGroupOrder, periodsPerYear, type GroupTotal, type Slice } from "@/domain/compute";
+import { normalizeGroupOrder, periodsPerYear, type GroupTotal } from "@/domain/compute";
 import {
   SORT_MODES,
   TIMEFRAMES,
@@ -56,8 +56,9 @@ import {
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/state/store";
-import { CHART_COLOR, CHART_DOT, Section, childShade } from "../Section";
-import { Sunburst, layout, type SunburstGroup } from "../Sunburst";
+import { ACCENT, CHART_COLOR, CHART_DOT, Section, childShade, incomeColor } from "../Section";
+import { earningName } from "../earningLabels";
+import { INCOME_RING, Sunburst, layout, type SunburstChild, type SunburstGroup } from "../Sunburst";
 import {
   buildChartSvg,
   embeddedFontCss,
@@ -112,6 +113,8 @@ interface Entry {
   yearly: number;
   cumulativeEnd: number;
   color: string;
+  /** Income is earned all along, not in a slice of the time like expenses. */
+  timeless?: boolean;
 }
 
 export function BreakdownSection() {
@@ -119,7 +122,7 @@ export function BreakdownSection() {
   const { t, locale } = useI18n();
   const units = { hours: t("unitHours"), minutes: t("unitMinutes"), seconds: t("unitSeconds") };
   const [hovered, setHovered] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState<ReadonlySet<SliceGroup>>(new Set());
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set([INCOME_RING]));
   const { timeframe, sort, chartBasis } = state.view;
   const { currency, year } = state.settings;
 
@@ -165,15 +168,41 @@ export function BreakdownSection() {
 
   const percent = (share: number) => formatPercent(share, locale);
 
-  // Everything the list, chart and tooltip need, by group or child id.
+  // Everything the list, chart and tooltip need, by group, child or earnings id.
   const entries = new Map<string, Entry>();
+  const { income } = breakdown;
+  const nameOf = (id: string) => {
+    const e = state.earnings.find((x) => x.id === id);
+    return e ? earningName(e, state, t) : "";
+  };
+  entries.set(INCOME_RING, {
+    // A single source stands for all of them, so it lends its name.
+    label: income.length === 1 ? nameOf(income[0].id) : t("earnings"),
+    share: 1,
+    yearly: breakdown.basis,
+    cumulativeEnd: 1,
+    color: ACCENT.earnings,
+    timeless: true,
+  });
+  for (const s of income)
+    entries.set(s.id, {
+      ...s,
+      label: nameOf(s.id),
+      // By position in the earnings list, so it matches the group's own colour.
+      color: incomeColor(state.earnings.findIndex((e) => e.id === s.id)),
+      timeless: true,
+    });
   for (const g of breakdown.groups) {
     const color = CHART_COLOR[g.group];
     entries.set(g.group, { ...g, label: t(GROUP_LABEL[g.group]), color });
     g.children.forEach((c, i) =>
       entries.set(c.id, {
         ...c,
-        label: c.component ? t(TAX_COMPONENT_LABEL[c.component]) : (c.name ?? ""),
+        label: c.component
+          ? t(TAX_COMPONENT_LABEL[c.component])
+          : c.earning
+            ? nameOf(c.earning)
+            : (c.name ?? ""),
         color: childShade(color, i, g.children.length),
       }),
     );
@@ -196,6 +225,11 @@ export function BreakdownSection() {
         .filter((c) => c.yearly > 0)
         .map((c) => ({ id: c.id, share: c.share / total, color: entry(c.id).color })),
     }));
+
+  // Expenses beyond the income leave a gap in the ring.
+  const incomeRing: SunburstChild[] = income
+    .filter((s) => s.yearly > 0)
+    .map((s) => ({ id: s.id, share: s.share / total, color: entry(s.id).color }));
 
   const centerTop =
     timeframe === "day"
@@ -253,7 +287,17 @@ export function BreakdownSection() {
     });
   }
 
-  function toggle(group: SliceGroup) {
+  function onIncomeDragEnd({ active, over }: DragEndEvent) {
+    if (!over || active.id === over.id) return;
+    const ids = income.map((s) => s.id);
+    const moved = arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id)));
+    update((s) => {
+      freezeDisplayedOrder(s);
+      s.earnings = reorderById(s.earnings, moved);
+    });
+  }
+
+  function toggle(group: string) {
     setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(group)) next.delete(group);
@@ -286,9 +330,50 @@ export function BreakdownSection() {
         </div>
         <div className="flex justify-between gap-4 font-mono tabular-nums">
           <span>{moneyFor(e.yearly)}</span>
-          <span className="text-muted-foreground">{timeFor(e.share, e.cumulativeEnd)}</span>
+          {!e.timeless && (
+            <span className="text-muted-foreground">{timeFor(e.share, e.cumulativeEnd)}</span>
+          )}
         </div>
       </div>
+    );
+  };
+
+  /** Arrow that opens or closes the children of a list row. */
+  const expandButton = (id: string) => {
+    const open = expanded.has(id);
+    return (
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={`${open ? t("collapse") : t("expand")}: ${entry(id).label}`}
+        onClick={() => toggle(id)}
+        className="flex size-5 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+      >
+        <ChevronRightIcon className={cn("size-4 transition-transform", open && "rotate-90")} />
+      </button>
+    );
+  };
+
+  const countedLabel = (id: string, count: number) => (
+    <>
+      {entry(id).label}
+      {count > 0 && <span className="ml-1.5 text-xs text-muted-foreground">({count})</span>}
+    </>
+  );
+
+  const childRow = (id: string, parent: string, handle: ReactNode) => {
+    const e = entry(id);
+    return (
+      <LegendRow
+        handle={handle}
+        lit={hovered === id || hovered === parent}
+        onHover={(on) => setHovered(on ? id : null)}
+        color={e.color}
+        label={e.label}
+        percent={percent(e.share)}
+        money={moneyFor(e.yearly)}
+        time={e.timeless ? undefined : timeFor(e.share, e.cumulativeEnd)}
+      />
     );
   };
 
@@ -304,10 +389,14 @@ export function BreakdownSection() {
       color: resolveColor(e.color),
       percent: percent(share),
       money: moneyFor(e.yearly),
-      time: timeFor(share, end),
+      time: e.timeless ? "" : timeFor(share, end),
       level,
     });
-    const rows = breakdown.groups
+    const incomeRows =
+      income.length > 1
+        ? [entry(INCOME_RING), ...income.map((s) => entry(s.id))]
+        : [entry(INCOME_RING)];
+    const groupRows = breakdown.groups
       .filter((g) => g.yearly > 0)
       .flatMap((g) => [
         row(entry(g.group), 0, g.share, g.cumulativeEnd),
@@ -315,6 +404,12 @@ export function BreakdownSection() {
           .filter((c) => c.yearly > 0)
           .map((c) => row(entry(c.id), 1, c.share, c.cumulativeEnd)),
       ]);
+    const rows = [
+      ...incomeRows
+        .filter((e) => e.yearly > 0)
+        .map((e, i) => row(e, i === 0 ? 0 : 1, e.share, e.cumulativeEnd)),
+      ...groupRows,
+    ];
     const svg = buildChartSvg({
       title: t("breakdown"),
       subtitle: t("exportSubtitle", {
@@ -325,7 +420,7 @@ export function BreakdownSection() {
       footer: t("exportFooter"),
       centerTop,
       centerBottom: moneyFor(breakdown.basis),
-      sectors: layout(chartGroups).map((sector) => ({
+      sectors: layout(chartGroups, incomeRing).map((sector) => ({
         ...sector,
         color: resolveColor(sector.color),
       })),
@@ -376,6 +471,7 @@ export function BreakdownSection() {
       <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4">
         <Sunburst
           groups={chartGroups}
+          income={incomeRing}
           highlight={hovered}
           onHover={setHovered}
           tooltip={tooltip}
@@ -469,6 +565,30 @@ export function BreakdownSection() {
           <p className="-mt-2 text-xs text-muted-foreground">{t("chartNetHint")}</p>
         )}
 
+        <div className="border-b pb-2 text-sm">
+          <LegendRow
+            handle={null}
+            lit={hovered === INCOME_RING || income.some((s) => s.id === hovered)}
+            onHover={(on) => setHovered(on ? INCOME_RING : null)}
+            toggle={income.length > 1 ? expandButton(INCOME_RING) : <span className="size-5" />}
+            color={entry(INCOME_RING).color}
+            label={countedLabel(INCOME_RING, income.length > 1 ? income.length : 0)}
+            percent={percent(1)}
+            money={moneyFor(breakdown.basis)}
+            strong
+          />
+          {income.length > 1 && expanded.has(INCOME_RING) && (
+            <ChildList
+              items={income}
+              sortable
+              sensors={sensors}
+              onDragEnd={onIncomeDragEnd}
+              dragLabel={t("dragToReorder")}
+              render={(c, handle) => childRow(c.id, INCOME_RING, handle)}
+            />
+          )}
+        </div>
+
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
@@ -493,32 +613,13 @@ export function BreakdownSection() {
                           onHover={(on) => setHovered(on ? g.group : null)}
                           toggle={
                             g.children.length > 0 ? (
-                              <button
-                                type="button"
-                                aria-expanded={open}
-                                aria-label={`${open ? t("collapse") : t("expand")}: ${e.label}`}
-                                onClick={() => toggle(g.group)}
-                                className="flex size-5 items-center justify-center rounded text-muted-foreground hover:text-foreground"
-                              >
-                                <ChevronRightIcon
-                                  className={cn("size-4 transition-transform", open && "rotate-90")}
-                                />
-                              </button>
+                              expandButton(g.group)
                             ) : (
                               <span className="size-5" />
                             )
                           }
                           color={e.color}
-                          label={
-                            <>
-                              {e.label}
-                              {g.children.length > 0 && (
-                                <span className="ml-1.5 text-xs text-muted-foreground">
-                                  ({g.children.length})
-                                </span>
-                              )}
-                            </>
-                          }
+                          label={countedLabel(g.group, g.children.length)}
                           percent={percent(g.share)}
                           money={moneyFor(g.yearly)}
                           time={timeFor(g.share, g.cumulativeEnd)}
@@ -526,25 +627,13 @@ export function BreakdownSection() {
                         />
                         {open && g.children.length > 0 && (
                           <ChildList
-                            group={g}
+                            items={g.children}
+                            // Tax components have a fixed order; only expense rows can be dragged.
+                            sortable={isExpenseList(g.group)}
                             sensors={sensors}
                             onDragEnd={(ev) => onChildDragEnd(g, ev)}
                             dragLabel={t("dragToReorder")}
-                            render={(c, childHandle) => {
-                              const ce = entry(c.id);
-                              return (
-                                <LegendRow
-                                  handle={childHandle}
-                                  lit={hovered === c.id || hovered === g.group}
-                                  onHover={(on) => setHovered(on ? c.id : null)}
-                                  color={ce.color}
-                                  label={ce.label}
-                                  percent={percent(c.share)}
-                                  money={moneyFor(c.yearly)}
-                                  time={timeFor(c.share, c.cumulativeEnd)}
-                                />
-                              );
-                            }}
+                            render={(c, childHandle) => childRow(c.id, g.group, childHandle)}
                           />
                         )}
                       </>
@@ -560,18 +649,20 @@ export function BreakdownSection() {
   );
 }
 
-function ChildList({
-  group,
+function ChildList<T extends { id: string }>({
+  items,
+  sortable,
   sensors,
   onDragEnd,
   dragLabel,
   render,
 }: {
-  group: GroupTotal;
+  items: readonly T[];
+  sortable: boolean;
   sensors: ReturnType<typeof useSensors>;
   onDragEnd: (event: DragEndEvent) => void;
   dragLabel: string;
-  render: (child: Slice, handle: ReactNode) => ReactNode;
+  render: (child: T, handle: ReactNode) => ReactNode;
 }) {
   return (
     <DndContext
@@ -580,14 +671,10 @@ function ChildList({
       modifiers={[restrictToVerticalAxis, restrictToParentElement]}
       onDragEnd={onDragEnd}
     >
-      <SortableContext
-        items={group.children.map((c) => c.id)}
-        strategy={verticalListSortingStrategy}
-      >
+      <SortableContext items={items.map((c) => c.id)} strategy={verticalListSortingStrategy}>
         <ul className="mt-0.5 mb-1.5 ml-2.5 flex flex-col gap-0.5 border-l border-border/70 pl-4">
-          {group.children.map((c) =>
-            // Tax components have a fixed order; only expense rows can be dragged.
-            isExpenseList(group.group) ? (
+          {items.map((c) =>
+            sortable ? (
               <SortableItem key={c.id} id={c.id} dragLabel={dragLabel}>
                 {(handle) => render(c, handle)}
               </SortableItem>
@@ -667,7 +754,8 @@ function LegendRow({
   label: ReactNode;
   percent: string;
   money: string;
-  time: string;
+  /** Left out for income (see Entry.timeless). */
+  time?: string;
   strong?: boolean;
 }) {
   return (
@@ -707,14 +795,16 @@ function LegendRow({
       >
         {money}
       </span>
-      <span
-        className={cn(
-          "col-span-2 col-start-2 text-right font-mono text-xs whitespace-nowrap tabular-nums",
-          strong ? "text-muted-foreground" : "text-muted-foreground/55",
-        )}
-      >
-        {time}
-      </span>
+      {time !== undefined && (
+        <span
+          className={cn(
+            "col-span-2 col-start-2 text-right font-mono text-xs whitespace-nowrap tabular-nums",
+            strong ? "text-muted-foreground" : "text-muted-foreground/55",
+          )}
+        >
+          {time}
+        </span>
+      )}
     </div>
   );
 }

@@ -15,7 +15,7 @@ export const da: LocaleData = {
     invalidData: "Filen indeholder ugyldige WorkTime-data.",
     importNotJson: "Filen er ikke gyldig JSON.",
     importNotExport: "Filen er ikke en WorkTime-eksport.",
-    importNewer: "Filen kommer fra en nyere version af WorkTime. Opdater appen.",
+    importNewer: "Filen kommer fra en nyere version af WorkTime. Opdatér appen.",
     storageCorrupt: "Gemte data kunne ikke læses og er blevet nulstillet.",
 
     // sections
@@ -23,7 +23,7 @@ export const da: LocaleData = {
     time: "Tid",
     earnings: "Indkomst",
     expenses: "Udgifter",
-    breakdown: "Hvor din løn går hen",
+    breakdown: "Hvor dine penge går hen",
 
     // settings
     currency: "Valuta",
@@ -68,17 +68,17 @@ export const da: LocaleData = {
 
     // expenses
     recurring: "Løbende",
-    oneOff: "Engangs",
+    oneOff: "Engangskøb",
     savings: "Opsparing",
     deductible: "Fradragsberettiget",
     clearAll: "Ryd alle",
     clearAllTitle: "Fjern alle udgifter?",
     clearAllConfirm:
-      "Dette fjerner alle poster under Løbende, Engangs, Fradragsberettiget og Opsparing. Alt andet forbliver uændret.",
+      "Dette fjerner alle poster under Løbende, Engangskøb, Fradragsberettiget og Opsparing. Alt andet forbliver uændret.",
     deductibleNote: "Tælles som forbrug ligesom alle andre udgifter.",
     deductibleNoteAuto: "Den tyske skatteberegning trækker dem fra og sænker din skat tilsvarende.",
     deductibleNotePercent:
-      "Skatten er angivet som en sats, der anvendes på din bruttoløn minus disse udgifter. Kun et groft skøn: Satsen omfatter som regel sociale bidrag, som fradrag ikke reducerer.",
+      "Skatten er angivet som en sats, der anvendes på din bruttoindkomst minus disse udgifter. Kun et groft skøn: Satsen omfatter som regel sociale bidrag, som fradrag ikke reducerer.",
     deductibleNoteAmount:
       "Skatten er angivet som et fast beløb, så disse udgifter ændrer ikke på den.",
     deductibleEnableGerman: "Brug tysk skatteberegning",
@@ -108,11 +108,11 @@ export const da: LocaleData = {
     day: "Dag",
     week: "Uge",
     month: "Måned",
-    deficit: "Udgifterne overstiger din løn med {amount} om året.",
+    deficit: "Udgifterne overstiger din indkomst med {amount} om året.",
     inclBonus: "inkl. bonus",
     unitHours: "t",
     unitDays: "dage",
-    editHintShort: "Træk i boksene · dobbeltklik for at skrive · Shift = fint",
+    editHintShort: "Træk i boksene · dobbeltklik for at skrive · Shift = finjustering",
     resetTitle: "Nulstil alt?",
     cancel: "Annullér",
     share: "Andel",
@@ -154,7 +154,7 @@ export const da: LocaleData = {
     taxCurrencyNote: "Det tyske system regner i euro; beløb behandles som EUR.",
     taxAutomatic: "Beregn automatisk",
     taxEstimateNote:
-      "Skøn kun for lønindkomst; ikke skatterådgivning. Månedlige lønsedler kan afvige (skattetræk); årsopgørelsen udligner forskellen.",
+      "Kun et skøn; ikke skatterådgivning. Månedlige lønsedler kan afvige (skattetræk); årsopgørelsen udligner forskellen.",
     personal: "Personlige forhold",
     federalState: "Delstat",
     federalStateHint: "Kirkeskattesats og regionale regler for sociale bidrag",
@@ -171,6 +171,8 @@ export const da: LocaleData = {
     partnerIncomeHint: "Sambeskatning (splitting)",
     birthYear: "Fødselsår",
     ageYears: "{age} år",
+    hasChildren: "Jeg har børn",
+    hasChildrenHint: "Uanset alder: forældre betaler mindre til plejeforsikringen",
     children: "Børn under 25",
     churchTax: "Kirkeskat",
     disability: "Handicapgrad",
@@ -190,7 +192,7 @@ export const da: LocaleData = {
     commuteKm: "Transport til arbejde (én vej)",
     commuteAllowance: "{days} dage → {amount}",
     deductibleExpenses: "Fradragsberettigede udgifter (fælles med afsnittet Udgifter)",
-    noDeductions: "Ingen endnu, fx privat pension, donationer eller arbejdsudstyr.",
+    noDeductions: "Ingen endnu, fx Rürup-pension, donationer eller arbejdsudstyr.",
     deductionNew: "Nyt fradrag",
     category: "Kategori",
     catBasePension: "Basispension (Rürup)",
@@ -203,19 +205,33 @@ export const da: LocaleData = {
     catExtraordinary: "Ekstraordinære byrder",
     calculation: "Beregning",
     rowGross: "Bruttoløn",
-    rowWorkExpenses: "Lønmodtagerudgifter (mindst standardfradrag)",
+    rowWorkExpenses: "Lønmodtagerudgifter (mindst standardfradraget)",
     rowAgeRelief: "Aldersfradrag",
     rowSingleParent: "Fradrag for enlige forsørgere",
     rowTotalIncome: "Samlet indkomst",
     rowPensionDeduction: "Pensionsbidrag",
     rowHealthDeduction: "Syge-, pleje- & andre forsikringer",
-    rowOtherSpecial: "Andre særlige udgifter",
+    rowOtherSpecial: "Andre særlige udgifter (mindst standardfradraget)",
     rowExtraordinary: "Ekstraordinære byrder & handicap",
     rowTaxable: "Skattepligtig indkomst",
     rowTaxableJoint: "Skattepligtig indkomst (samlet)",
     rowChildAllowance: "Anvendt børnefradrag (Kinderfreibetrag)",
     rowTotal: "I alt",
     rowNet: "Netto",
+    showDetails: "Detaljer",
+    infoAboveCap: "Over maksimum",
+    infoPensionNote: "Højst {amount} om året tæller med, inklusive din arbejdsgivers bidrag.",
+    infoSickPay: "Andel til sygedagpenge (4\u00a0%)",
+    infoOtherInsurance: "Arbejdsløsheds- & andre forsikringer",
+    infoHealthNote:
+      "Basisdækningen i syge- og plejeforsikringen tæller altid fuldt med. Arbejdsløsheds- og andre forsikringer tæller kun med, indtil summen når {amount} om året.",
+    infoCommute: "Befordringsfradrag",
+    infoOtherWork: "Andre lønmodtagerudgifter",
+    infoWorkNote:
+      "Med et job trækkes mindst standardfradraget på {amount} altid fra (§\u00a09a EStG). Højere faktiske udgifter som transport eller arbejdsudstyr erstatter det.",
+    infoLumpSum: "Standardfradrag",
+    infoSpecialNote:
+      "Mindst standardfradraget på {amount} trækkes altid fra (§\u00a010c EStG). Højere faktiske udgifter som kirkeskat eller donationer erstatter det.",
     ofGross: "{percent} af brutto",
     taxIncome: "Indkomstskat",
     taxSoli: "Solidaritetstillæg",
@@ -224,19 +240,64 @@ export const da: LocaleData = {
     taxCare: "Plejeforsikring",
     taxPension: "Pensionsforsikring",
     taxUnemployment: "Arbejdsløshedsforsikring",
+
+    // several earnings
+    earningType: "Indkomsttype",
+    typeJob: "Job",
+    typeMinijob: "Minijob (Tyskland)",
+    typeSelfEmployed: "Selvstændig virksomhed",
+    typeCapital: "Kapitalindkomst",
+    typeOther: "Udlejning & anden indkomst",
+    typeTaxFree: "Skattefri indkomst",
+    addEarnings: "Tilføj indkomst",
+    removeEarnings: "Fjern indkomst",
+    removeEarningsTitle: "Fjern ”{name}”?",
+    removeEarningsConfirm:
+      "Dette fjerner denne indkomst og dens skatteindstillinger. Alt andet forbliver uændret.",
+    grossPerYear: "Brutto pr. år",
+    perCalendarDay: "Pr. dag",
+    aroundTheClock: "{days} dage, 24 t",
+    personalShared: "gælder for alle dine indkomster",
+    socialNotCovered:
+      "Angiv dit overskud, altså efter fradrag af udgifter til virksomhed eller ejendom. For denne indkomsttype beregnes kun skat, ikke syge- og pensionsforsikring.",
+    minijobNote:
+      "Arbejdsgiveren betaler normalt de faste afgifter. Du skal højst selv betale et pensionsbidrag.",
+    minijobCharged:
+      "Ved siden af et job er kun ét minijob fritaget: det første på din liste. Dette pålægges skat og bidrag som et almindeligt job, blot uden arbejdsløshedsforsikring.",
+    minijobExempt: "Fritaget for pensionsforsikring",
+    minijobExemptHint: "Efter ansøgning via arbejdsgiveren",
+    minijobLimit: "Grænse pr. måned ({year})",
+    minijobOverLimit: "Dine minijob overstiger grænsen på {amount} pr. måned. Vælg ”Job” i stedet.",
+    equityFund: "Aktiefonde / aktie-ETF'er",
+    equityFundHint: "30\u00a0% af afkastet er skattefrit",
+    rowCapital: "Kapitalindkomst",
+    rowPartialExemption: "Skattefri del (fonde)",
+    rowSaverAllowance: "Bundfradrag for opsparere",
+    rowCapitalTaxable: "Skattepligtig kapitalindkomst",
+    capitalFavourable:
+      "Beskattes med din personlige sats, fordi det er billigere end den faste sats på {rate}. Du skal selv anmode om det i din selvangivelse (Anlage KAP).",
+    rowOtherIncome: "Selvstændig virksomhed, udlejning & andet",
+    rowOwnShare: "Skat & bidrag for ”{name}”",
+    taxShareNote:
+      "Alle indkomster undtagen fritagne minijob og skattefri indkomst beskattes samlet. Det første job beskattes, som om det var din eneste indkomst; hver yderligere indkomst bærer den ekstra skat, den medfører.",
+    taxCapital: "Skat på kapitalindkomst",
+    rowFlatTax: "Fast skat",
+    rowEffectiveRate: "Effektiv sats",
+    capitalChurchHint:
+      "Kirkeskat kan trækkes fra, og loven har allerede indregnet det i den faste sats: {rate} i stedet for 25\u00a0%.",
     disclaimerTitle: "Ikke juridisk bindende.",
     disclaimer:
       "Alle tal samt skatte- og bidragsberegninger er grove skøn uden nogen garanti for korrekthed eller fuldstændighed og udgør ikke skattemæssig, juridisk eller økonomisk rådgivning. WorkTime er blot et legende visualiseringsværktøj. Alle data bliver i denne browser.",
     // durations
     unitMinutes: "min",
-    unitSeconds: "sek.",
+    unitSeconds: "s",
 
     // breakdown basis
     chartBasis: "Diagramgrundlag",
     chartGross: "Brutto",
     chartNet: "Netto",
     chartNetHint:
-      "Nettovisning: skat & sociale bidrag er udeladt; tiderne er baseret på din nettoløn.",
+      "Nettovisning: skat & sociale bidrag er udeladt; tiderne er baseret på din nettoindkomst.",
 
     // chart export
     exportChart: "Eksportér diagram",
@@ -250,7 +311,7 @@ export const da: LocaleData = {
     shareLink: "Del",
     shareTitle: "Del som link",
     shareDescription:
-      "Linket indeholder alle dine tal. Alle, du sender det til, kan se dem. Dataene står efter # i linket og sendes aldrig til en server.",
+      "Linket indeholder alt, hvad du har indtastet, også dine personlige skatteoplysninger. Alle, der har linket, kan se det. Dataene står efter # i linket; browsere sender ikke den del til serveren.",
     shareCopy: "Kopiér link",
     shareCopied: "Link kopieret",
     shareCopyFailed: "Kunne ikke kopiere. Markér linket, og kopiér det manuelt.",
@@ -278,7 +339,7 @@ export const da: LocaleData = {
     privacyLocal:
       "WorkTime kører helt i din browser. Dine tal gemmes kun i denne browsers lokale lager og sendes aldrig til en server. Ingen cookies, ingen sporing, ingen analyse og ingen eksterne ressourcer: alle skrifttyper og al kode leveres med appen.",
     privacyShare:
-      "Delingslinks indeholder dine tal efter linkets #. Browsere sender ikke den del til serveren, men alle, der modtager linket, kan læse tallene.",
+      "Delingslinks indeholder efter # i linket alt, hvad du har indtastet, også dine personlige skatteoplysninger. Browsere sender ikke den del til serveren, men alle, der modtager linket, kan læse dataene.",
     privacyServer:
       "Webserveren, der leverer appen, kan som led i normal drift logge tekniske adgangsdata (fx IP-adresse, tidspunkt og hentet fil). Det afhænger af, hvem der hoster appen.",
     privacyMachineTranslated: "Maskinoversat. Den engelske version er gældende.",
@@ -337,7 +398,7 @@ export const da: LocaleData = {
     "DE-SH": "Slesvig-Holsten",
     "DE-TH": "Thüringen",
     AT: "Østrig",
-    CH: "Schweiz (generelt)",
+    CH: "Schweiz (fælles)",
     US: "USA (føderalt)",
   },
   samples: {

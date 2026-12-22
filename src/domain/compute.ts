@@ -10,6 +10,7 @@ import { holidaysFor, type Holiday } from "./holidays";
 import {
   TAX_COMPONENTS,
   computeGermanTax,
+  minijobContributions,
   type GermanTaxResult,
   type TaxComponent,
 } from "./germanTax";
@@ -17,6 +18,8 @@ import {
   SLICE_GROUPS,
   initialGermanTax,
   type AppState,
+  type Earning,
+  type EarningType,
   type Frequency,
   type OneOffItem,
   type SliceGroup,
@@ -126,8 +129,17 @@ export function computeTime(state: AppState): TimeFigures {
 export const PAY_PERIODS = ["year", "month", "week", "day", "hour", "minute", "second"] as const;
 export type PayPeriod = (typeof PAY_PERIODS)[number];
 
-/** How many of `period` fit into one year (calendar periods for year/month/week, work time otherwise). */
-export function periodsPerYear(period: PayPeriod | Timeframe, time: TimeFigures): number {
+/**
+ * How many of `period` fit into one year: calendar periods for year/month/week,
+ * work time otherwise, or the whole calendar for `passive` income.
+ */
+export function periodsPerYear(
+  period: PayPeriod | Timeframe,
+  time: TimeFigures,
+  passive = false,
+): number {
+  const days = passive ? time.daysInYear : time.workDaysPerYear.value;
+  const hours = passive ? time.daysInYear * 24 : time.workHoursPerYear;
   switch (period) {
     case "year":
       return 1;
@@ -136,35 +148,154 @@ export function periodsPerYear(period: PayPeriod | Timeframe, time: TimeFigures)
     case "week":
       return time.daysInYear / 7;
     case "day":
-      return time.workDaysPerYear.value;
+      return days;
     case "hour":
-      return time.workHoursPerYear;
+      return hours;
     case "minute":
-      return time.workHoursPerYear * 60;
+      return hours * 60;
     case "second":
-      return time.workHoursPerYear * 3600;
+      return hours * 3600;
   }
 }
 
-/** Everything earned in the year, always including the bonus: the basis of taxes and chart. */
-export function yearlyEarnings(state: AppState): number {
-  return state.money.yearlyGross + state.money.bonus;
+/* -------------------------------------------------------------- earnings */
+
+/** Only jobs have a bonus; other types keep a stored one without counting it. */
+export const hasBonus = (e: Earning): boolean => e.type === "job";
+
+/** Earned by the calendar (365 days, 24 hours), not by the work week. */
+export const isPassive = (e: Earning): boolean =>
+  e.type === "capital" || e.type === "other" || e.type === "taxFree";
+
+/** Taxed at the personal rate, so tax-deductible expenses lower its taxes. */
+const isDeductionBasis = (e: Earning): boolean =>
+  e.type === "job" || e.type === "selfEmployed" || e.type === "other";
+
+/**
+ * Whether a mini-job is charged like a normal job: next to a job, only the first
+ * mini-job stays exempt, the others are added to the job (§8 Abs. 2 SGB IV).
+ */
+export function isChargedMinijob(state: AppState, e: Earning): boolean {
+  return (
+    e.type === "minijob" &&
+    state.earnings.some((x) => x.type === "job") &&
+    state.earnings.find((x) => x.type === "minijob")?.id !== e.id
+  );
 }
 
-/** German taxes & social security for a yearly gross (defaults if not configured yet). */
-export function germanTaxFor(state: AppState, time: TimeFigures, gross: number): GermanTaxResult {
+/**
+ * Monthly pay that the mini-job limit applies to: next to a job that of the one
+ * exempt mini-job, otherwise that of all mini-jobs together.
+ */
+export function minijobMonthlyPay(state: AppState): number {
+  return (
+    state.earnings
+      .filter((e) => e.type === "minijob" && !isChargedMinijob(state, e))
+      .reduce((acc, e) => acc + earningGross(e), 0) / 12
+  );
+}
+
+/** Part of the German income tax assessment (exempt mini-jobs are taxed by the employer). */
+const isAssessed = (state: AppState, e: Earning): boolean =>
+  isDeductionBasis(e) || e.type === "capital" || isChargedMinijob(state, e);
+
+/** Whether the German calculation with its personal data is in use. */
+export function usesGermanAssessment(state: AppState): boolean {
+  return state.taxAuto && state.earnings.some((e) => isAssessed(state, e));
+}
+
+/** Yearly gross of one source, always including the bonus: the basis of taxes and chart. */
+export function earningGross(e: Earning): number {
+  return e.yearlyGross + (hasBonus(e) ? e.bonus : 0);
+}
+
+/** Everything earned in the year, from all sources. */
+export function yearlyEarnings(state: AppState): number {
+  return state.earnings.reduce((acc, e) => acc + earningGross(e), 0);
+}
+
+/* ------------------------------------------------- taxes: German system */
+
+interface GermanSource {
+  earning: Earning;
+  gross: number;
+}
+
+/** Jobs come first, then mini-jobs, other income at the personal rate and investment income. */
+const ASSESSMENT_RANK: Partial<Record<EarningType, number>> = { job: 0, minijob: 1, capital: 3 };
+const assessmentRank = (e: Earning) => ASSESSMENT_RANK[e.type] ?? 2;
+
+/** The jointly assessed sources in the order in which they are taxed. */
+function assessedSources(state: AppState): GermanSource[] {
+  return state.earnings
+    .filter((e) => isAssessed(state, e))
+    .toSorted((a, b) => assessmentRank(a) - assessmentRank(b))
+    .map((earning) => ({ earning, gross: earningGross(earning) }));
+}
+
+function assess(
+  state: AppState,
+  time: TimeFigures,
+  sources: readonly GermanSource[],
+): GermanTaxResult {
   const { year } = state.settings;
+  const of = (...types: EarningType[]) => sources.filter((s) => types.includes(s.earning.type));
+  const sum = (list: GermanSource[]) => list.reduce((acc, s) => acc + s.gross, 0);
+  const jobs = of("job");
+  // Only charged mini-jobs are among the sources.
+  const minijobs = of("minijob");
   return computeGermanTax({
-    gross,
+    gross: sum(jobs) + sum(minijobs),
+    minijobGross: sum(minijobs),
+    employed: jobs.length > 0,
+    commuteKms: [...jobs, ...minijobs].map((j) => j.earning.commuteKm),
+    otherIncome: sum(of("selfEmployed", "other")),
+    capital: of("capital").map((c) => ({ yearly: c.gross, equityFund: c.earning.equityFund })),
     year,
     workDays: time.workDaysPerYear.value,
-    settings: state.money.germanTax ?? initialGermanTax(state),
+    settings: state.germanTax ?? initialGermanTax(state),
     deductions: state.expenses.deductible.map((d) => ({
       category: d.category,
       yearly: yearlyFromFrequency(d.amount, d.frequency, year),
     })),
   });
 }
+
+/** The joint German assessment of all sources, whether or not it is switched on. */
+export function germanAssessment(state: AppState, time: TimeFigures): GermanTaxResult {
+  return assess(state, time, assessedSources(state));
+}
+
+/** How many sources that assessment covers. */
+export function assessedCount(state: AppState): number {
+  return assessedSources(state).length;
+}
+
+/**
+ * German taxes & social security of one source with a yearly `gross`. The first
+ * job is taxed as if it were alone; every further source bears what it adds on
+ * top. So another income never changes the main job's figures, and all shares
+ * together are exactly the joint assessment.
+ */
+export function germanTaxesOf(
+  state: AppState,
+  time: TimeFigures,
+  e: Earning,
+  gross = earningGross(e),
+): number {
+  if (e.type === "taxFree") return 0;
+  if (e.type === "minijob" && !isChargedMinijob(state, e))
+    return minijobContributions(gross, state.settings.year, e.pensionExempt).pension;
+  const sources = assessedSources(state);
+  const before = sources.slice(
+    0,
+    sources.findIndex((s) => s.earning.id === e.id),
+  );
+  const base = before.length > 0 ? assess(state, time, before).total : 0;
+  return assess(state, time, [...before, { earning: e, gross }]).total - base;
+}
+
+/* -------------------------------------------------- taxes: manual figure */
 
 /** Tax-deductible expenses per year. */
 export function yearlyDeductible(state: AppState): number {
@@ -176,48 +307,108 @@ export function yearlyDeductible(state: AppState): number {
 }
 
 /**
+ * How tax-deductible expenses lower the taxes: in the German calculation, off the
+ * basis of a manual rate, or not at all (fixed amount / no such earnings: null).
+ */
+export function deductionMode(state: AppState): "auto" | "percent" | "amount" | null {
+  const list = state.earnings.filter(isDeductionBasis);
+  if (list.length > 0 && state.taxAuto) return "auto";
+  if (list.some((e) => e.taxUnit === "percent")) return "percent";
+  return list.length > 0 ? "amount" : null;
+}
+
+/**
+ * Tax-deductible expenses left for the manual rate of `e`: each counts once, for
+ * the first source at the personal rate, and what exceeds it goes to the next.
+ */
+export function manualDeduction(state: AppState, e: Earning): number {
+  if (!isDeductionBasis(e) || deductionMode(state) !== "percent") return 0;
+  let left = yearlyDeductible(state);
+  for (const x of state.earnings) {
+    if (x.id === e.id) break;
+    if (isDeductionBasis(x) && x.taxUnit === "percent") left -= earningGross(x);
+  }
+  return Math.max(0, left);
+}
+
+/**
  * What a manual tax rate applies to: gross minus tax-deductible expenses. A
  * rough stand-in for a tax system (the rate usually includes social security,
  * which deductions do not actually reduce).
  */
-export function manualTaxBase(state: AppState, basis = yearlyEarnings(state)): number {
-  return Math.max(0, basis - yearlyDeductible(state));
+function manualTaxBase(state: AppState, e: Earning, basis: number): number {
+  return Math.max(0, basis - manualDeduction(state, e));
 }
 
-/** The manual rate in % that results in `taxes` for `basis` (inverse of the % mode). */
-export function rateForTaxes(state: AppState, taxes: number, basis = yearlyEarnings(state)) {
-  const base = manualTaxBase(state, basis);
-  return base > 0 ? Math.min(100, (taxes / base) * 100) : 0;
+/** The manual rate in % that results in `taxes` (inverse of the % mode). */
+export function rateForTaxes(state: AppState, e: Earning, taxes: number): number {
+  const base = manualTaxBase(state, e, earningGross(e));
+  return base > 0 ? Math.min(100, Math.max(0, (taxes / base) * 100)) : 0;
 }
 
-/** Yearly taxes & social security for a gross basis, according to the tax mode. */
-export function yearlyTaxes(
+/** Yearly taxes & social security of one source for a gross basis, by its tax mode. */
+export function earningTaxes(
   state: AppState,
   time: TimeFigures,
-  basis = yearlyEarnings(state),
+  e: Earning,
+  basis = earningGross(e),
 ): number {
-  const m = state.money;
-  if (m.taxAuto) return germanTaxFor(state, time, basis).total;
+  if (e.type === "taxFree") return 0;
+  if (state.taxAuto) return germanTaxesOf(state, time, e, basis);
   // A fixed amount stays fixed; a rate applies to the gross minus deductions.
-  return m.taxUnit === "percent" ? (manualTaxBase(state, basis) * m.taxRate) / 100 : m.taxAmount;
+  return e.taxUnit === "percent" ? (manualTaxBase(state, e, basis) * e.taxRate) / 100 : e.taxAmount;
 }
 
+/**
+ * Switches the German calculation on or off for all earnings together. Switching it
+ * off keeps the calculated figures as the manual ones, so nothing jumps.
+ */
+export function setTaxAuto(state: AppState, on: boolean): void {
+  if (on === state.taxAuto) return;
+  if (on) {
+    state.germanTax ??= initialGermanTax(state);
+    state.taxAuto = true;
+    return;
+  }
+  const time = computeTime(state);
+  const taxes = state.earnings.map((e) => earningTaxes(state, time, e));
+  state.taxAuto = false;
+  state.earnings.forEach((e, i) => {
+    if (earningGross(e) <= 0) return; // no figure to keep
+    e.taxAmount = Math.max(0, taxes[i]);
+    e.taxRate = rateForTaxes(state, e, taxes[i]);
+  });
+}
+
+/** Yearly taxes & social security of all sources. */
+export function yearlyTaxes(state: AppState, time: TimeFigures): number {
+  return state.earnings.reduce((acc, e) => acc + earningTaxes(state, time, e), 0);
+}
+
+/* ------------------------------------------------------------ pay figures */
+
+const displayedBonus = (e: Earning) => (hasBonus(e) && e.withBonus ? e.bonus : 0);
+
 /** Yearly amount as currently displayed (gross or net, with or without bonus). */
-export function yearlyDisplayed(state: AppState, time: TimeFigures): number {
-  const m = state.money;
-  const basis = m.yearlyGross + (m.withBonus ? m.bonus : 0);
-  return m.showNet ? basis - yearlyTaxes(state, time, basis) : basis;
+export function yearlyDisplayed(state: AppState, time: TimeFigures, e: Earning): number {
+  const basis = e.yearlyGross + displayedBonus(e);
+  return e.showNet ? basis - earningTaxes(state, time, e, basis) : basis;
 }
 
 /** Pay per period; NaN ("not available") when there is no work time to divide by. */
-export function payPer(period: PayPeriod, state: AppState, time: TimeFigures): number {
-  const n = periodsPerYear(period, time);
-  return n > 0 ? yearlyDisplayed(state, time) / n : Number.NaN;
+export function payPer(period: PayPeriod, state: AppState, time: TimeFigures, e: Earning): number {
+  const n = periodsPerYear(period, time, isPassive(e));
+  return n > 0 ? yearlyDisplayed(state, time, e) / n : Number.NaN;
 }
 
 /** Gross basis whose net (basis − taxes) equals `net`, by bisection; net grows with gross. */
-function grossForNet(net: number, state: AppState, time: TimeFigures): number | undefined {
-  const netOf = (b: number) => b - yearlyTaxes(state, time, b);
+function grossForNet(
+  net: number,
+  state: AppState,
+  time: TimeFigures,
+  e: Earning,
+): number | undefined {
+  const netOf = (b: number) => b - earningTaxes(state, time, e, b);
   if (netOf(0) >= net) return 0;
   let hi = Math.max(1, net * 2);
   for (let i = 0; i < 60 && netOf(hi) < net; i++) hi *= 2;
@@ -232,7 +423,7 @@ function grossForNet(net: number, state: AppState, time: TimeFigures): number | 
 }
 
 /**
- * Inverse of payPer: the base yearly gross salary that makes `payPer(period)`
+ * Inverse of payPer: the yearly gross (without bonus) that makes `payPer(period)`
  * equal `value` under the current toggles. Returns undefined if not solvable.
  */
 export function yearlyGrossFor(
@@ -240,26 +431,26 @@ export function yearlyGrossFor(
   value: number,
   state: AppState,
   time: TimeFigures,
+  e: Earning,
 ): number | undefined {
-  const n = periodsPerYear(period, time);
+  const n = periodsPerYear(period, time, isPassive(e));
   if (n <= 0) return undefined;
-  const m = state.money;
   const displayed = value * n;
   let total: number | undefined;
-  if (!m.showNet) total = displayed;
-  else if (m.taxAuto) total = grossForNet(displayed, state, time);
-  else if (m.taxUnit === "percent") {
+  if (!e.showNet || e.type === "taxFree") total = displayed;
+  else if (state.taxAuto) total = grossForNet(displayed, state, time, e);
+  else if (e.taxUnit === "percent") {
     // net = total − r·(total − D)  ⇒  total = (net − r·D) / (1 − r); no tax below D.
-    const r = m.taxRate / 100;
-    const deductible = yearlyDeductible(state);
+    const r = e.taxRate / 100;
+    const deductible = manualDeduction(state, e);
     if (r >= 1) total = undefined;
     else {
       total = (displayed - r * deductible) / (1 - r);
       if (total < deductible) total = displayed;
     }
-  } else total = displayed + m.taxAmount;
+  } else total = displayed + e.taxAmount;
   if (total === undefined) return undefined;
-  return Math.max(0, total - (m.withBonus ? m.bonus : 0));
+  return Math.max(0, total - displayedBonus(e));
 }
 
 /* -------------------------------------------------------------- expenses */
@@ -305,6 +496,8 @@ export interface Slice {
   name?: string;
   /** Tax component of a taxes child (German calculation only). */
   component?: TaxComponent;
+  /** Id of the earnings a taxes child belongs to (manual tax figures). */
+  earning?: string;
   /** Yearly amount. */
   yearly: number;
   /** Share of the breakdown's basis. */
@@ -322,6 +515,15 @@ export interface GroupTotal {
   children: Slice[];
 }
 
+/** One source of income: gross, or net of its own taxes when the chart basis is "net". */
+export interface IncomeSlice {
+  /** Id of the earnings. */
+  id: string;
+  yearly: number;
+  share: number;
+  cumulativeEnd: number;
+}
+
 export interface Breakdown {
   /**
    * The 100 % of the chart: all earnings of the year (incl. bonus), or the net pay
@@ -329,9 +531,11 @@ export interface Breakdown {
    */
   basis: number;
   net: number;
+  /** The sources of income that make up the basis, in display order. */
+  income: IncomeSlice[];
   /** Groups in display order (custom order or sorted by share). */
   groups: GroupTotal[];
-  /** Amount by which taxes + expenses exceed the gross salary (0 if none). */
+  /** Amount by which taxes + expenses exceed the earnings (0 if none). */
   deficit: number;
 }
 
@@ -352,26 +556,50 @@ export function normalizeGroupOrder(order: readonly string[]): SliceGroup[] {
   return result;
 }
 
+/**
+ * The parts of the taxes: the components of the German calculation, plus one row
+ * per source with a manual figure. A single manual figure has no parts.
+ */
+function taxRows(
+  state: AppState,
+  time: TimeFigures,
+  taxesOf: ReadonlyMap<string, number>,
+): Omit<Slice, "share" | "cumulativeEnd">[] {
+  const amounts = usesGermanAssessment(state)
+    ? { ...germanAssessment(state, time).amounts }
+    : undefined;
+  const minijobs = state.earnings.filter((e) => state.taxAuto && e.type === "minijob");
+  const pension = minijobs.reduce((acc, e) => acc + (taxesOf.get(e.id) ?? 0), 0);
+  const components = TAX_COMPONENTS.map((component) => ({
+    id: `tax:${component}`,
+    group: "taxes" as const,
+    component,
+    yearly: (amounts?.[component] ?? 0) + (component === "pension" ? pension : 0),
+  })).filter((r) => r.yearly > 0);
+  const manual = state.earnings
+    .filter((e) => !state.taxAuto && (taxesOf.get(e.id) ?? 0) > 0)
+    .map((e) => ({
+      id: `tax:${e.id}`,
+      group: "taxes" as const,
+      earning: e.id,
+      yearly: taxesOf.get(e.id) ?? 0,
+    }));
+  return components.length === 0 && state.earnings.length === 1 ? [] : [...components, ...manual];
+}
+
 export function computeBreakdown(state: AppState, time: TimeFigures): Breakdown {
   const { year } = state.settings;
   const { sort } = state.view;
   const gross = yearlyEarnings(state);
-  const german = state.money.taxAuto ? germanTaxFor(state, time, gross) : null;
-  const taxes = german ? german.total : yearlyTaxes(state, time, gross);
+  const taxesOf = new Map(state.earnings.map((e) => [e.id, earningTaxes(state, time, e)]));
+  const taxes = yearlyTaxes(state, time);
   const net = gross - taxes;
   // Net view: taxes leave the chart and the net pay becomes the full circle.
   const netView = state.view.chartBasis === "net";
   const basis = netView ? Math.max(0, net) : gross;
 
   const rows: Record<SliceGroup, Omit<Slice, "share" | "cumulativeEnd">[]> = {
-    taxes: german
-      ? TAX_COMPONENTS.filter((c) => german.amounts[c] > 0).map((component) => ({
-          id: `tax:${component}`,
-          group: "taxes",
-          component,
-          yearly: german.amounts[component],
-        }))
-      : [],
+    taxes: taxRows(state, time, taxesOf),
     recurring: state.expenses.recurring.map((e) => ({
       id: e.id,
       group: "recurring",
@@ -438,5 +666,19 @@ export function computeBreakdown(state: AppState, time: TimeFigures): Breakdown 
     return { group, yearly, share: share(yearly), cumulativeEnd: cumulative, children };
   });
 
-  return { basis, net, groups, deficit: Math.max(0, spent - basis) };
+  const sources = bySort(
+    state.earnings.map((e) => ({
+      id: e.id,
+      yearly: netView ? Math.max(0, earningGross(e) - (taxesOf.get(e.id) ?? 0)) : earningGross(e),
+    })),
+  );
+  const incomeTotal = sum(sources);
+  let incomeEnd = 0;
+  const income = sources.map((s) => {
+    const part = incomeTotal > 0 ? s.yearly / incomeTotal : 0;
+    incomeEnd += part;
+    return { ...s, share: part, cumulativeEnd: incomeEnd };
+  });
+
+  return { basis, net, income, groups, deficit: Math.max(0, spent - basis) };
 }

@@ -8,13 +8,14 @@
 import geistMonoUrl from "@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2?url";
 import geistUrl from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
 import { toHexColor } from "@/lib/color";
-import { SUNBURST_SIZE, roundedSector, type Sector } from "./Sunburst";
+import { INCOME_RING, SUNBURST_SIZE, roundedSector, type Sector } from "./Sunburst";
 
 export interface ExportRow {
   label: string;
   color: string;
   percent: string;
   money: string;
+  /** Empty for income, which is earned all along. */
   time: string;
   /** 0 = group, 1 = child item. */
   level: 0 | 1;
@@ -118,7 +119,7 @@ export function buildChartSvg(spec: ChartExportSpec): string {
             anchor: "end",
             mono: true,
           }) +
-          text(LEGEND_X + 18, top + 34, `${r.percent} · ${r.time}`, {
+          text(LEGEND_X + 18, top + 34, [r.percent, r.time].filter(Boolean).join(" · "), {
             size: 11.5,
             fill: theme.muted,
             mono: true,
@@ -154,7 +155,8 @@ export function buildChartSvg(spec: ChartExportSpec): string {
     text(PAD, 74, spec.subtitle, { size: 13, fill: theme.muted }),
     `<g transform="translate(${PAD} ${HEADER})">${sectors}</g>`,
     text(cx, cy + 4, spec.centerTop, {
-      size: 24,
+      // The income ring takes some of the room in the middle.
+      size: spec.sectors.some((s) => s.group === INCOME_RING) ? 20 : 24,
       fill: theme.foreground,
       weight: 600,
       anchor: "middle",

@@ -16,7 +16,7 @@ export const fr: LocaleData = {
     importNotJson: "Le fichier n'est pas un JSON valide.",
     importNotExport: "Le fichier n'est pas un export WorkTime.",
     importNewer:
-      "Le fichier provient d'une version plus récente de WorkTime. Mettez l'application à jour.",
+      "Le fichier provient d'une version plus récente de WorkTime. Mets l'application à jour.",
     storageCorrupt: "Les données enregistrées étaient illisibles et ont été réinitialisées.",
 
     // sections
@@ -24,7 +24,7 @@ export const fr: LocaleData = {
     time: "Temps",
     earnings: "Revenus",
     expenses: "Dépenses",
-    breakdown: "Où va ton salaire",
+    breakdown: "Où va ton argent",
 
     // settings
     currency: "Devise",
@@ -89,9 +89,9 @@ export const fr: LocaleData = {
     amount: "Montant",
     frequency: "Fréquence",
     weekly: "hebdomadaire",
-    monthly: "mensuel",
-    quarterly: "trimestriel",
-    yearly: "annuel",
+    monthly: "mensuelle",
+    quarterly: "trimestrielle",
+    yearly: "annuelle",
     spread: "Étaler",
     usageYears: "Années",
     purchased: "Acheté le",
@@ -110,7 +110,7 @@ export const fr: LocaleData = {
     day: "Jour",
     week: "Semaine",
     month: "Mois",
-    deficit: "Tes dépenses dépassent ton salaire de {amount} par an.",
+    deficit: "Tes dépenses dépassent tes revenus de {amount} par an.",
     inclBonus: "prime incluse",
     unitHours: "h",
     unitDays: "jours",
@@ -132,7 +132,7 @@ export const fr: LocaleData = {
     workWeek: "Semaine de travail",
     workWeekEdit: "Modifier la semaine de travail",
     workWeekDescription:
-      "Heures par jour de la semaine. Désactive un jour pour en faire un jour de repos\u00a0; les jours fériés ne comptent que les jours travaillés.",
+      "Heures par jour de la semaine. Désactive un jour pour en faire un jour de repos\u00a0; les jours fériés ne comptent que s'ils tombent un jour travaillé.",
     average: "moyenne",
     dayOff: "repos",
     perWeekTotal: "Total par semaine",
@@ -158,7 +158,7 @@ export const fr: LocaleData = {
       "Le système allemand fonctionne en euros\u00a0; les montants sont traités comme des EUR.",
     taxAutomatic: "Calculer automatiquement",
     taxEstimateNote:
-      "Estimation pour les seuls revenus salariaux, sans valeur de conseil fiscal. Les fiches de paie mensuelles peuvent différer (retenue à la source)\u00a0; l'imposition annuelle régularise la différence.",
+      "Simple estimation, sans valeur de conseil fiscal. Les fiches de paie mensuelles peuvent différer (retenue à la source)\u00a0; l'imposition annuelle régularise la différence.",
     personal: "Situation personnelle",
     federalState: "Land",
     federalStateHint: "Taux de l'impôt d'Église et règles régionales de sécurité sociale",
@@ -175,6 +175,9 @@ export const fr: LocaleData = {
     partnerIncomeHint: "Imposition commune (splitting)",
     birthYear: "Année de naissance",
     ageYears: "{age}\u00a0ans",
+    hasChildren: "J'ai des enfants",
+    hasChildrenHint:
+      "Quel que soit leur âge\u00a0: les parents paient moins pour l'assurance dépendance",
     children: "Enfants de moins de 25 ans",
     churchTax: "Impôt d'Église",
     disability: "Degré de handicap",
@@ -186,7 +189,7 @@ export const fr: LocaleData = {
     useAverage: "Moyenne",
     averageValue: "moyenne {value}",
     privatePremium: "Prime mensuelle (maladie + dépendance)",
-    employerSubsidy: "Participation de l'employeur {amount} / mois",
+    employerSubsidy: "Participation de l'employeur {amount}\u00a0/\u00a0mois",
     belowPrivateThreshold: "En dessous du seuil de revenu pour l'assurance privée ({amount}).",
     employeeRates: "Taux salariaux {year}",
     ceiling: "plafond {amount}",
@@ -194,12 +197,12 @@ export const fr: LocaleData = {
     commuteKm: "Trajet domicile-travail (aller simple)",
     commuteAllowance: "{days}\u00a0jours → {amount}",
     deductibleExpenses: "Dépenses déductibles (partagées avec la section Dépenses)",
-    noDeductions: "Aucune pour l'instant, p. ex. retraite privée, dons ou matériel de travail.",
+    noDeductions: "Aucune pour l'instant, p. ex. retraite Rürup, dons ou matériel de travail.",
     deductionNew: "Nouvelle déduction",
     category: "Catégorie",
-    catBasePension: "Retraite de base (Rürup)",
+    catBasePension: "Retraite Rürup (Basisrente)",
     catRiester: "Retraite Riester",
-    catInsurance: "Autres assurances (responsabilité civile, invalidité …)",
+    catInsurance: "Autres assurances (responsabilité civile, invalidité…)",
     catWorkExpenses: "Frais professionnels",
     catChildcare: "Garde d'enfants",
     catDonations: "Dons",
@@ -213,13 +216,28 @@ export const fr: LocaleData = {
     rowTotalIncome: "Revenu total",
     rowPensionDeduction: "Cotisations retraite",
     rowHealthDeduction: "Maladie, dépendance et autres assurances",
-    rowOtherSpecial: "Autres dépenses spéciales",
+    rowOtherSpecial: "Autres dépenses spéciales (au moins le forfait)",
     rowExtraordinary: "Charges exceptionnelles et handicap",
     rowTaxable: "Revenu imposable",
     rowTaxableJoint: "Revenu imposable (commun)",
     rowChildAllowance: "Abattement pour enfants appliqué",
     rowTotal: "Total",
     rowNet: "Net",
+    showDetails: "Détails",
+    infoAboveCap: "Au-delà du plafond",
+    infoPensionNote:
+      "Au plus {amount} par an sont pris en compte, cotisations de l'employeur comprises.",
+    infoSickPay: "Part pour les indemnités maladie (4\u00a0%)",
+    infoOtherInsurance: "Chômage et autres assurances",
+    infoHealthNote:
+      "La couverture de base des assurances maladie et dépendance compte toujours en totalité. L'assurance chômage et les autres assurances ne comptent que jusqu'à ce que le total atteigne {amount} par an.",
+    infoCommute: "Forfait kilométrique",
+    infoOtherWork: "Autres frais professionnels",
+    infoWorkNote:
+      "Avec un emploi, au moins le forfait de {amount} est toujours déduit (§\u00a09a EStG). Des frais réels plus élevés, comme les trajets ou le matériel de travail, le remplacent.",
+    infoLumpSum: "Forfait",
+    infoSpecialNote:
+      "Au moins le forfait de {amount} est toujours déduit (§\u00a010c EStG). Des dépenses réelles plus élevées, comme l'impôt d'Église ou les dons, le remplacent.",
     ofGross: "{percent} du brut",
     taxIncome: "Impôt sur le revenu",
     taxSoli: "Surtaxe de solidarité",
@@ -228,6 +246,52 @@ export const fr: LocaleData = {
     taxCare: "Assurance dépendance",
     taxPension: "Assurance retraite",
     taxUnemployment: "Assurance chômage",
+
+    // several earnings
+    earningType: "Type de revenu",
+    typeJob: "Emploi",
+    typeMinijob: "Mini-job (Allemagne)",
+    typeSelfEmployed: "Activité indépendante",
+    typeCapital: "Revenus du capital",
+    typeOther: "Loyers et autres revenus",
+    typeTaxFree: "Revenu non imposable",
+    addEarnings: "Ajouter un revenu",
+    removeEarnings: "Supprimer le revenu",
+    removeEarningsTitle: "Supprimer «\u00a0{name}\u00a0»\u00a0?",
+    removeEarningsConfirm:
+      "Ce revenu et ses réglages fiscaux seront supprimés. Tout le reste est conservé.",
+    grossPerYear: "Brut par an",
+    perCalendarDay: "Par jour",
+    aroundTheClock: "{days}\u00a0jours, 24\u00a0h",
+    personalShared: "valable pour tous tes revenus",
+    socialNotCovered:
+      "Indique ton bénéfice, c'est-à-dire après déduction des frais professionnels ou immobiliers. Seuls les impôts sont calculés pour ce type de revenu, pas les assurances maladie et retraite.",
+    minijobNote:
+      "L'employeur paie en général les prélèvements forfaitaires. Tu dois tout au plus une cotisation retraite.",
+    minijobCharged:
+      "À côté d'un emploi, un seul mini-job est exonéré\u00a0: le premier de ta liste. Celui-ci est imposé et soumis aux cotisations comme un emploi normal, mais sans assurance chômage.",
+    minijobExempt: "Exempté de l'assurance retraite",
+    minijobExemptHint: "Sur demande auprès de l'employeur",
+    minijobLimit: "Plafond mensuel ({year})",
+    minijobOverLimit:
+      "Tes mini-jobs dépassent le plafond de {amount} par mois. Choisis plutôt «\u00a0Emploi\u00a0».",
+    equityFund: "Fonds actions / ETF actions",
+    equityFundHint: "30\u00a0% des gains sont exonérés",
+    rowCapital: "Revenus du capital",
+    rowPartialExemption: "Part exonérée (fonds)",
+    rowSaverAllowance: "Abattement pour épargnants",
+    rowCapitalTaxable: "Revenus du capital imposables",
+    capitalFavourable:
+      "Imposés à ton taux personnel, plus avantageux que le taux forfaitaire de {rate}. Tu dois le demander dans ta déclaration d'impôts (Anlage KAP).",
+    rowOtherIncome: "Activité indépendante, loyers et autres",
+    rowOwnShare: "Impôts et cotisations pour «\u00a0{name}\u00a0»",
+    taxShareNote:
+      "Tous les revenus, sauf les mini-jobs exonérés et les revenus exonérés, sont imposés ensemble. Le premier emploi est imposé comme s'il était ton seul revenu\u00a0; chaque revenu supplémentaire supporte l'impôt qu'il ajoute.",
+    taxCapital: "Impôt sur les revenus du capital",
+    rowFlatTax: "Impôt forfaitaire",
+    rowEffectiveRate: "Taux effectif",
+    capitalChurchHint:
+      "L'impôt d'Église est déductible\u00a0; le taux forfaitaire fixé par la loi en tient déjà compte\u00a0: {rate} au lieu de 25\u00a0%.",
     disclaimerTitle: "Sans valeur juridique.",
     disclaimer:
       "Tous les chiffres et calculs d'impôts et de cotisations sociales sont des estimations approximatives, sans aucune garantie d'exactitude ni d'exhaustivité, et ne constituent pas un conseil fiscal, juridique ou financier. WorkTime n'est qu'un outil de visualisation ludique. Toutes les données restent dans ce navigateur.",
@@ -240,7 +304,7 @@ export const fr: LocaleData = {
     chartGross: "Brut",
     chartNet: "Net",
     chartNetHint:
-      "Vue nette\u00a0: impôts et cotisations sociales masqués\u00a0; les durées se basent sur ton salaire net.",
+      "Vue nette\u00a0: impôts et cotisations sociales masqués\u00a0; les durées se basent sur ton revenu net.",
 
     // chart export
     exportChart: "Exporter le graphique",
@@ -254,7 +318,7 @@ export const fr: LocaleData = {
     shareLink: "Partager",
     shareTitle: "Partager par lien",
     shareDescription:
-      "Le lien contient tous tes chiffres. Toute personne à qui tu l'envoies peut les voir. Les données se trouvent après le # du lien et ne sont jamais envoyées à un serveur.",
+      "Le lien contient tout ce que tu as saisi, y compris tes données fiscales personnelles. Toute personne qui a le lien peut le voir. Les données se trouvent après le # du lien\u00a0; les navigateurs n'envoient pas cette partie au serveur.",
     shareCopy: "Copier le lien",
     shareCopied: "Lien copié",
     shareCopyFailed: "Copie impossible. Sélectionne le lien et copie-le manuellement.",
@@ -274,7 +338,7 @@ export const fr: LocaleData = {
     installAndroid: "Android\u00a0: menu du navigateur → Installer ou Ajouter à l'écran d'accueil",
     installMac: "Safari sur Mac\u00a0: Fichier → Ajouter au Dock",
     installFirefox:
-      "Firefox sur ordinateur\u00a0: l'icône d'application web dans la barre d'adresse. Elle n'existe pas sur tous les systèmes\u00a0; sinon, utilisez un autre navigateur.",
+      "Firefox sur ordinateur\u00a0: l'icône d'application web dans la barre d'adresse. Elle n'existe pas sur tous les systèmes\u00a0; sinon, utilise un autre navigateur.",
     installHttps:
       "Cette page n'a pas été ouverte en HTTPS. Sans HTTPS, l'application ne peut pas être installée correctement ni fonctionner hors ligne.",
     legalNotices: "Licences et confidentialité",
@@ -282,7 +346,7 @@ export const fr: LocaleData = {
     privacyLocal:
       "WorkTime fonctionne entièrement dans ton navigateur. Tes chiffres sont enregistrés uniquement dans le stockage local de ce navigateur et ne sont jamais envoyés à un serveur. Aucun cookie, aucun suivi, aucune statistique et aucune ressource externe\u00a0: polices et code sont fournis avec l'application.",
     privacyShare:
-      "Les liens de partage contiennent tes chiffres après le # du lien. Les navigateurs n'envoient pas cette partie au serveur, mais toute personne qui reçoit le lien peut lire les chiffres.",
+      "Les liens de partage contiennent, après le # du lien, tout ce que tu as saisi, y compris tes données fiscales personnelles. Les navigateurs n'envoient pas cette partie au serveur, mais toute personne qui reçoit le lien peut lire les données.",
     privacyServer:
       "Le serveur web qui fournit l'application peut enregistrer des données techniques d'accès (adresse IP, heure, fichier demandé) dans le cadre de son fonctionnement normal. Cela relève de la personne qui héberge l'application.",
     privacyMachineTranslated: "Traduction automatique. Seule la version anglaise fait foi.",

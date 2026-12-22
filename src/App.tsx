@@ -24,7 +24,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { InstallButton } from "@/components/InstallButton";
 import { BreakdownSection } from "@/components/sections/BreakdownSection";
 import { ExpensesSection } from "@/components/sections/ExpensesSection";
-import { EarningsSection } from "@/components/sections/EarningsSection";
+import { EarningsSections } from "@/components/sections/EarningsSection";
 import { SettingsSection } from "@/components/sections/SettingsSection";
 import { TimeSection } from "@/components/sections/TimeSection";
 import {
@@ -255,7 +255,7 @@ function Shell({ corrupt }: { corrupt: boolean }) {
         <main className="flex min-w-0 flex-col gap-10">
           <SettingsSection />
           <TimeSection />
-          <EarningsSection />
+          <EarningsSections />
           <ExpensesSection />
         </main>
         <aside className="xl:sticky xl:top-6">

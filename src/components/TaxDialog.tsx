@@ -18,14 +18,29 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { germanTaxFor, rateForTaxes, yearlyEarnings } from "@/domain/compute";
-import { TAX_COMPONENTS, churchTaxRate } from "@/domain/germanTax";
+import {
+  assessedCount,
+  earningGross,
+  germanAssessment,
+  germanTaxesOf,
+  isChargedMinijob,
+  minijobMonthlyPay,
+  setTaxAuto,
+} from "@/domain/compute";
+import {
+  TAX_COMPONENTS,
+  churchTaxRate,
+  commuteAllowance,
+  minijobContributions,
+} from "@/domain/germanTax";
 import {
   DISABILITY_DEGREES,
   FILING_STATUSES,
   GERMAN_STATES,
   HEALTH_INSURANCES,
   initialGermanTax,
+  type AppState,
+  type Earning,
   type FilingStatus,
   type GermanTaxSettings,
   type HealthInsurance,
@@ -36,8 +51,10 @@ import { NBSP, formatMoney, formatNumber, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/state/store";
 import { DeductibleTable, DeductibleTaxNote, addDeductible } from "./DeductibleTable";
+import { InfoPopover } from "./InfoPopover";
 import { NumberField } from "./NumberField";
 import { RegionMismatchAlert } from "./RegionMismatchAlert";
+import { earningName } from "./earningLabels";
 import { TAX_COMPONENT_LABEL } from "./taxLabels";
 
 const FILING_LABEL: Record<FilingStatus, MessageKey> = {
@@ -62,10 +79,12 @@ const HEALTH_LABEL: Record<HealthInsurance, MessageKey> = {
 
 function Panel({
   title,
+  hint,
   children,
   className,
 }: {
   title: string;
+  hint?: string;
   children: ReactNode;
   className?: string;
 }) {
@@ -78,6 +97,7 @@ function Panel({
     >
       <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
         {title}
+        {hint && <span className="font-normal tracking-normal normal-case"> · {hint}</span>}
       </h3>
       {children}
     </section>
@@ -115,12 +135,16 @@ function Row({
   value,
   strong = false,
   sign,
+  info,
 }: {
   label: string;
   value: string;
   strong?: boolean;
-  sign?: "−" | "=";
+  sign?: "+" | "−" | "=";
+  /** Explanation behind an info icon. */
+  info?: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <div
       className={cn(
@@ -131,17 +155,51 @@ function Row({
       <span className={cn(!strong && "text-muted-foreground")}>
         {sign && <span className="inline-block w-4 font-mono">{sign}</span>}
         {label}
+        {info && <InfoPopover label={`${t("showDetails")}: ${label}`}>{info}</InfoPopover>}
       </span>
       <span className="font-mono whitespace-nowrap tabular-nums">{value}</span>
     </div>
   );
 }
 
+/** The parts a figure is made of (zero ones left out), with the rule behind it. */
+function PartsInfo({
+  parts,
+  note,
+  money,
+}: {
+  /** Label and amount; negative amounts are subtracted. */
+  parts: [label: string, amount: number][];
+  note: string;
+  money: (v: number) => string;
+}) {
+  const shown = parts.filter(([, amount]) => Math.abs(amount) >= 0.5);
+  return (
+    <>
+      {shown.map(([label, amount], i) => (
+        <Row
+          key={label}
+          sign={amount < 0 ? "−" : i > 0 ? "+" : undefined}
+          label={label}
+          value={money(Math.abs(amount))}
+        />
+      ))}
+      {/* Without any parts there is nothing to separate the rule from. */}
+      <p className={cn("text-muted-foreground", shown.length > 0 && "mt-1.5 border-t pt-1.5")}>
+        {note}
+      </p>
+    </>
+  );
+}
+
+/** Tax settings of one source of income; what they offer depends on its type. */
 export function TaxDialog({
+  earning,
   open,
   onOpenChange,
   accent,
 }: {
+  earning: Earning;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   accent: string;
@@ -149,32 +207,41 @@ export function TaxDialog({
   const { state, time, update } = useStore();
   const { t, locale, regionName } = useI18n();
   const { year, currency } = state.settings;
-  const m = state.money;
-  const g = m.germanTax ?? initialGermanTax(state);
-  const gross = yearlyEarnings(state);
-  const result = germanTaxFor(state, time, gross);
+  const g = state.germanTax ?? initialGermanTax(state);
+  // Taxes depend on the whole income, so all sources are assessed together.
+  const result = germanAssessment(state, time);
+  const { parts } = result;
+  const ownTaxes = germanTaxesOf(state, time, earning);
+  const joint = assessedCount(state) > 1;
+  const gross = result.wages + result.otherIncome + result.capital.gross;
   const social = result.params.social;
-  const auto = m.taxAuto;
+  const auto = state.taxAuto;
+  const chargedMinijob = isChargedMinijob(state, earning);
+  const isJob = earning.type === "job" || chargedMinijob;
+  const isCapital = earning.type === "capital";
+  const isMinijob = earning.type === "minijob" && !chargedMinijob;
+  const several = state.earnings.length > 1;
+  const name = earningName(earning, state, t);
+  const personalRate =
+    result.wages + result.otherIncome > 0 || result.capital.favourable || !isCapital;
 
   // Statutory figures are euros; the user's own amounts use the selected currency.
   const eur = (v: number) => formatMoney(v, "EUR", locale, 0);
   const money = (v: number) => formatMoney(v, currency, locale, 0);
   const pct = (v: number) => `${formatNumber(v, locale, 2, true, 0)}${NBSP}%`;
 
+  /** Share as a percentage with up to three decimals, so the parts add up visibly. */
+  const rate = (v: number) => `${formatNumber(v * 100, locale, 3, true, 0)}${NBSP}%`;
+
   const set = (fn: (g: GermanTaxSettings) => void) =>
     update((s) => {
-      fn((s.money.germanTax ??= initialGermanTax(s)));
+      fn((s.germanTax ??= initialGermanTax(s)));
     });
 
-  const setAuto = (on: boolean) =>
+  const edit = (fn: (e: Earning, s: AppState) => void) =>
     update((s) => {
-      s.money.germanTax ??= initialGermanTax(s);
-      s.money.taxAuto = on;
-      // Keep the calculated figure as the manual value when switching it off.
-      if (!on) {
-        s.money.taxAmount = result.total;
-        if (gross > 0) s.money.taxRate = rateForTaxes(state, result.total, gross);
-      }
+      const e = s.earnings.find((x) => x.id === earning.id);
+      if (e) fn(e, s);
     });
 
   const stateItems = Object.fromEntries(GERMAN_STATES.map((c) => [c, regionName(`DE-${c}`)]));
@@ -189,11 +256,14 @@ export function TaxDialog({
       <DialogContent
         closeIcon={<CheckIcon />}
         closeLabel={t("done")}
-        className="sm:max-w-4xl"
+        className={isMinijob ? "sm:max-w-xl" : "sm:max-w-4xl"}
         style={{ "--accent": accent } as CSSProperties}
       >
         <DialogHeader>
-          <DialogTitle>{t("taxDialogTitle")}</DialogTitle>
+          <DialogTitle>
+            {t("taxDialogTitle")}
+            {several && ` · ${name}`}
+          </DialogTitle>
           <DialogDescription>{t("taxDialogDescription", { year: String(year) })}</DialogDescription>
           {!result.exactYear && (
             <p className="text-xs text-prime-yellow">
@@ -206,384 +276,616 @@ export function TaxDialog({
         </DialogHeader>
 
         <Label className="flex w-fit items-center gap-2 text-sm">
-          <Switch checked={auto} onCheckedChange={(on: boolean) => setAuto(on)} />
+          <Switch
+            checked={auto}
+            onCheckedChange={(on: boolean) => update((s) => setTaxAuto(s, on))}
+          />
           {t("taxAutomatic")}
+          {several && (
+            <span className="font-normal text-muted-foreground">({t("personalShared")})</span>
+          )}
         </Label>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <Panel title={t("personal")}>
-            <Field label={t("federalState")} hint={t("federalStateHint")}>
-              <Select
-                items={stateItems}
-                value={g.state}
-                onValueChange={(v) => {
-                  if (v)
-                    set((x) => {
-                      x.state = v;
-                    });
-                }}
-              >
-                <SelectTrigger className="w-48" aria-label={t("federalState")}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {GERMAN_STATES.toSorted((a, b) =>
-                    stateItems[a].localeCompare(stateItems[b], locale),
-                  ).map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {stateItems[c]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <RegionMismatchAlert fix="taxState" />
-            <Field label={t("filing")}>
-              <Select
-                items={filingItems}
-                value={g.filing}
-                onValueChange={(v) => {
-                  if (v)
-                    set((x) => {
-                      x.filing = v;
-                      x.taxClass = DEFAULT_CLASS[v];
-                    });
-                }}
-              >
-                <SelectTrigger className="w-40" aria-label={t("filing")}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {FILING_STATUSES.map((f) => (
-                    <SelectItem key={f} value={f}>
-                      {t(FILING_LABEL[f])}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field label={t("taxClass")} hint={t("taxClassHint")}>
-              <Select
-                items={classItems}
-                value={String(g.taxClass)}
-                disabled={TAX_CLASSES[g.filing].length < 2}
-                onValueChange={(v) => {
-                  if (v)
-                    set((x) => {
-                      x.taxClass = Number(v);
-                    });
-                }}
-              >
-                <SelectTrigger className="w-40" aria-label={t("taxClass")}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {TAX_CLASSES[g.filing].map((c) => (
-                    <SelectItem key={c} value={String(c)}>
-                      {ROMAN[c]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            {g.filing === "married" && (
-              <Field label={t("partnerIncome")} hint={t("partnerIncomeHint")}>
+        {chargedMinijob && <p className="text-xs text-prime-yellow">{t("minijobCharged")}</p>}
+
+        {isMinijob ? (
+          <MinijobPanel earning={earning} edit={edit} />
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <Panel title={t("personal")} hint={several ? t("personalShared") : undefined}>
+              <Field label={t("federalState")} hint={t("federalStateHint")}>
+                <Select
+                  items={stateItems}
+                  value={g.state}
+                  onValueChange={(v) => {
+                    if (v)
+                      set((x) => {
+                        x.state = v;
+                      });
+                  }}
+                >
+                  <SelectTrigger className="w-48" aria-label={t("federalState")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {GERMAN_STATES.toSorted((a, b) =>
+                      stateItems[a].localeCompare(stateItems[b], locale),
+                    ).map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {stateItems[c]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <RegionMismatchAlert fix="taxState" />
+              <Field label={t("filing")}>
+                <Select
+                  items={filingItems}
+                  value={g.filing}
+                  onValueChange={(v) => {
+                    if (v)
+                      set((x) => {
+                        x.filing = v;
+                        x.taxClass = DEFAULT_CLASS[v];
+                      });
+                  }}
+                >
+                  <SelectTrigger className="w-40" aria-label={t("filing")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FILING_STATUSES.map((f) => (
+                      <SelectItem key={f} value={f}>
+                        {t(FILING_LABEL[f])}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field label={t("taxClass")} hint={t("taxClassHint")}>
+                <Select
+                  items={classItems}
+                  value={String(g.taxClass)}
+                  disabled={TAX_CLASSES[g.filing].length < 2}
+                  onValueChange={(v) => {
+                    if (v)
+                      set((x) => {
+                        x.taxClass = Number(v);
+                      });
+                  }}
+                >
+                  <SelectTrigger className="w-40" aria-label={t("taxClass")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TAX_CLASSES[g.filing].map((c) => (
+                      <SelectItem key={c} value={String(c)}>
+                        {ROMAN[c]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              {g.filing === "married" && (
+                <Field label={t("partnerIncome")} hint={t("partnerIncomeHint")}>
+                  <NumberField
+                    aria-label={t("partnerIncome")}
+                    value={g.partnerIncome}
+                    decimals={0}
+                    onCommit={(v) =>
+                      set((x) => {
+                        x.partnerIncome = v;
+                      })
+                    }
+                    className="w-40"
+                  />
+                </Field>
+              )}
+              <Field label={t("birthYear")} hint={t("ageYears", { age: String(result.age) })}>
                 <NumberField
-                  aria-label={t("partnerIncome")}
-                  value={g.partnerIncome}
+                  aria-label={t("birthYear")}
+                  value={g.birthYear}
+                  min={1900}
+                  max={year}
                   decimals={0}
+                  grouping={false}
                   onCommit={(v) =>
                     set((x) => {
-                      x.partnerIncome = v;
+                      x.birthYear = Math.round(v);
                     })
                   }
                   className="w-40"
                 />
               </Field>
-            )}
-            <Field label={t("birthYear")} hint={t("ageYears", { age: String(result.age) })}>
-              <NumberField
-                aria-label={t("birthYear")}
-                value={g.birthYear}
-                min={1900}
-                max={year}
-                decimals={0}
-                grouping={false}
-                onCommit={(v) =>
-                  set((x) => {
-                    x.birthYear = Math.round(v);
-                  })
-                }
-                className="w-40"
-              />
-            </Field>
-            <Field label={t("children")}>
-              <NumberField
-                aria-label={t("children")}
-                value={g.children}
-                max={20}
-                decimals={0}
-                onCommit={(v) =>
-                  set((x) => {
-                    x.children = Math.round(v);
-                  })
-                }
-                className="w-40"
-              />
-            </Field>
-            <Field label={t("churchTax")} hint={formatPercent(churchTaxRate(g.state), locale)}>
-              <Switch
-                aria-label={t("churchTax")}
-                checked={g.churchTax}
-                onCheckedChange={(on: boolean) =>
-                  set((x) => {
-                    x.churchTax = on;
-                  })
-                }
-              />
-            </Field>
-            <Field label={t("disability")}>
-              <Select
-                items={disabilityItems}
-                value={String(g.disability)}
-                onValueChange={(v) => {
-                  if (v !== null)
+              <Field label={t("hasChildren")} hint={t("hasChildrenHint")}>
+                <Switch
+                  aria-label={t("hasChildren")}
+                  checked={g.hasChildren}
+                  onCheckedChange={(on: boolean) =>
                     set((x) => {
-                      x.disability = Number(v);
-                    });
-                }}
-              >
-                <SelectTrigger className="w-40" aria-label={t("disability")}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {DISABILITY_DEGREES.map((d) => (
-                    <SelectItem key={d} value={String(d)}>
-                      {d === 0 ? t("disabilityNone") : String(d)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          </Panel>
-
-          <Panel title={t("healthInsurance")}>
-            <ToggleGroup
-              variant="outline"
-              spacing={0}
-              value={[g.health]}
-              onValueChange={(v: string[]) => {
-                const next = v[0] as HealthInsurance | undefined;
-                if (next)
-                  set((x) => {
-                    x.health = next;
-                  });
-              }}
-              className="w-full"
-            >
-              {HEALTH_INSURANCES.map((h) => (
-                <ToggleGroupItem
-                  key={h}
-                  value={h}
-                  className="flex-1 data-pressed:bg-[color-mix(in_oklch,var(--accent)_25%,transparent)]"
-                >
-                  {t(HEALTH_LABEL[h])}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-
-            {g.health === "public" ? (
-              <Field
-                label={t("healthExtraRate")}
-                hint={t("averageValue", { value: pct(social.healthExtraAverage) })}
-              >
-                {g.healthExtraRate !== null && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      set((x) => {
-                        x.healthExtraRate = null;
-                      })
-                    }
-                  >
-                    {t("useAverage")}
-                  </Button>
-                )}
-                <NumberField
-                  aria-label={t("healthExtraRate")}
-                  value={result.rates.healthExtra}
-                  max={10}
-                  decimals={2}
-                  onCommit={(v) =>
-                    set((x) => {
-                      x.healthExtraRate = v;
+                      x.hasChildren = on;
                     })
                   }
-                  className="w-24"
                 />
-                <span className="text-muted-foreground">%</span>
               </Field>
-            ) : (
-              <>
-                <Field
-                  label={t("privatePremium")}
-                  hint={t("employerSubsidy", { amount: eur(result.privateSubsidy / 12) })}
-                >
+              {g.hasChildren && (
+                <Field label={t("children")}>
                   <NumberField
-                    aria-label={t("privatePremium")}
-                    value={g.privatePremium}
-                    decimals={2}
+                    aria-label={t("children")}
+                    value={g.children}
+                    max={20}
+                    decimals={0}
                     onCommit={(v) =>
                       set((x) => {
-                        x.privatePremium = v;
+                        x.children = Math.round(v);
                       })
                     }
-                    className="w-32"
+                    className="w-40"
                   />
                 </Field>
-                {result.belowPrivateThreshold && (
-                  <p className="text-xs text-prime-yellow">
-                    {t("belowPrivateThreshold", { amount: eur(social.privateThreshold) })}
+              )}
+              <Field label={t("churchTax")} hint={formatPercent(churchTaxRate(g.state), locale)}>
+                <Switch
+                  aria-label={t("churchTax")}
+                  checked={g.churchTax}
+                  onCheckedChange={(on: boolean) =>
+                    set((x) => {
+                      x.churchTax = on;
+                    })
+                  }
+                />
+              </Field>
+              <Field label={t("disability")}>
+                <Select
+                  items={disabilityItems}
+                  value={String(g.disability)}
+                  onValueChange={(v) => {
+                    if (v !== null)
+                      set((x) => {
+                        x.disability = Number(v);
+                      });
+                  }}
+                >
+                  <SelectTrigger className="w-40" aria-label={t("disability")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DISABILITY_DEGREES.map((d) => (
+                      <SelectItem key={d} value={String(d)}>
+                        {d === 0 ? t("disabilityNone") : String(d)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </Panel>
+
+            {isCapital && (
+              <Panel title={t("typeCapital")}>
+                <Field label={t("equityFund")} hint={t("equityFundHint")}>
+                  <Switch
+                    aria-label={t("equityFund")}
+                    checked={earning.equityFund}
+                    onCheckedChange={(on: boolean) => edit((e) => void (e.equityFund = on))}
+                  />
+                </Field>
+                <div className="flex flex-col gap-0.5 text-sm">
+                  <Row label={t("rowCapital")} value={money(result.capital.gross)} />
+                  {result.capital.partialExemption > 0 && (
+                    <Row
+                      sign="−"
+                      label={t("rowPartialExemption")}
+                      value={money(result.capital.partialExemption)}
+                    />
+                  )}
+                  <Row
+                    sign="−"
+                    label={t("rowSaverAllowance")}
+                    value={money(result.capital.saverAllowance)}
+                  />
+                  <Row
+                    strong
+                    label={t("rowCapitalTaxable")}
+                    value={money(result.capital.taxable)}
+                  />
+                </div>
+                {result.capital.favourable ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t("capitalFavourable", { rate: rate(result.capital.rates.total) })}
                   </p>
+                ) : (
+                  <>
+                    <div className="flex flex-col gap-0.5 text-sm">
+                      <Row
+                        label={`${t("rowFlatTax")} · ${rate(result.capital.rates.tax)}`}
+                        value={money(result.capital.taxable * result.capital.rates.tax)}
+                      />
+                      <Row
+                        sign="+"
+                        label={`${t("taxSoli")} · ${rate(result.capital.rates.soli)}`}
+                        value={money(result.capital.taxable * result.capital.rates.soli)}
+                      />
+                      {result.capital.rates.churchTax > 0 && (
+                        <Row
+                          sign="+"
+                          label={`${t("taxChurch")} · ${rate(result.capital.rates.churchTax)}`}
+                          value={money(result.capital.taxable * result.capital.rates.churchTax)}
+                        />
+                      )}
+                      <Row
+                        strong
+                        label={`${t("rowEffectiveRate")} · ${rate(result.capital.rates.total)}`}
+                        value={money(result.amounts.capitalTax)}
+                      />
+                    </div>
+                    {result.capital.rates.churchTax > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {t("capitalChurchHint", { rate: rate(result.capital.rates.tax) })}
+                      </p>
+                    )}
+                  </>
                 )}
-              </>
+              </Panel>
             )}
 
-            <div className="mt-auto flex flex-col gap-0.5 rounded-lg bg-muted/30 p-2.5 text-xs">
-              <span className="mb-1 font-medium text-muted-foreground">
-                {t("employeeRates", { year: String(result.paramsYear) })}
-              </span>
-              {g.health === "public" && (
-                <>
-                  <Row
-                    label={`${t("taxHealth")} · ${t("ceiling", { amount: eur(result.healthCeiling) })}`}
-                    value={pct(result.rates.healthEmployee)}
-                  />
-                  <Row label={t("taxCare")} value={pct(result.rates.careEmployee)} />
-                </>
-              )}
-              <Row
-                label={`${t("taxPension")} · ${t("ceiling", { amount: eur(result.pensionCeiling) })}`}
-                value={pct(result.rates.pensionEmployee)}
-              />
-              <Row label={t("taxUnemployment")} value={pct(result.rates.unemploymentEmployee)} />
-            </div>
-          </Panel>
+            {isJob && (
+              <Panel title={t("healthInsurance")}>
+                <ToggleGroup
+                  variant="outline"
+                  spacing={0}
+                  value={[g.health]}
+                  onValueChange={(v: string[]) => {
+                    const next = v[0] as HealthInsurance | undefined;
+                    if (next)
+                      set((x) => {
+                        x.health = next;
+                      });
+                  }}
+                  className="w-full"
+                >
+                  {HEALTH_INSURANCES.map((h) => (
+                    <ToggleGroupItem
+                      key={h}
+                      value={h}
+                      className="flex-1 data-pressed:bg-[color-mix(in_oklch,var(--accent)_25%,transparent)]"
+                    >
+                      {t(HEALTH_LABEL[h])}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
 
-          <Panel title={t("deductions")} className="md:col-span-2">
-            <Field
-              label={t("commuteKm")}
-              hint={
-                result.commute > 0
-                  ? t("commuteAllowance", {
-                      days: formatNumber(time.workDaysPerYear.value, locale, 0),
-                      amount: money(result.commute),
-                    })
-                  : undefined
-              }
-            >
-              <NumberField
-                aria-label={t("commuteKm")}
-                value={g.commuteKm}
-                max={1000}
-                decimals={1}
-                onCommit={(v) =>
-                  set((x) => {
-                    x.commuteKm = v;
-                  })
-                }
-                className="w-24"
-              />
-              <span className="text-muted-foreground">km</span>
-            </Field>
+                {g.health === "public" ? (
+                  <Field
+                    label={t("healthExtraRate")}
+                    hint={t("averageValue", { value: pct(social.healthExtraAverage) })}
+                  >
+                    {g.healthExtraRate !== null && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          set((x) => {
+                            x.healthExtraRate = null;
+                          })
+                        }
+                      >
+                        {t("useAverage")}
+                      </Button>
+                    )}
+                    <NumberField
+                      aria-label={t("healthExtraRate")}
+                      value={result.rates.healthExtra}
+                      max={10}
+                      decimals={2}
+                      onCommit={(v) =>
+                        set((x) => {
+                          x.healthExtraRate = v;
+                        })
+                      }
+                      className="w-24"
+                    />
+                    <span className="text-muted-foreground">%</span>
+                  </Field>
+                ) : (
+                  <>
+                    <Field
+                      label={t("privatePremium")}
+                      hint={t("employerSubsidy", { amount: eur(result.privateSubsidy / 12) })}
+                    >
+                      <NumberField
+                        aria-label={t("privatePremium")}
+                        value={g.privatePremium}
+                        decimals={2}
+                        onCommit={(v) =>
+                          set((x) => {
+                            x.privatePremium = v;
+                          })
+                        }
+                        className="w-32"
+                      />
+                    </Field>
+                    {result.belowPrivateThreshold && (
+                      <p className="text-xs text-prime-yellow">
+                        {t("belowPrivateThreshold", { amount: eur(social.privateThreshold) })}
+                      </p>
+                    )}
+                  </>
+                )}
 
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium">{t("deductibleExpenses")}</span>
-              {!auto && <DeductibleTaxNote />}
-              {state.expenses.deductible.length === 0 ? (
-                <p className="text-xs text-muted-foreground">{t("noDeductions")}</p>
-              ) : (
-                <DeductibleTable />
-              )}
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-fit"
-                onClick={() => update((s) => addDeductible(s, t("deductionNew")))}
-              >
-                <PlusIcon />
-                {t("add")}
-              </Button>
-            </div>
-          </Panel>
+                <div className="mt-auto flex flex-col gap-0.5 rounded-lg bg-muted/30 p-2.5 text-xs">
+                  <span className="mb-1 font-medium text-muted-foreground">
+                    {t("employeeRates", { year: String(result.paramsYear) })}
+                  </span>
+                  {g.health === "public" && (
+                    <>
+                      <Row
+                        label={`${t("taxHealth")} · ${t("ceiling", { amount: eur(result.healthCeiling) })}`}
+                        value={pct(result.rates.healthEmployee)}
+                      />
+                      <Row label={t("taxCare")} value={pct(result.rates.careEmployee)} />
+                    </>
+                  )}
+                  <Row
+                    label={`${t("taxPension")} · ${t("ceiling", { amount: eur(result.pensionCeiling) })}`}
+                    value={pct(result.rates.pensionEmployee)}
+                  />
+                  {!chargedMinijob && (
+                    <Row
+                      label={t("taxUnemployment")}
+                      value={pct(result.rates.unemploymentEmployee)}
+                    />
+                  )}
+                </div>
+              </Panel>
+            )}
 
-          <Panel title={t("calculation")} className="md:col-span-2">
-            <div className="grid grid-cols-1 gap-x-8 gap-y-3 text-sm md:grid-cols-2">
-              <div>
-                <Row label={t("rowGross")} value={money(gross)} />
-                <Row sign="−" label={t("rowWorkExpenses")} value={money(result.workExpenses)} />
-                {result.ageRelief > 0 && (
-                  <Row sign="−" label={t("rowAgeRelief")} value={money(result.ageRelief)} />
+            {!isCapital && (
+              <Panel title={t("deductions")} className={isJob ? "md:col-span-2" : undefined}>
+                {!isJob && <p className="text-xs text-prime-yellow">{t("socialNotCovered")}</p>}
+                {isJob && (
+                  <Field
+                    label={t("commuteKm")}
+                    hint={
+                      earning.commuteKm > 0
+                        ? t("commuteAllowance", {
+                            days: formatNumber(time.workDaysPerYear.value, locale, 0),
+                            amount: money(
+                              commuteAllowance(
+                                earning.commuteKm,
+                                time.workDaysPerYear.value,
+                                result.params,
+                              ),
+                            ),
+                          })
+                        : undefined
+                    }
+                  >
+                    <NumberField
+                      aria-label={t("commuteKm")}
+                      value={earning.commuteKm}
+                      max={1000}
+                      decimals={1}
+                      onCommit={(v) => edit((e) => void (e.commuteKm = v))}
+                      className="w-24"
+                    />
+                    <span className="text-muted-foreground">km</span>
+                  </Field>
                 )}
-                {result.singleParentRelief > 0 && (
-                  <Row
-                    sign="−"
-                    label={t("rowSingleParent")}
-                    value={money(result.singleParentRelief)}
-                  />
+
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-sm font-medium">{t("deductibleExpenses")}</span>
+                  {!auto && <DeductibleTaxNote />}
+                  {state.expenses.deductible.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">{t("noDeductions")}</p>
+                  ) : (
+                    <DeductibleTable />
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-fit"
+                    onClick={() => update((s) => addDeductible(s, t("deductionNew")))}
+                  >
+                    <PlusIcon />
+                    {t("add")}
+                  </Button>
+                </div>
+              </Panel>
+            )}
+
+            <Panel title={t("calculation")} className="md:col-span-2">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-3 text-sm md:grid-cols-2">
+                {personalRate && (
+                  <div>
+                    {(result.wages > 0 || isJob) && (
+                      <>
+                        <Row label={t("rowGross")} value={money(result.wages)} />
+                        <Row
+                          sign="−"
+                          label={t("rowWorkExpenses")}
+                          info={
+                            <PartsInfo
+                              parts={
+                                result.workExpenses > parts.work.lumpSum
+                                  ? [
+                                      [t("infoCommute"), parts.work.commute],
+                                      [t("infoOtherWork"), parts.work.other],
+                                    ]
+                                  : [[t("infoLumpSum"), result.workExpenses]]
+                              }
+                              note={t("infoWorkNote", { amount: eur(parts.work.lumpSum) })}
+                              money={money}
+                            />
+                          }
+                          value={money(result.workExpenses)}
+                        />
+                      </>
+                    )}
+                    {result.otherIncome > 0 && (
+                      <Row sign="+" label={t("rowOtherIncome")} value={money(result.otherIncome)} />
+                    )}
+                    {result.capital.favourable && (
+                      <Row
+                        sign="+"
+                        label={t("rowCapitalTaxable")}
+                        value={money(result.capital.taxable)}
+                      />
+                    )}
+                    {result.ageRelief > 0 && (
+                      <Row sign="−" label={t("rowAgeRelief")} value={money(result.ageRelief)} />
+                    )}
+                    {result.singleParentRelief > 0 && (
+                      <Row
+                        sign="−"
+                        label={t("rowSingleParent")}
+                        value={money(result.singleParentRelief)}
+                      />
+                    )}
+                    <Row sign="=" label={t("rowTotalIncome")} value={money(result.totalIncome)} />
+                    <Row
+                      sign="−"
+                      label={t("rowPensionDeduction")}
+                      info={
+                        <PartsInfo
+                          parts={[
+                            [t("taxPension"), parts.pension.own],
+                            [t("catBasePension"), parts.pension.basePension],
+                            [t("infoAboveCap"), -parts.pension.aboveCap],
+                          ]}
+                          note={t("infoPensionNote", { amount: eur(parts.pension.cap) })}
+                          money={money}
+                        />
+                      }
+                      value={money(result.pensionDeduction)}
+                    />
+                    <Row
+                      sign="−"
+                      label={t("rowHealthDeduction")}
+                      info={
+                        <PartsInfo
+                          parts={[
+                            [t("taxHealth"), parts.health.health],
+                            [t("infoSickPay"), -parts.health.sickPay],
+                            [t("taxCare"), parts.health.care],
+                            [t("infoOtherInsurance"), parts.health.other],
+                          ]}
+                          note={t("infoHealthNote", { amount: eur(parts.health.cap) })}
+                          money={money}
+                        />
+                      }
+                      value={money(result.healthDeduction)}
+                    />
+                    <Row
+                      sign="−"
+                      label={t("rowOtherSpecial")}
+                      info={
+                        <PartsInfo
+                          parts={
+                            result.otherSpecialExpenses > parts.special.lumpSum
+                              ? [
+                                  [t("taxChurch"), parts.special.churchTax],
+                                  [t("catRiester"), parts.special.riester],
+                                  [t("catChildcare"), parts.special.childcare],
+                                  [t("catDonations"), parts.special.donations],
+                                  [t("catSpecial"), parts.special.other],
+                                ]
+                              : [[t("infoLumpSum"), parts.special.lumpSum]]
+                          }
+                          note={t("infoSpecialNote", { amount: eur(parts.special.lumpSum) })}
+                          money={money}
+                        />
+                      }
+                      value={money(result.otherSpecialExpenses)}
+                    />
+                    {result.extraordinary + result.disabilityAllowance > 0 && (
+                      <Row
+                        sign="−"
+                        label={t("rowExtraordinary")}
+                        value={money(result.extraordinary + result.disabilityAllowance)}
+                      />
+                    )}
+                    <Row strong label={t("rowTaxable")} value={money(result.taxableIncome)} />
+                    {result.jointTaxableIncome !== null && (
+                      <Row label={t("rowTaxableJoint")} value={money(result.jointTaxableIncome)} />
+                    )}
+                    {result.childAllowanceUsed > 0 && (
+                      <Row
+                        label={t("rowChildAllowance")}
+                        value={money(result.childAllowanceUsed)}
+                      />
+                    )}
+                  </div>
                 )}
-                <Row sign="=" label={t("rowTotalIncome")} value={money(result.totalIncome)} />
-                <Row
-                  sign="−"
-                  label={t("rowPensionDeduction")}
-                  value={money(result.pensionDeduction)}
-                />
-                <Row
-                  sign="−"
-                  label={t("rowHealthDeduction")}
-                  value={money(result.healthDeduction)}
-                />
-                <Row
-                  sign="−"
-                  label={t("rowOtherSpecial")}
-                  value={money(result.otherSpecialExpenses)}
-                />
-                {result.extraordinary + result.disabilityAllowance > 0 && (
-                  <Row
-                    sign="−"
-                    label={t("rowExtraordinary")}
-                    value={money(result.extraordinary + result.disabilityAllowance)}
-                  />
-                )}
-                <Row strong label={t("rowTaxable")} value={money(result.taxableIncome)} />
-                {result.jointTaxableIncome !== null && (
-                  <Row label={t("rowTaxableJoint")} value={money(result.jointTaxableIncome)} />
-                )}
-                {result.childAllowanceUsed > 0 && (
-                  <Row label={t("rowChildAllowance")} value={money(result.childAllowanceUsed)} />
-                )}
+                <div>
+                  {TAX_COMPONENTS.filter(
+                    (c) =>
+                      result.amounts[c] > 0 || (isJob && (c === "incomeTax" || c === "health")),
+                  ).map((c) => (
+                    <Row
+                      key={c}
+                      label={t(TAX_COMPONENT_LABEL[c])}
+                      value={money(result.amounts[c])}
+                    />
+                  ))}
+                  <Row strong label={t("rowTotal")} value={money(result.total)} />
+                  <p className="text-right text-xs text-muted-foreground">
+                    {gross > 0
+                      ? t("ofGross", { percent: formatPercent(result.total / gross, locale) })
+                      : NBSP}
+                  </p>
+                  <Row strong label={t("rowNet")} value={money(gross - result.total)} />
+                  {joint && (
+                    <Row strong label={t("rowOwnShare", { name })} value={money(ownTaxes)} />
+                  )}
+                </div>
               </div>
-              <div>
-                {TAX_COMPONENTS.filter(
-                  (c) => result.amounts[c] > 0 || c === "incomeTax" || c === "health",
-                ).map((c) => (
-                  <Row key={c} label={t(TAX_COMPONENT_LABEL[c])} value={money(result.amounts[c])} />
-                ))}
-                <Row strong label={t("rowTotal")} value={money(result.total)} />
-                <p className="text-right text-xs text-muted-foreground">
-                  {gross > 0
-                    ? t("ofGross", { percent: formatPercent(result.total / gross, locale) })
-                    : NBSP}
-                </p>
-                <Row strong label={t("rowNet")} value={money(gross - result.total)} />
-              </div>
-            </div>
-          </Panel>
-        </div>
+              {joint && <p className="text-xs text-muted-foreground">{t("taxShareNote")}</p>}
+            </Panel>
+          </div>
+        )}
 
         <p className="text-xs text-muted-foreground">{t("taxEstimateNote")}</p>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Exempt mini-job: all the employee may owe is a pension contribution. */
+function MinijobPanel({
+  earning,
+  edit,
+}: {
+  earning: Earning;
+  edit: (fn: (e: Earning) => void) => void;
+}) {
+  const { state } = useStore();
+  const { t, locale } = useI18n();
+  const { year, currency } = state.settings;
+  const mini = minijobContributions(earningGross(earning), year, earning.pensionExempt);
+  const monthly = minijobMonthlyPay(state);
+  const limit = formatMoney(mini.monthlyLimit, "EUR", locale, 0);
+  return (
+    <Panel title={t("typeMinijob")}>
+      <p className="text-xs text-muted-foreground">{t("minijobNote")}</p>
+      <Field label={t("minijobExempt")} hint={t("minijobExemptHint")}>
+        <Switch
+          aria-label={t("minijobExempt")}
+          checked={earning.pensionExempt}
+          onCheckedChange={(on: boolean) => edit((e) => void (e.pensionExempt = on))}
+        />
+      </Field>
+      <div className="flex flex-col gap-0.5 text-sm">
+        <Row label={t("minijobLimit", { year: String(mini.paramsYear) })} value={limit} />
+        <Row
+          label={`${t("taxPension")} · ${formatNumber(mini.pensionRate, locale, 2, true, 0)}${NBSP}%`}
+          value={formatMoney(mini.pension, currency, locale, 0)}
+        />
+      </div>
+      {/* Half a cent of tolerance: the yearly figure may come from a rounded slider. */}
+      {monthly > mini.monthlyLimit + 0.005 && (
+        <p className="text-xs text-prime-yellow">{t("minijobOverLimit", { amount: limit })}</p>
+      )}
+    </Panel>
   );
 }

@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   TAX_YEARS,
   ageRelief,
+  capitalTaxRates,
   computeGermanTax,
   disabilityAllowance,
   incomeTaxTariff,
+  minijobContributions,
   reasonableBurden,
   splittingTariff,
   taxYearFor,
@@ -96,11 +98,14 @@ describe("German taxes and social security", () => {
   it("applies care insurance discounts for children and the Saxony rule", () => {
     const care = (patch: Partial<GermanTaxSettings>, state: GermanState = "NW") =>
       computeGermanTax(input(50_000, { ...patch, state })).rates.careEmployee;
-    expect(care({ children: 0 })).toBeCloseTo(2.4, 10);
-    expect(care({ children: 1 })).toBeCloseTo(1.8, 10);
-    expect(care({ children: 3 })).toBeCloseTo(1.3, 10);
-    expect(care({ children: 7 })).toBeCloseTo(0.8, 10);
-    expect(care({ children: 1 }, "SN")).toBeCloseTo(2.3, 10);
+    expect(care({})).toBeCloseTo(2.4, 10);
+    expect(care({ hasChildren: true, children: 1 })).toBeCloseTo(1.8, 10);
+    expect(care({ hasChildren: true, children: 3 })).toBeCloseTo(1.3, 10);
+    expect(care({ hasChildren: true, children: 7 })).toBeCloseTo(0.8, 10);
+    expect(care({ hasChildren: true, children: 1 }, "SN")).toBeCloseTo(2.3, 10);
+    // Parents of grown-up children pay no surcharge either; without children the count is ignored.
+    expect(care({ hasChildren: true, children: 0 })).toBeCloseTo(1.8, 10);
+    expect(care({ hasChildren: false, children: 3 })).toBeCloseTo(2.4, 10);
     // No childless surcharge below 23
     expect(care({ birthYear: 2006 })).toBeCloseTo(1.8, 10);
   });
@@ -118,7 +123,7 @@ describe("German taxes and social security", () => {
   });
 
   it("uses the commuting allowance when above the lump sum", () => {
-    const r = computeGermanTax(input(60_000, { commuteKm: 30 }));
+    const r = computeGermanTax(input(60_000, {}, { commuteKms: [30] }));
     expect(r.commute).toBeCloseTo(220 * 30 * 0.38, 6);
     expect(r.workExpenses).toBeCloseTo(r.commute, 6);
   });
@@ -160,6 +165,134 @@ describe("German taxes and social security", () => {
     expect(pkv.privateSubsidy / 12).toBeCloseTo(557.8125 + 114.75, 6);
     // Income tax tariff of 2026 continues by law
     expect(TAX_YEARS[2027].tariff).toEqual(TAX_YEARS[2026].tariff);
+  });
+
+  describe("investment income (§32d EStG)", () => {
+    const capital = (
+      yearly: number,
+      equityFund = false,
+      patch: Partial<GermanTaxSettings> = {},
+      gross = 60_000,
+    ) => {
+      const settings = input(gross, patch, {
+        employed: gross > 0,
+        capital: [{ yearly, equityFund }],
+      });
+      return computeGermanTax(settings);
+    };
+
+    it("taxes gains above the saver's allowance at 25 % plus soli", () => {
+      expect(capital(1_000).amounts.capitalTax).toBe(0);
+      const r = capital(5_000);
+      expect(r.amounts.capitalTax).toBeCloseTo(1_000 + 55, 6);
+      expect(r.amounts.soli).toBe(0); // the wage alone stays below the exemption
+      expect(r.total - computeGermanTax(input(60_000)).total).toBeCloseTo(4_000 * 0.26375, 6);
+      expect(capital(5_000, false, { filing: "married" }).capital.saverAllowance).toBe(2_000);
+    });
+
+    it("exempts 30 % of equity fund income", () => {
+      const r = capital(10_000, true);
+      expect(r.capital.taxable).toBeCloseTo(6_000, 6);
+      expect(r.amounts.capitalTax).toBeCloseTo(6_000 * 0.26375, 6);
+    });
+
+    // Published effective rates; simply adding 25 % × (1 + 5.5 % + 9 %) would give 28.625 %.
+    it.each([
+      ["none", 0, 25, 26.375],
+      ["8 % (BY, BW)", 0.08, 24.51, 27.819],
+      ["9 % (elsewhere)", 0.09, 24.45, 27.995],
+    ])("has the effective rate for church tax %s", (_, church, flat, total) => {
+      const rates = capitalTaxRates(church);
+      expect(rates.tax * 100).toBeCloseTo(flat, 2);
+      expect(rates.soli).toBeCloseTo(rates.tax * 0.055, 12);
+      expect(rates.churchTax).toBeCloseTo(rates.tax * church, 12);
+      expect(rates.total * 100).toBeCloseTo(total, 3);
+    });
+
+    it("charges church members by their state, apart from the church tax on wages", () => {
+      const settings = { churchTax: true, state: "BY" } as const;
+      const r = capital(5_000, false, settings);
+      expect(r.amounts.capitalTax).toBeCloseTo((4_000 / 4.08) * 1.135, 6);
+      expect(r.amounts.churchTax).toBe(computeGermanTax(input(60_000, settings)).amounts.churchTax);
+      expect(capital(5_000, false, { ...settings, state: "NW" }).amounts.capitalTax).toBeCloseTo(
+        (4_000 / 4.09) * 1.145,
+        6,
+      );
+    });
+
+    it("uses the personal rate where that is cheaper", () => {
+      const r = capital(10_000, false, {}, 0);
+      expect(r.capital.favourable).toBe(true);
+      expect(r.total).toBe(0); // below the basic allowance, and no social security without a job
+      expect(capital(200_000, false, {}, 0).capital.favourable).toBe(false);
+    });
+  });
+
+  it("taxes further income without social security", () => {
+    const base = computeGermanTax(input(60_000));
+    const r = computeGermanTax(input(60_000, {}, { otherIncome: 10_000 }));
+    expect(r.taxableIncome).toBe(base.taxableIncome + 10_000);
+    expect(r.amounts.health).toBe(base.amounts.health);
+    const alone = computeGermanTax(input(0, {}, { employed: false, otherIncome: 40_000 }));
+    expect(alone.total).toBe(alone.amounts.incomeTax);
+  });
+
+  it("applies the €36 lump sum without a job, but never to flat-taxed investment income", () => {
+    const only = (yearly: number) =>
+      computeGermanTax(input(0, {}, { employed: false, capital: [{ yearly, equityFund: false }] }));
+    // §2 (5b) EStG: flat-taxed gains are not part of the income special expenses reduce.
+    const flat = only(200_000);
+    expect(flat.capital.favourable).toBe(false);
+    expect(flat.total).toBeCloseTo(199_000 * 0.26375, 6);
+    // At the personal rate they are, and §10c EStG does not ask for a job; the €1,230 does.
+    const personal = only(20_000);
+    expect(personal.capital.favourable).toBe(true);
+    expect(personal.workExpenses).toBe(0);
+    expect(personal.taxableIncome).toBe(20_000 - 1_000 - 36);
+  });
+
+  it("deducts more insurance where no employer contributes to it", () => {
+    const deductions = [{ category: "insurance", yearly: 5_000 }] as const;
+    const self = computeGermanTax(
+      input(0, {}, { employed: false, otherIncome: 40_000, deductions }),
+    );
+    expect(self.healthDeduction).toBe(2_800);
+    expect(self.parts.health.cap).toBe(2_800);
+    const low = computeGermanTax(input(6_000, {}, { deductions }));
+    expect(low.healthDeduction).toBe(1_900);
+  });
+
+  it("charges mini-jobs only the pension contribution", () => {
+    expect(minijobContributions(7_236, 2026, false).pension).toBeCloseTo(7_236 * 0.036, 6);
+    expect(minijobContributions(7_236, 2026, true).pension).toBe(0);
+    expect(
+      [2024, 2025, 2026, 2027].map((y) => minijobContributions(0, y, true).monthlyLimit),
+    ).toEqual([538, 556, 603, 633]);
+  });
+
+  it.each([
+    ["a plain case", 60_000, {}, []],
+    ["church tax and a private pension beyond the maximum", 90_000, { churchTax: true }, [30_000]],
+    ["private health insurance", 90_000, { health: "private", privatePremium: 700 }, []],
+    ["a low wage with room for other insurance", 6_000, {}, []],
+  ] as const)("splits the deductions into parts that add up: %s", (_, gross, patch, base) => {
+    const deductions = [
+      ...base.map((yearly) => ({ category: "basePension", yearly }) as const),
+      { category: "insurance", yearly: 300 },
+      { category: "workExpenses", yearly: 400 },
+    ] as const;
+    const r = computeGermanTax(input(gross, patch, { deductions, commuteKms: [gross / 6_000] }));
+    const { work, pension, health, special } = r.parts;
+    expect(Math.max(work.lumpSum, work.commute + work.other)).toBeCloseTo(r.workExpenses, 6);
+    expect(pension.own + pension.basePension - pension.aboveCap).toBeCloseTo(r.pensionDeduction, 6);
+    expect(health.health - health.sickPay + health.care + health.other).toBeCloseTo(
+      r.healthDeduction,
+      6,
+    );
+    const { lumpSum, ...actual } = special;
+    const sum = Object.values(actual).reduce((a, b) => a + b, 0);
+    expect(Math.max(lumpSum, sum)).toBeCloseTo(r.otherSpecialExpenses, 6);
+    expect(lumpSum).toBe(36);
   });
 
   it("totals all components", () => {

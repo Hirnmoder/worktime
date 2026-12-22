@@ -4,6 +4,7 @@ import {
   newId,
   parseAppState,
   type AppState,
+  type Earning,
   type Language,
 } from "./model";
 import { ShareError, decodeShare, encodeShare } from "@/lib/share";
@@ -13,8 +14,9 @@ import { ShareError, decodeShare, encodeShare } from "@/lib/share";
  * (long, random and meaningless elsewhere), the UI language and collapsed
  * sections are left out and filled in by the receiver.
  */
-type SharedState = Omit<AppState, "settings" | "expenses" | "view"> & {
+type SharedState = Omit<AppState, "settings" | "earnings" | "expenses" | "view"> & {
   settings: Omit<AppState["settings"], "language">;
+  earnings: Omit<Earning, "id">[];
   expenses: { [K in keyof AppState["expenses"]]: Omit<AppState["expenses"][K][number], "id">[] };
   view: Omit<AppState["view"], "collapsed">;
 };
@@ -30,6 +32,7 @@ export function toSharedState(state: AppState): SharedState {
   return {
     ...state,
     settings,
+    earnings: stripIds(state.earnings),
     expenses: {
       recurring: stripIds(recurring),
       oneOff: stripIds(oneOff),
@@ -53,7 +56,11 @@ export function fromSharedState(
   data: unknown,
   receiver: { language: Language; collapsed: AppState["view"]["collapsed"] },
 ): AppState {
-  const shared = data as Partial<Record<"settings" | "expenses" | "view", Record<string, unknown>>>;
+  const shared = data as Partial<
+    Record<"settings" | "expenses" | "view", Record<string, unknown>>
+  > & {
+    earnings?: unknown;
+  };
   if (typeof shared !== "object" || shared === null) throw new ShareError("No shared data.");
   const expenses = Object.fromEntries(
     Object.entries(shared.expenses ?? {}).map(([key, items]) => [key, withIds(items)]),
@@ -61,6 +68,7 @@ export function fromSharedState(
   return parseAppState({
     ...shared,
     settings: { ...shared.settings, language: receiver.language },
+    earnings: withIds(shared.earnings),
     expenses,
     view: { ...shared.view, collapsed: receiver.collapsed },
   });

@@ -7,13 +7,13 @@ export const fi: LocaleData = {
     appTagline: "Kuinka kauan teet töitä minkäkin eteen?",
     export: "Vie",
     import: "Tuo",
-    reset: "Palauta",
+    reset: "Nollaa",
     resetConfirm: "Palautetaanko kaikki arvot oletuksiin? Nykyiset tietosi korvataan.",
     imported: "Tiedot tuotu",
     importFailed: "Tuonti epäonnistui",
     invalidData: "Tiedosto sisältää virheellisiä WorkTime-tietoja.",
     importNotJson: "Tiedosto ei ole kelvollista JSON-muotoa.",
-    importNotExport: "Tiedosto ei ole WorkTime-vienti.",
+    importNotExport: "Tiedostoa ei ole viety WorkTimesta.",
     importNewer: "Tiedosto on peräisin uudemmasta WorkTime-versiosta. Päivitä sovellus.",
     storageCorrupt: "Tallennettuja tietoja ei voitu lukea, joten ne palautettiin oletuksiin.",
 
@@ -22,7 +22,7 @@ export const fi: LocaleData = {
     time: "Aika",
     earnings: "Tulot",
     expenses: "Menot",
-    breakdown: "Mihin palkkasi menee",
+    breakdown: "Mihin rahasi menevät",
 
     // settings
     currency: "Valuutta",
@@ -106,12 +106,12 @@ export const fi: LocaleData = {
     day: "Päivä",
     week: "Viikko",
     month: "Kuukausi",
-    deficit: "Menot ylittävät palkkasi. Vaje: {amount} vuodessa.",
+    deficit: "Menot ylittävät tulosi. Vaje: {amount} vuodessa.",
     inclBonus: "sis. bonuksen",
     unitHours: "h",
     unitDays: "päivää",
     editHintShort: "Vedä laatikoita · kaksoisnapsauta kirjoittaaksesi · Shift = tarkka säätö",
-    resetTitle: "Palautetaanko kaikki?",
+    resetTitle: "Nollataanko kaikki?",
     cancel: "Peruuta",
     share: "Osuus",
     localOnly: "Kaikki tiedot pysyvät tässä selaimessa.",
@@ -153,7 +153,7 @@ export const fi: LocaleData = {
     taxCurrencyNote: "Saksan järjestelmä laskee euroissa; summia käsitellään euroina (EUR).",
     taxAutomatic: "Laske automaattisesti",
     taxEstimateNote:
-      "Arvio koskee vain palkkatuloa, eikä se ole veroneuvontaa. Kuukausittainen ennakonpidätys palkkalaskelmassa voi poiketa; lopullinen verotus tasaa erotuksen.",
+      "Vain arvio, ei veroneuvontaa. Kuukausittainen ennakonpidätys palkkalaskelmassa voi poiketa; lopullinen verotus tasaa erotuksen.",
     personal: "Henkilökohtainen tilanne",
     federalState: "Osavaltio",
     federalStateHint: "Kirkollisveroprosentti ja alueelliset sosiaaliturvasäännöt",
@@ -169,6 +169,8 @@ export const fi: LocaleData = {
     partnerIncomeHint: "Yhteisverotus (splitting)",
     birthYear: "Syntymävuosi",
     ageYears: "{age} vuotta",
+    hasChildren: "Minulla on lapsia",
+    hasChildrenHint: "Iästä riippumatta: vanhemmat maksavat vähemmän hoivavakuutuksesta",
     children: "Alle 25-vuotiaat lapset",
     churchTax: "Kirkollisvero",
     disability: "Vammaisuusaste",
@@ -188,7 +190,7 @@ export const fi: LocaleData = {
     commuteKm: "Työmatka (yhteen suuntaan)",
     commuteAllowance: "{days} päivää → {amount}",
     deductibleExpenses: "Vähennyskelpoiset menot (yhteiset Menot-osion kanssa)",
-    noDeductions: "Ei vielä yhtään, esim. yksityinen eläke, lahjoitukset tai työvälineet.",
+    noDeductions: "Ei vielä yhtään, esim. Rürup-eläke, lahjoitukset tai työvälineet.",
     deductionNew: "Uusi vähennys",
     category: "Luokka",
     catBasePension: "Peruseläke (Rürup)",
@@ -207,14 +209,28 @@ export const fi: LocaleData = {
     rowTotalIncome: "Tulot yhteensä",
     rowPensionDeduction: "Eläkemaksut",
     rowHealthDeduction: "Sairaus-, hoiva- & muut vakuutukset",
-    rowOtherSpecial: "Muut erityismenot",
+    rowOtherSpecial: "Muut erityismenot (vähintään kaavamainen vähennys)",
     rowExtraordinary: "Poikkeukselliset rasitukset & vammaisuus",
     rowTaxable: "Verotettava tulo",
     rowTaxableJoint: "Verotettava tulo (yhteinen)",
     rowChildAllowance: "Huomioitu lapsivähennys (Kinderfreibetrag)",
     rowTotal: "Yhteensä",
     rowNet: "Netto",
-    ofGross: "{percent} bruttopalkasta",
+    showDetails: "Tiedot",
+    infoAboveCap: "Enimmäismäärän ylittävä osa",
+    infoPensionNote: "Vuodessa huomioidaan enintään {amount}, työnantajan maksut mukaan lukien.",
+    infoSickPay: "Sairauspäivärahan osuus (4\u00a0%)",
+    infoOtherInsurance: "Työttömyys- & muut vakuutukset",
+    infoHealthNote:
+      "Sairaus- ja hoivavakuutuksen perusturva huomioidaan aina täysimääräisesti. Työttömyys- ja muut vakuutukset huomioidaan vain siihen asti, kun summa on {amount} vuodessa.",
+    infoCommute: "Työmatkavähennys",
+    infoOtherWork: "Muut tulonhankkimiskulut",
+    infoWorkNote:
+      "Jos sinulla on työ, vähintään kaavamainen vähennys {amount} tehdään aina (§\u00a09a EStG). Suuremmat todelliset kulut, kuten työmatkat tai työvälineet, korvaavat sen.",
+    infoLumpSum: "Kaavamainen vähennys",
+    infoSpecialNote:
+      "Vähintään kaavamainen vähennys {amount} tehdään aina (§\u00a010c EStG). Suuremmat todelliset menot, kuten kirkollisvero tai lahjoitukset, korvaavat sen.",
+    ofGross: "{percent} bruttotulosta",
     taxIncome: "Tulovero",
     taxSoli: "Solidaarisuuslisä",
     taxChurch: "Kirkollisvero",
@@ -222,6 +238,51 @@ export const fi: LocaleData = {
     taxCare: "Hoivavakuutus",
     taxPension: "Eläkevakuutus",
     taxUnemployment: "Työttömyysvakuutus",
+
+    // several earnings
+    earningType: "Tulon tyyppi",
+    typeJob: "Työ",
+    typeMinijob: "Minijob (Saksa)",
+    typeSelfEmployed: "Yrittäjyys",
+    typeCapital: "Sijoitustuotot",
+    typeOther: "Vuokra & muut tulot",
+    typeTaxFree: "Veroton tulo",
+    addEarnings: "Lisää tulo",
+    removeEarnings: "Poista tulo",
+    removeEarningsTitle: "Poistetaanko ”{name}”?",
+    removeEarningsConfirm: "Tämä poistaa tulon ja sen veroasetukset. Kaikki muu säilyy ennallaan.",
+    grossPerYear: "Brutto vuodessa",
+    perCalendarDay: "Päivässä",
+    aroundTheClock: "{days} päivää, 24 h",
+    personalShared: "koskee kaikkia tulojasi",
+    socialNotCovered:
+      "Ilmoita voittosi eli tulot, joista on vähennetty toiminnan tai kiinteistön kulut. Tälle tulotyypille lasketaan vain verot, ei sairaus- ja eläkevakuutusta.",
+    minijobNote:
+      "Työnantaja maksaa yleensä kiinteät maksut. Sinun maksettavaksesi jää enintään eläkemaksu.",
+    minijobCharged:
+      "Työn ohella vain yksi minijob on vapautettu maksuista: luettelosi ensimmäinen. Tästä maksetaan verot ja maksut kuten tavallisesta työstä, mutta ei työttömyysvakuutusta.",
+    minijobExempt: "Vapautettu eläkevakuutuksesta",
+    minijobExemptHint: "Hakemuksesta työnantajan kautta",
+    minijobLimit: "Kuukausiraja ({year})",
+    minijobOverLimit:
+      "Minijobiesi tulot ylittävät kuukausirajan ({amount}). Valitse sen sijaan ”Työ”.",
+    equityFund: "Osakerahastot / osake-ETF:t",
+    equityFundHint: "30\u00a0% tuotoista on verotonta",
+    rowCapital: "Sijoitustuotot",
+    rowPartialExemption: "Veroton osuus (rahastot)",
+    rowSaverAllowance: "Säästäjän vähennys",
+    rowCapitalTaxable: "Verotettavat sijoitustuotot",
+    capitalFavourable:
+      "Verotetaan henkilökohtaisella verokannallasi, koska se on edullisempi kuin kiinteä {rate}. Sinun on pyydettävä tätä veroilmoituksessa (Anlage KAP).",
+    rowOtherIncome: "Yrittäjyys, vuokra & muut",
+    rowOwnShare: "Verot ja maksut: ”{name}”",
+    taxShareNote:
+      "Kaikki tulot maksuista vapautettuja minijobeja ja verottomia tuloja lukuun ottamatta verotetaan yhdessä. Ensimmäistä työtä verotetaan kuin se olisi ainoa tulosi; jokaisen muun tulon osuus on se lisävero, jonka se aiheuttaa.",
+    taxCapital: "Sijoitustuottojen verot",
+    rowFlatTax: "Kiinteä vero",
+    rowEffectiveRate: "Todellinen verokanta",
+    capitalChurchHint:
+      "Kirkollisvero on vähennyskelpoinen, ja laki huomioi sen jo kiinteässä verokannassa: {rate} eikä 25\u00a0%.",
     disclaimerTitle: "Ei oikeudellisesti sitova.",
     disclaimer:
       "Kaikki luvut sekä vero- ja sosiaaliturvamaksulaskelmat ovat karkeita arvioita, joiden oikeellisuutta tai täydellisyyttä ei taata, eivätkä ne ole vero-, oikeudellista tai talousneuvontaa. WorkTime on vain leikkimielinen visualisointityökalu. Kaikki tiedot pysyvät tässä selaimessa.",
@@ -234,7 +295,7 @@ export const fi: LocaleData = {
     chartGross: "Brutto",
     chartNet: "Netto",
     chartNetHint:
-      "Nettonäkymä: verot & sosiaaliturvamaksut jätetty pois; ajat perustuvat nettopalkkaasi.",
+      "Nettonäkymä: verot & sosiaaliturvamaksut jätetty pois; ajat perustuvat nettotuloihisi.",
 
     // chart export
     exportChart: "Vie kaavio",
@@ -248,7 +309,7 @@ export const fi: LocaleData = {
     shareLink: "Jaa",
     shareTitle: "Jaa linkkinä",
     shareDescription:
-      "Linkki sisältää kaikki lukusi. Kuka tahansa, jolle lähetät sen, näkee ne. Tiedot ovat linkissä #-merkin jälkeen, eikä niitä koskaan lähetetä palvelimelle.",
+      "Linkki sisältää kaiken syöttämäsi, myös henkilökohtaiset verotietosi. Kuka tahansa, jolla on linkki, näkee ne. Tiedot ovat linkissä #-merkin jälkeen; selaimet eivät lähetä tätä osaa palvelimelle.",
     shareCopy: "Kopioi linkki",
     shareCopied: "Linkki kopioitu",
     shareCopyFailed: "Kopiointi epäonnistui. Valitse linkki ja kopioi se itse.",
@@ -276,7 +337,7 @@ export const fi: LocaleData = {
     privacyLocal:
       "WorkTime toimii kokonaan selaimessasi. Lukusi tallennetaan vain tämän selaimen paikalliseen tallennustilaan, eikä niitä koskaan lähetetä palvelimelle. Ei evästeitä, ei seurantaa, ei analytiikkaa eikä ulkoisia resursseja: kaikki fontit ja koodi toimitetaan sovelluksen mukana.",
     privacyShare:
-      "Jakolinkit sisältävät lukusi linkin #-merkin jälkeen. Selaimet eivät lähetä tätä osaa palvelimelle, mutta kuka tahansa linkin saanut voi lukea luvut.",
+      "Jakolinkit sisältävät #-merkin jälkeen kaiken syöttämäsi, myös henkilökohtaiset verotietosi. Selaimet eivät lähetä tätä osaa palvelimelle, mutta kuka tahansa linkin saanut voi lukea tiedot.",
     privacyServer:
       "Sovellusta toimittava verkkopalvelin voi normaalissa käytössä kirjata teknisiä käyttötietoja (kuten IP-osoitteen, ajan ja pyydetyn tiedoston). Tämä riippuu sovelluksen ylläpitäjästä.",
     privacyMachineTranslated: "Konekäännös. Englanninkielinen versio on ratkaiseva.",
@@ -345,7 +406,7 @@ export const fi: LocaleData = {
     subscriptions: "Tilaukset",
     phone: "Älypuhelin",
     car: "Auto",
-    etf: "ETF-säästöohjelma",
+    etf: "ETF-säästäminen",
     emergency: "Puskurirahasto",
   },
 };

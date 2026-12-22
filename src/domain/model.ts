@@ -12,7 +12,7 @@ z.config({ jitless: true });
  * Version of the persisted/exported/shared data shape. Bump it on every change
  * and register a migration in MIGRATIONS, so nobody loses their data.
  */
-export const DATA_VERSION = 2;
+export const DATA_VERSION = 5;
 
 /**
  * Migrations by the version they upgrade *from* (data of version v → v + 1).
@@ -20,6 +20,9 @@ export const DATA_VERSION = 2;
  */
 const MIGRATIONS: Record<number, (data: unknown) => unknown> = {
   1: addPurchaseDates,
+  2: splitEarnings,
+  3: shareTaxAuto,
+  4: separateHasChildren,
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -33,6 +36,44 @@ function addPurchaseDates(data: unknown): unknown {
     isRecord(item) ? { purchased: null, ...item } : item,
   );
   return { ...data, expenses: { ...data.expenses, oneOff } };
+}
+
+/**
+ * Version 3: several earnings instead of one salary. The salary becomes the first
+ * one; the personal data of the German tax calculation is shared by all of them.
+ */
+function splitEarnings(data: unknown): unknown {
+  if (!isRecord(data) || !isRecord(data.money)) return data;
+  const { money, ...rest } = data;
+  const { germanTax, ...salary } = money;
+  const id = newId();
+  const commuteKm = isRecord(germanTax) ? germanTax.commuteKm : 0;
+  const next: Record<string, unknown> = {
+    ...rest,
+    earnings: [{ ...newEarning("job"), ...salary, id, commuteKm }],
+    germanTax,
+  };
+  // The collapsed state of the old section now belongs to its first earnings group.
+  if (isRecord(data.view) && Array.isArray(data.view.collapsed))
+    next.view = {
+      ...data.view,
+      collapsed: data.view.collapsed.map((x: unknown) => (x === "earnings" ? id : x)),
+    };
+  return next;
+}
+
+/** Version 4: the German calculation is switched on for all earnings together, not one by one. */
+function shareTaxAuto(data: unknown): unknown {
+  if (!isRecord(data) || !Array.isArray(data.earnings)) return data;
+  const taxAuto = data.earnings.some((e: unknown) => isRecord(e) && e.taxAuto === true);
+  return { ...data, taxAuto };
+}
+
+/** Version 5: having children is separate from the number of those under 25. */
+function separateHasChildren(data: unknown): unknown {
+  if (!isRecord(data) || !isRecord(data.germanTax)) return data;
+  const { germanTax } = data;
+  return { ...data, germanTax: { ...germanTax, hasChildren: Number(germanTax.children) > 0 } };
 }
 
 /** Upgrades data of an older version step by step to DATA_VERSION. */
@@ -75,7 +116,24 @@ export const SORT_MODES = ["custom", "shareDesc", "shareAsc"] as const;
 /** What the breakdown chart's full circle is: gross pay (with taxes) or net pay (without). */
 export const CHART_BASES = ["gross", "net"] as const;
 /** Input sections that can be collapsed to a summary badge. */
-export const COLLAPSIBLE_SECTIONS = ["settings", "time", "earnings", "expenses"] as const;
+export const COLLAPSIBLE_SECTIONS = ["settings", "time", "expenses"] as const;
+/**
+ * Kinds of earnings, each with its own taxation:
+ * - job: wage with social security and income tax
+ * - minijob: German marginal employment (flat-taxed by the employer); next to a job,
+ *   only the first one is
+ * - selfEmployed, other (e.g. rent): income tax only
+ * - capital: flat tax on investment income
+ * - taxFree: no taxes at all
+ */
+export const EARNING_TYPES = [
+  "job",
+  "minijob",
+  "selfEmployed",
+  "capital",
+  "other",
+  "taxFree",
+] as const;
 /** Unit of the manual taxes & social security figure: share of gross or yearly amount. */
 export const TAX_UNITS = ["percent", "amount"] as const;
 export const FILING_STATUSES = ["single", "singleParent", "married"] as const;
@@ -96,6 +154,7 @@ export const DISABILITY_DEGREES = [0, 20, 30, 40, 50, 60, 70, 80, 90, 100] as co
 
 export type Language = (typeof LANGUAGES)[number];
 export type CollapsibleSection = (typeof COLLAPSIBLE_SECTIONS)[number];
+export type EarningType = (typeof EARNING_TYPES)[number];
 export type Timeframe = (typeof TIMEFRAMES)[number];
 export type Frequency = (typeof FREQUENCIES)[number];
 export type SliceGroup = (typeof SLICE_GROUPS)[number];
@@ -141,7 +200,9 @@ const germanTaxSchema = z.object({
   /** Partner's taxable income (zvE) for joint assessment; married only. */
   partnerIncome: amount,
   birthYear: z.number().int().min(1900).max(2200),
-  /** Children under 25 (Kinderfreibetrag, care insurance discounts). */
+  /** Parent of a child of any age: no childless surcharge on care insurance. */
+  hasChildren: z.boolean(),
+  /** Children under 25 (Kinderfreibetrag, care insurance discounts); needs `hasChildren`. */
   children: z.number().int().min(0).max(20),
   churchTax: z.boolean(),
   health: z.enum(HEALTH_INSURANCES),
@@ -151,8 +212,32 @@ const germanTaxSchema = z.object({
   privatePremium: amount,
   /** Degree of disability (GdB); 0 = none. */
   disability: z.number().int().min(0).max(100),
-  /** One-way commuting distance in km (Pendlerpauschale). */
+});
+
+/** One source of income with its own pay figures and taxation. */
+const earningSchema = z.object({
+  id: z.string(),
+  /** Empty = named after its type. */
+  name: z.string(),
+  type: z.enum(EARNING_TYPES),
+  /** Annual gross amount, without bonus. */
+  yearlyGross: amount,
+  /** Annual bonus amount (gross); only counts for jobs. */
+  bonus: amount,
+  /** Whether the pay figures include the bonus; taxes and the chart always do. */
+  withBonus: z.boolean(),
+  showNet: z.boolean(),
+  /** Taxes and social security in percent of gross (unit "percent"). */
+  taxRate: z.number().min(0).max(100),
+  /** Fixed yearly taxes and social security (unit "amount"). */
+  taxAmount: amount,
+  taxUnit: z.enum(TAX_UNITS),
+  /** Jobs: one-way commuting distance in km (Pendlerpauschale). */
   commuteKm: amount,
+  /** Mini-jobs: exempt from pension insurance. */
+  pensionExempt: z.boolean(),
+  /** Capital: from equity funds, which are partly tax-free (Teilfreistellung). */
+  equityFund: z.boolean(),
 });
 
 export function defaultGermanTax(year: number, state: GermanState = "NW"): GermanTaxSettings {
@@ -162,13 +247,13 @@ export function defaultGermanTax(year: number, state: GermanState = "NW"): Germa
     taxClass: 1,
     partnerIncome: 0,
     birthYear: year - 35,
+    hasChildren: false,
     children: 0,
     churchTax: false,
     health: "public",
     healthExtraRate: null,
     privatePremium: 0,
     disability: 0,
-    commuteKm: 0,
   };
 }
 
@@ -195,24 +280,15 @@ export const appStateSchema = z.object({
       workDaysPerYear: amount.nullable(),
     }),
   }),
-  money: z.object({
-    /** Annual gross base salary, without bonus. */
-    yearlyGross: amount,
-    /** Annual bonus amount (gross). */
-    bonus: amount,
-    /** Taxes and social security in percent of gross (unit "percent"). */
-    taxRate: z.number().min(0).max(100),
-    /** Fixed yearly taxes and social security (unit "amount"). */
-    taxAmount: amount,
-    taxUnit: z.enum(TAX_UNITS),
-    /** Calculate taxes with the German system instead of the manual figure. */
-    taxAuto: z.boolean(),
-    /** Settings of the German calculation; null until first configured. */
-    germanTax: germanTaxSchema.nullable(),
-    /** Whether the pay figures include the bonus; taxes and the chart always do. */
-    withBonus: z.boolean(),
-    showNet: z.boolean(),
-  }),
+  /** Sources of income in display order; the first job is taxed as the main job. */
+  earnings: z.array(earningSchema).min(1),
+  /**
+   * Calculate all taxes with the German system instead of the manual figures. One
+   * switch for all earnings, because they are assessed together.
+   */
+  taxAuto: z.boolean(),
+  /** Personal data for the German calculation of all earnings; null until first configured. */
+  germanTax: germanTaxSchema.nullable(),
   expenses: z.object({
     recurring: z.array(recurringItemSchema),
     oneOff: z.array(oneOffItemSchema),
@@ -225,12 +301,13 @@ export const appStateSchema = z.object({
     groupOrder: z.array(z.enum(SLICE_GROUPS)),
     sort: z.enum(SORT_MODES),
     chartBasis: z.enum(CHART_BASES),
-    /** Input sections currently collapsed to their summary badge. */
-    collapsed: z.array(z.enum(COLLAPSIBLE_SECTIONS)),
+    /** Sections collapsed to their summary badge: COLLAPSIBLE_SECTIONS or ids of earnings. */
+    collapsed: z.array(z.string()),
   }),
 });
 
 export type AppState = z.infer<typeof appStateSchema>;
+export type Earning = z.infer<typeof earningSchema>;
 export type RecurringItem = z.infer<typeof recurringItemSchema>;
 export type OneOffItem = z.infer<typeof oneOffItemSchema>;
 export type GermanTaxSettings = z.infer<typeof germanTaxSchema>;
@@ -239,6 +316,42 @@ export type OverrideKey = keyof AppState["time"]["overrides"];
 
 export function newId(): string {
   return crypto.randomUUID();
+}
+
+/** Typical manual tax rates in % to start with. */
+const DEFAULT_TAX_RATE: Record<EarningType, number> = {
+  job: 38,
+  minijob: 0,
+  selfEmployed: 30,
+  capital: 26.375, // 25 % flat tax plus 5.5 % solidarity surcharge on it
+  other: 30,
+  taxFree: 0,
+};
+
+export function newEarning(type: EarningType): Earning {
+  return {
+    id: newId(),
+    name: "",
+    type,
+    yearlyGross: 0,
+    bonus: 0,
+    withBonus: false,
+    showNet: false,
+    taxRate: DEFAULT_TAX_RATE[type],
+    taxAmount: 0,
+    taxUnit: "percent",
+    commuteKm: 0,
+    pensionExempt: false,
+    equityFund: false,
+  };
+}
+
+/** Changes the type; the manual tax figure starts over, as it belonged to the old type. */
+export function setEarningType(e: Earning, type: EarningType): void {
+  e.type = type;
+  e.taxRate = DEFAULT_TAX_RATE[type];
+  e.taxAmount = 0;
+  e.taxUnit = "percent";
 }
 
 function defaultRegion(locale: string): RegionId {
@@ -309,17 +422,9 @@ export function createDefaultState(
       manualHolidays: 10,
       overrides: { publicHolidays: null, weekendDays: null, workDaysPerYear: null },
     },
-    money: {
-      yearlyGross: 60_000,
-      bonus: 4_000,
-      taxRate: 38,
-      taxAmount: 0,
-      taxUnit: "percent",
-      taxAuto: false,
-      germanTax: null,
-      withBonus: false,
-      showNet: false,
-    },
+    earnings: [{ ...newEarning("job"), yearlyGross: 60_000, bonus: 4_000 }],
+    taxAuto: false,
+    germanTax: null,
     expenses: {
       recurring: [
         { id: newId(), name: n.rent, amount: 1_100, frequency: "monthly" },

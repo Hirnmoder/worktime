@@ -16,14 +16,15 @@ export const it: LocaleData = {
     importNotJson: "Il file non è un JSON valido.",
     importNotExport: "Il file non è un'esportazione di WorkTime.",
     importNewer: "Il file proviene da una versione più recente di WorkTime. Aggiorna l'app.",
-    storageCorrupt: "Non è stato possibile leggere i dati salvati, che sono stati ripristinati.",
+    storageCorrupt:
+      "Impossibile leggere i dati salvati: sono stati reimpostati i valori predefiniti.",
 
     // sections
     settings: "Impostazioni generali",
     time: "Tempo",
     earnings: "Guadagni",
     expenses: "Spese",
-    breakdown: "Dove va il tuo stipendio",
+    breakdown: "Dove vanno i tuoi soldi",
 
     // settings
     currency: "Valuta",
@@ -109,7 +110,7 @@ export const it: LocaleData = {
     day: "Giorno",
     week: "Settimana",
     month: "Mese",
-    deficit: "Le spese superano il tuo stipendio di {amount} all'anno.",
+    deficit: "Le spese superano i tuoi guadagni di {amount} all'anno.",
     inclBonus: "bonus incl.",
     unitHours: "h",
     unitDays: "giorni",
@@ -155,7 +156,7 @@ export const it: LocaleData = {
     taxCurrencyNote: "Il sistema tedesco funziona in euro; gli importi sono trattati come EUR.",
     taxAutomatic: "Calcola automaticamente",
     taxEstimateNote:
-      "Stima solo per redditi da lavoro dipendente; non è una consulenza fiscale. Le buste paga mensili possono differire (ritenute); l'accertamento annuale compensa la differenza.",
+      "Solo una stima; non è una consulenza fiscale. Le buste paga mensili possono differire (ritenute); la differenza viene conguagliata con la dichiarazione annuale.",
     personal: "Situazione personale",
     federalState: "Stato federato",
     federalStateHint: "Aliquota dell'imposta ecclesiastica e regole previdenziali regionali",
@@ -172,6 +173,9 @@ export const it: LocaleData = {
     partnerIncomeHint: "Dichiarazione congiunta (splitting)",
     birthYear: "Anno di nascita",
     ageYears: "{age}\u00a0anni",
+    hasChildren: "Ho figli",
+    hasChildrenHint:
+      "Di qualsiasi età: i genitori pagano meno per l'assicurazione per la non autosufficienza",
     children: "Figli sotto i 25 anni",
     churchTax: "Imposta ecclesiastica",
     disability: "Grado di invalidità",
@@ -191,7 +195,7 @@ export const it: LocaleData = {
     commuteKm: "Tragitto casa-lavoro (solo andata)",
     commuteAllowance: "{days}\u00a0giorni → {amount}",
     deductibleExpenses: "Spese deducibili (condivise con la sezione Spese)",
-    noDeductions: "Ancora nessuna, ad es. previdenza privata, donazioni o strumenti di lavoro.",
+    noDeductions: "Ancora nessuna, ad es. pensione Rürup, donazioni o strumenti di lavoro.",
     deductionNew: "Nuova deduzione",
     category: "Categoria",
     catBasePension: "Pensione di base (Rürup)",
@@ -210,13 +214,28 @@ export const it: LocaleData = {
     rowTotalIncome: "Reddito complessivo",
     rowPensionDeduction: "Contributi pensionistici",
     rowHealthDeduction: "Malattia, non autosufficienza e altre assicurazioni",
-    rowOtherSpecial: "Altre spese speciali",
+    rowOtherSpecial: "Altre spese speciali (almeno il forfait)",
     rowExtraordinary: "Oneri straordinari e invalidità",
     rowTaxable: "Reddito imponibile",
     rowTaxableJoint: "Reddito imponibile (congiunto)",
     rowChildAllowance: "Deduzione per figli applicata",
     rowTotal: "Totale",
     rowNet: "Netto",
+    showDetails: "Dettagli",
+    infoAboveCap: "Oltre il massimo",
+    infoPensionNote:
+      "Contano al massimo {amount} all'anno, compresi i contributi del datore di lavoro.",
+    infoSickPay: "Quota per l'indennità di malattia (4\u00a0%)",
+    infoOtherInsurance: "Disoccupazione e altre assicurazioni",
+    infoHealthNote:
+      "La copertura di base delle assicurazioni sanitaria e di assistenza conta sempre per intero. L'assicurazione contro la disoccupazione e le altre contano solo finché il totale non raggiunge {amount} all'anno.",
+    infoCommute: "Deduzione per il tragitto casa-lavoro",
+    infoOtherWork: "Altre spese professionali",
+    infoWorkNote:
+      "Con un lavoro viene sempre dedotto almeno il forfait di {amount} (§\u00a09a EStG). Spese effettive più alte, come il tragitto casa-lavoro o gli strumenti di lavoro, lo sostituiscono.",
+    infoLumpSum: "Forfait",
+    infoSpecialNote:
+      "Viene sempre dedotto almeno il forfait di {amount} (§\u00a010c EStG). Spese effettive più alte, come l'imposta ecclesiastica o le donazioni, lo sostituiscono.",
     ofGross: "{percent} del lordo",
     taxIncome: "Imposta sul reddito",
     taxSoli: "Contributo di solidarietà",
@@ -225,6 +244,52 @@ export const it: LocaleData = {
     taxCare: "Assicurazione per la non autosufficienza",
     taxPension: "Assicurazione pensionistica",
     taxUnemployment: "Assicurazione contro la disoccupazione",
+
+    // several earnings
+    earningType: "Tipo di guadagno",
+    typeJob: "Lavoro",
+    typeMinijob: "Minijob (Germania)",
+    typeSelfEmployed: "Lavoro autonomo",
+    typeCapital: "Redditi da capitale",
+    typeOther: "Affitti e altri redditi",
+    typeTaxFree: "Reddito esentasse",
+    addEarnings: "Aggiungi guadagno",
+    removeEarnings: "Rimuovi guadagno",
+    removeEarningsTitle: "Rimuovere “{name}”?",
+    removeEarningsConfirm:
+      "Vengono rimossi questo guadagno e le sue impostazioni fiscali. Tutto il resto rimane invariato.",
+    grossPerYear: "Lordo annuo",
+    perCalendarDay: "Al giorno",
+    aroundTheClock: "{days} giorni, 24 h",
+    personalShared: "vale per tutti i tuoi guadagni",
+    socialNotCovered:
+      "Inserisci il tuo utile, cioè al netto dei costi dell'attività o dell'immobile. Per questo tipo di guadagno si calcolano solo le imposte, non l'assicurazione sanitaria e pensionistica.",
+    minijobNote:
+      "Di norma il datore di lavoro paga imposte e contributi forfettari. A tuo carico resta al massimo un contributo pensionistico.",
+    minijobCharged:
+      "Accanto a un lavoro, un solo minijob è esente: il primo della tua lista. Questo è soggetto a imposte e contributi come un lavoro normale, ma senza assicurazione contro la disoccupazione.",
+    minijobExempt: "Esente dall'assicurazione pensionistica",
+    minijobExemptHint: "Su richiesta, tramite il datore di lavoro",
+    minijobLimit: "Limite mensile ({year})",
+    minijobOverLimit:
+      "I tuoi minijob superano il limite di {amount} al mese. Scegli invece “Lavoro”.",
+    equityFund: "Fondi azionari / ETF azionari",
+    equityFundHint: "Il 30\u00a0% dei proventi è esentasse",
+    rowCapital: "Redditi da capitale",
+    rowPartialExemption: "Quota esente (fondi)",
+    rowSaverAllowance: "Franchigia per risparmiatori",
+    rowCapitalTaxable: "Redditi da capitale imponibili",
+    capitalFavourable:
+      "Tassati con la tua aliquota personale, più conveniente del {rate} fisso. Devi richiederlo nella dichiarazione dei redditi (Anlage KAP).",
+    rowOtherIncome: "Lavoro autonomo, affitti e altro",
+    rowOwnShare: "Imposte e contributi per “{name}”",
+    taxShareNote:
+      "Tutti i guadagni, tranne i minijob esenti e quelli esentasse, sono tassati insieme. Il primo lavoro è tassato come se fosse il tuo unico reddito; a ogni altro guadagno è attribuita l'imposta aggiuntiva che comporta.",
+    taxCapital: "Imposta sui redditi da capitale",
+    rowFlatTax: "Imposta ad aliquota fissa",
+    rowEffectiveRate: "Aliquota effettiva",
+    capitalChurchHint:
+      "L'imposta ecclesiastica è deducibile e la legge ne tiene già conto nell'aliquota fissa: {rate} invece del 25\u00a0%.",
     disclaimerTitle: "Senza valore legale.",
     disclaimer:
       "Tutti i valori e i calcoli di imposte e contributi sono stime approssimative, senza alcuna garanzia di esattezza o completezza, e non costituiscono consulenza fiscale, legale o finanziaria. WorkTime è solo uno strumento di visualizzazione giocoso. Tutti i dati restano in questo browser.",
@@ -237,7 +302,7 @@ export const it: LocaleData = {
     chartGross: "Lordo",
     chartNet: "Netto",
     chartNetHint:
-      "Vista netta: imposte e contributi esclusi; i tempi si basano sul tuo stipendio netto.",
+      "Vista netta: imposte e contributi esclusi; i tempi si basano sul tuo guadagno netto.",
 
     // chart export
     exportChart: "Esporta grafico",
@@ -251,7 +316,7 @@ export const it: LocaleData = {
     shareLink: "Condividi",
     shareTitle: "Condividi come link",
     shareDescription:
-      "Il link contiene tutti i tuoi dati. Chiunque lo riceva può vederli. I dati si trovano dopo il # del link e non vengono mai inviati a un server.",
+      "Il link contiene tutto ciò che hai inserito, compresi i tuoi dati fiscali personali. Chiunque abbia il link può vederlo. I dati si trovano dopo il # del link; i browser non inviano questa parte al server.",
     shareCopy: "Copia link",
     shareCopied: "Link copiato",
     shareCopyFailed: "Impossibile copiare. Seleziona il link e copialo manualmente.",
@@ -279,7 +344,7 @@ export const it: LocaleData = {
     privacyLocal:
       "WorkTime funziona interamente nel tuo browser. I tuoi dati sono salvati solo nella memoria locale di questo browser e non vengono mai inviati a un server. Niente cookie, tracciamento, statistiche o risorse esterne: tutti i font e il codice sono forniti con l'app.",
     privacyShare:
-      "I link di condivisione contengono i tuoi dati dopo il # del link. I browser non inviano questa parte al server, ma chiunque riceva il link può leggere i dati.",
+      "I link di condivisione contengono, dopo il # del link, tutto ciò che hai inserito, compresi i tuoi dati fiscali personali. I browser non inviano questa parte al server, ma chiunque riceva il link può leggere i dati.",
     privacyServer:
       "Il server web che fornisce l'app può registrare dati tecnici di accesso (come indirizzo IP, ora e file richiesto) durante il normale funzionamento. Questo dipende da chi ospita l'app.",
     privacyMachineTranslated: "Traduzione automatica. Fa fede la versione inglese.",

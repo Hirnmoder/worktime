@@ -9,11 +9,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { yearlyFromFrequency } from "@/domain/compute";
+import { deductionMode, setTaxAuto, yearlyFromFrequency } from "@/domain/compute";
 import {
   DEDUCTION_CATEGORIES,
   FREQUENCIES,
-  initialGermanTax,
   newId,
   type AppState,
   type DeductibleItem,
@@ -55,8 +54,7 @@ export function addDeductible(s: AppState, name: string) {
 export function DeductibleTaxNote() {
   const { state, update } = useStore();
   const { t } = useI18n();
-  const m = state.money;
-  const mode = m.taxAuto ? "auto" : m.taxUnit;
+  const mode = deductionMode(state);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-2 pb-1 text-xs text-muted-foreground">
       <p className="max-w-prose">
@@ -65,20 +63,11 @@ export function DeductibleTaxNote() {
           // Alert: with a fixed amount the deductions have no tax effect at all.
           <span className="font-medium text-destructive">{t("deductibleNoteAmount")}</span>
         ) : (
-          t(mode === "auto" ? "deductibleNoteAuto" : "deductibleNotePercent")
+          mode && t(mode === "auto" ? "deductibleNoteAuto" : "deductibleNotePercent")
         )}
       </p>
-      {mode !== "auto" && (
-        <Button
-          variant="outline"
-          size="xs"
-          onClick={() =>
-            update((s) => {
-              s.money.germanTax ??= initialGermanTax(s);
-              s.money.taxAuto = true;
-            })
-          }
-        >
+      {mode && mode !== "auto" && (
+        <Button variant="outline" size="xs" onClick={() => update((s) => setTaxAuto(s, true))}>
           <Settings2Icon />
           {t("deductibleEnableGerman")}
         </Button>
