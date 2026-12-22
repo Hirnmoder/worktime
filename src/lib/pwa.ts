@@ -71,6 +71,18 @@ async function install(): Promise<void> {
   await event.prompt();
 }
 
+/**
+ * True where the app can only be installed from the browser's own menu: the
+ * browser never offers `beforeinstallprompt` and this is not the installed app.
+ */
+export function needsManualInstall(): boolean {
+  if ("onbeforeinstallprompt" in window) return false;
+  const installed =
+    (navigator as { standalone?: boolean }).standalone === true ||
+    (typeof matchMedia === "function" && matchMedia("(display-mode: standalone)").matches);
+  return !installed;
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);

@@ -13,6 +13,9 @@ export const de: LocaleData = {
     imported: "Daten importiert",
     importFailed: "Import fehlgeschlagen",
     invalidData: "Die Datei enthält ungültige WorkTime-Daten.",
+    importNotJson: "Die Datei enthält kein gültiges JSON.",
+    importNotExport: "Die Datei ist kein WorkTime-Export.",
+    importNewer: "Die Datei stammt aus einer neueren WorkTime-Version. Bitte aktualisiere die App.",
     storageCorrupt: "Gespeicherte Daten waren nicht lesbar und wurden zurückgesetzt.",
 
     settings: "Allgemein",
@@ -84,6 +87,10 @@ export const de: LocaleData = {
     yearly: "jährlich",
     spread: "Verteilen",
     usageYears: "Jahre",
+    purchased: "Gekauft am",
+    purchasedHint:
+      "Das Kaufdatum ist optional. Mit Datum zählt nur der Teil der Nutzungsdauer, der ins gewählte Jahr fällt.",
+    inYear: "in {year}",
     perYearShort: "pro Jahr",
     add: "Hinzufügen",
     remove: "Entfernen",
@@ -136,8 +143,7 @@ export const de: LocaleData = {
     taxDialogTitle: "Steuern & Sozialabgaben · Deutschland",
     taxDialogDescription:
       "Schätzung der Einkommensteuer-Veranlagung und der Arbeitnehmer-Sozialabgaben für {year}.",
-    taxYearFallback:
-      "Für {year} gibt es noch keine amtlichen Werte; es gelten die Werte von {used}.",
+    taxYearFallback: "WorkTime hat keine Werte für {year}; es gelten die Werte von {used}.",
     taxCurrencyNote: "Das deutsche System rechnet in Euro; Beträge werden als EUR behandelt.",
     taxAutomatic: "Automatisch berechnen",
     taxEstimateNote:
@@ -229,6 +235,7 @@ export const de: LocaleData = {
     exportChart: "Diagramm exportieren",
     exportPng: "PNG herunterladen",
     exportSvg: "SVG herunterladen",
+    exportFailed: "Das Diagramm konnte nicht exportiert werden.",
     exportSubtitle: "{year} · {timeframe} · {basis}",
     exportFooter: "Erstellt mit WorkTime · nur Schätzungen, ohne Gewähr",
 
@@ -251,6 +258,14 @@ export const de: LocaleData = {
 
     // App-Installation
     installApp: "App installieren",
+    installIntro: "Dieser Browser installiert Apps über sein eigenes Menü:",
+    installIos: "iPhone und iPad: Teilen → Zum Home-Bildschirm",
+    installAndroid: "Android: Browsermenü → Installieren oder App zum Startbildschirm hinzufügen",
+    installMac: "Safari auf dem Mac: Ablage → Zum Dock hinzufügen",
+    installFirefox:
+      "Firefox am Computer: das Web-App-Symbol in der Adressleiste. Es ist nicht auf allen Systemen verfügbar; nutze sonst einen anderen Browser.",
+    installHttps:
+      "Diese Seite wurde nicht über HTTPS geöffnet. Ohne HTTPS lässt sich die App nicht richtig installieren und funktioniert nicht offline.",
     legalNotices: "Lizenzen & Datenschutz",
     imprint: "Impressum",
     privacyLocal:
@@ -270,6 +285,7 @@ export const de: LocaleData = {
     easterMonday: "Ostermontag",
     labourDay: "Tag der Arbeit",
     liberationDay: "Tag der Befreiung",
+    uprisingDay: "Jahrestag des Volksaufstands 1953",
     ascension: "Christi Himmelfahrt",
     whitSunday: "Pfingstsonntag",
     whitMonday: "Pfingstmontag",

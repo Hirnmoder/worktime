@@ -7,6 +7,7 @@
  */
 import geistMonoUrl from "@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2?url";
 import geistUrl from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
+import { toHexColor } from "@/lib/color";
 import { SUNBURST_SIZE, roundedSector, type Sector } from "./Sunburst";
 
 export interface ExportRow {
@@ -203,11 +204,7 @@ export function embeddedFontCss(): Promise<string> {
   return fontCssCache;
 }
 
-/**
- * Resolves any CSS colour (variables, relative colour syntax) to the computed
- * value, so it can live in a standalone SVG.
- */
-export function resolveColor(css: string): string {
+function computedColor(css: string): string {
   const probe = document.createElement("span");
   probe.style.color = css;
   probe.style.display = "none";
@@ -215,6 +212,14 @@ export function resolveColor(css: string): string {
   const resolved = getComputedStyle(probe).color;
   probe.remove();
   return resolved || css;
+}
+
+/**
+ * Resolves any CSS colour (variables, relative colour syntax) to a hex value, so
+ * it can live in a standalone SVG; translucent colours are blended onto `backdrop`.
+ */
+export function resolveColor(css: string, backdrop = "var(--card)"): string {
+  return toHexColor(computedColor(css), computedColor(backdrop));
 }
 
 /** Rasterises an SVG string to a PNG blob at `scale` × its size. */

@@ -17,27 +17,46 @@ export interface ExportEnvelope<T> {
   data: T;
 }
 
-/** Validates unknown input and returns typed data, or throws with a readable message. */
+/** Validates unknown input and returns typed data, or throws. */
 export type Parser<T> = (input: unknown) => T;
+
+/** Why an import was refused; the UI translates it. */
+export type ImportProblem = "notJson" | "notExport" | "newerVersion" | "invalidData";
 
 export class ImportError extends Error {
   override name = "ImportError";
+  readonly problem: ImportProblem;
+  constructor(problem: ImportProblem, options?: ErrorOptions) {
+    super(`Import refused: ${problem}`, options);
+    this.problem = problem;
+  }
 }
 
 const STORAGE_PREFIX = `${APP_ID}:`;
 
-export function loadLocal<T>(key: string, parse: Parser<T>): T | undefined {
-  const raw = localStorage.getItem(STORAGE_PREFIX + key);
+/** Reads `key` from this browser's storage (or the tab's, with `sessionStorage`). */
+export function loadLocal<T>(
+  key: string,
+  parse: Parser<T>,
+  storage: Storage = localStorage,
+): T | undefined {
+  const raw = storage.getItem(STORAGE_PREFIX + key);
   if (raw === null) return undefined;
   return parse(JSON.parse(raw));
 }
 
-export function saveLocal(key: string, data: unknown): void {
-  localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(data));
+export function saveLocal(key: string, data: unknown, storage: Storage = localStorage): void {
+  storage.setItem(STORAGE_PREFIX + key, JSON.stringify(data));
 }
 
-export function removeLocal(key: string): void {
-  localStorage.removeItem(STORAGE_PREFIX + key);
+export function removeLocal(key: string, storage: Storage = localStorage): void {
+  storage.removeItem(STORAGE_PREFIX + key);
+}
+
+/** Copies the raw value of `key` to `backupKey`, whatever it contains. */
+export function backupLocal(key: string, backupKey: string): void {
+  const raw = localStorage.getItem(STORAGE_PREFIX + key);
+  if (raw !== null) localStorage.setItem(STORAGE_PREFIX + backupKey, raw);
 }
 
 export function createEnvelope<T>(data: T, version: number, now = new Date()): ExportEnvelope<T> {
@@ -45,8 +64,9 @@ export function createEnvelope<T>(data: T, version: number, now = new Date()): E
 }
 
 /**
- * Parses exported JSON text. `migrate` receives the payload and its version and
- * must return data in the current shape (or throw for unsupported versions).
+ * Parses exported JSON text; throws ImportError if it cannot be used. `migrate`
+ * receives the payload and its version and must return data in the current shape
+ * (or throw for unsupported versions).
  */
 export function parseEnvelope<T>(
   text: string,
@@ -58,7 +78,7 @@ export function parseEnvelope<T>(
   try {
     json = JSON.parse(text);
   } catch {
-    throw new ImportError("The file is not valid JSON.");
+    throw new ImportError("notJson");
   }
 
   if (
@@ -67,17 +87,17 @@ export function parseEnvelope<T>(
     (json as Partial<ExportEnvelope<unknown>>).app !== APP_ID ||
     typeof (json as Partial<ExportEnvelope<unknown>>).version !== "number"
   ) {
-    throw new ImportError("The file is not a WorkTime export.");
+    throw new ImportError("notExport");
   }
 
   const { version, data } = json as ExportEnvelope<unknown>;
-  if (version > currentVersion) {
-    throw new ImportError(
-      `The file was exported by a newer WorkTime (data version ${version}). Please update the app.`,
-    );
-  }
+  if (version > currentVersion) throw new ImportError("newerVersion");
 
-  return parse(version === currentVersion ? data : migrate(data, version));
+  try {
+    return parse(version === currentVersion ? data : migrate(data, version));
+  } catch (error) {
+    throw new ImportError("invalidData", { cause: error });
+  }
 }
 
 /** Saves a blob as a file via a temporary download link. */

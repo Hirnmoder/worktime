@@ -1,6 +1,7 @@
 /**
  * Service worker. The build fills in VERSION and PRECACHE (plugins/serviceWorker.ts).
- * App page: network first, cached copy offline. App files: cache first.
+ * App page: network first, offline the copy that belongs to this version's files.
+ * App files: cache first.
  * Everything else (e.g. the hoster's /legal.html) goes to the network.
  */
 
@@ -17,9 +18,12 @@ const APP_FILES = new Set(PRECACHE.map((path) => new URL(path, scope).href));
 
 sw.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.addAll(PRECACHE.map((path) => new URL(path, scope).href))),
+    caches.open(CACHE).then((cache) =>
+      // "no-cache": revalidate, so no outdated copy from the HTTP cache is kept.
+      cache.addAll(
+        PRECACHE.map((path) => new Request(new URL(path, scope), { cache: "no-cache" })),
+      ),
+    ),
   );
 });
 
@@ -40,12 +44,10 @@ sw.addEventListener("activate", (event) => {
 
 /** @param {Request} request */
 async function networkFirstPage(request) {
-  const cache = await caches.open(CACHE);
   try {
-    const response = await fetch(request);
-    if (response.ok) await cache.put(PAGE, response.clone());
-    return response;
+    return await fetch(request);
   } catch (error) {
+    const cache = await caches.open(CACHE);
     const cached = await cache.match(PAGE);
     if (cached) return cached;
     throw error;

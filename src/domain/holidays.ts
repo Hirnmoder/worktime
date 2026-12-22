@@ -114,7 +114,12 @@ const reformationSince2018 = fixed("reformationDay", 10, 31, 2018);
 const GERMANY_STATE: Record<GermanState, Rule[]> = {
   BW: [epiphany, corpusChristi, allSaints],
   BY: [epiphany, corpusChristi, assumption, allSaints],
-  BE: [fixed("womensDay", 3, 8, 2019), onlyIn([2020, 2025], fixed("liberationDay", 5, 8))],
+  BE: [
+    fixed("womensDay", 3, 8, 2019),
+    onlyIn([2020, 2025], fixed("liberationDay", 5, 8)),
+    // 75th anniversary of the 1953 uprising in East Germany.
+    onlyIn([2028], fixed("uprisingDay", 6, 17)),
+  ],
   BB: [easterSundayRule, whitSunday, reformation],
   HB: [reformationSince2018],
   HH: [reformationSince2018],

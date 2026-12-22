@@ -29,10 +29,14 @@ export function NumberField({
   const { locale } = useI18n();
   const [draft, setDraft] = useState<string | null>(null);
 
+  const editText = formatNumber(value, locale, decimals, false, 0);
+
   function commit() {
     if (draft === null) return;
-    const parsed = parseNumber(draft, decimalSeparator(locale));
     setDraft(null);
+    // Untouched text may be a rounded display of the value; it must not replace it.
+    if (draft === editText) return;
+    const parsed = parseNumber(draft, decimalSeparator(locale));
     if (parsed !== undefined && parsed !== value) onCommit(Math.min(max, Math.max(min, parsed)));
   }
 
@@ -42,7 +46,7 @@ export function NumberField({
       autoComplete="off"
       value={draft ?? formatNumber(value, locale, decimals, grouping, 0)}
       onFocus={(e) => {
-        setDraft(formatNumber(value, locale, decimals, false, 0));
+        setDraft(editText);
         requestAnimationFrame(() => e.target.select());
       }}
       onChange={(e) => setDraft(e.target.value)}

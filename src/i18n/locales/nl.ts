@@ -13,6 +13,9 @@ export const nl: LocaleData = {
     imported: "Gegevens geïmporteerd",
     importFailed: "Importeren mislukt",
     invalidData: "Het bestand bevat ongeldige WorkTime-gegevens.",
+    importNotJson: "Het bestand is geen geldige JSON.",
+    importNotExport: "Het bestand is geen WorkTime-export.",
+    importNewer: "Het bestand komt uit een nieuwere versie van WorkTime. Werk de app bij.",
     storageCorrupt: "Opgeslagen gegevens konden niet worden gelezen en zijn gereset.",
 
     // sections
@@ -90,6 +93,10 @@ export const nl: LocaleData = {
     yearly: "jaarlijks",
     spread: "Spreiden",
     usageYears: "Jaren",
+    purchased: "Gekocht op",
+    purchasedHint:
+      "De aankoopdatum is optioneel. Met een datum telt alleen het deel van de gebruiksduur dat in het gekozen jaar valt.",
+    inYear: "in {year}",
     perYearShort: "per jaar",
     add: "Toevoegen",
     remove: "Verwijderen",
@@ -145,7 +152,7 @@ export const nl: LocaleData = {
     taxDialogDescription:
       "Schatting van de jaarlijkse aanslag inkomstenbelasting en de sociale premies van de werknemer over {year}.",
     taxYearFallback:
-      "Nog geen officiële cijfers voor {year}; de cijfers van {used} worden gebruikt.",
+      "WorkTime heeft geen cijfers voor {year}; de cijfers van {used} worden gebruikt.",
     taxCurrencyNote: "Het Duitse stelsel rekent in euro's; bedragen worden als EUR behandeld.",
     taxAutomatic: "Automatisch berekenen",
     taxEstimateNote:
@@ -237,6 +244,7 @@ export const nl: LocaleData = {
     exportChart: "Grafiek exporteren",
     exportPng: "PNG downloaden",
     exportSvg: "SVG downloaden",
+    exportFailed: "De grafiek kon niet worden geëxporteerd.",
     exportSubtitle: "{year} · {timeframe} · {basis}",
     exportFooter: "Gemaakt met WorkTime · alleen schattingen, niet juridisch bindend",
 
@@ -259,6 +267,14 @@ export const nl: LocaleData = {
 
     // app install
     installApp: "App installeren",
+    installIntro: "Deze browser installeert apps via het eigen menu:",
+    installIos: "iPhone en iPad: Deel → Zet op beginscherm",
+    installAndroid: "Android: browsermenu → Installeren of App toevoegen aan startscherm",
+    installMac: "Safari op een Mac: Archief → Voeg toe aan Dock",
+    installFirefox:
+      "Firefox op een computer: het web-app-pictogram in de adresbalk. Niet elk systeem biedt dit aan; gebruik anders een andere browser.",
+    installHttps:
+      "Deze pagina is niet via HTTPS geopend. Zonder HTTPS kan de app niet goed worden geïnstalleerd en werkt hij niet offline.",
     legalNotices: "Licenties & privacy",
     imprint: "Colofon",
     privacyLocal:
@@ -278,6 +294,7 @@ export const nl: LocaleData = {
     easterMonday: "Tweede Paasdag",
     labourDay: "Dag van de Arbeid",
     liberationDay: "Bevrijdingsdag",
+    uprisingDay: "Herdenking van de opstand van 1953",
     ascension: "Hemelvaartsdag",
     whitSunday: "Eerste Pinksterdag",
     whitMonday: "Tweede Pinksterdag",

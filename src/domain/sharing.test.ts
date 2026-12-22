@@ -35,6 +35,23 @@ describe("sharing state", () => {
     expect(ids).not.toContain(original.expenses.recurring[0].id);
   });
 
+  it("opens links made before one-off expenses had a purchase date", async () => {
+    const s = createDefaultState("en-US");
+    const old = toSharedState(s);
+    const data = {
+      ...old,
+      expenses: {
+        ...old.expenses,
+        oneOff: old.expenses.oneOff.map(({ purchased: _purchased, ...item }) => item),
+      },
+    };
+    const opened = await decodeSharedState(await encodeShare(data, 1), {
+      language: "en",
+      collapsed: [],
+    });
+    expect(opened.expenses.oneOff.map((e) => e.purchased)).toEqual([null, null]);
+  });
+
   it("refuses invalid or newer data", async () => {
     const collapsed = [...receiver.collapsed];
     await expect(

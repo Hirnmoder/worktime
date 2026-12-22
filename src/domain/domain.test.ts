@@ -29,7 +29,9 @@ import {
   languageOf,
   migrateAppState,
   parseAppState,
+  parseStoredState,
   preferredLocale,
+  toStoredState,
   type AppState,
 } from "./model";
 import { typicalYearlySalary } from "./currency";
@@ -113,6 +115,12 @@ describe("holidays", () => {
     expect(days("DE-HH", 2017).filter((d) => d === "2017-10-31")).toHaveLength(1);
     expect(days("DE-BY", 2016)).not.toContain("2016-10-31");
     expect(days("DE-BY", 2026)).toContain("2026-08-15");
+  });
+
+  it("includes Berlin's one-off holidays", () => {
+    expect(days("DE-BE", 2025)).toContain("2025-05-08");
+    expect(days("DE-BE", 2028)).toContain("2028-06-17");
+    expect(days("DE-BE", 2027)).not.toContain("2027-06-17");
   });
 
   it("lists Austria and Switzerland", () => {
@@ -240,8 +248,25 @@ describe("money", () => {
     expect(yearlyFromFrequency(100, "monthly", 2026)).toBe(1200);
     expect(yearlyFromFrequency(100, "quarterly", 2026)).toBe(400);
     expect(yearlyFromFrequency(70, "weekly", 2026)).toBe(3650);
-    expect(yearlyOneOff({ amount: 900, spread: true, years: 3 })).toBe(300);
-    expect(yearlyOneOff({ amount: 900, spread: false, years: 3 })).toBe(900);
+    expect(yearlyOneOff({ amount: 900, spread: true, years: 3, purchased: null }, 2026)).toBe(300);
+    expect(yearlyOneOff({ amount: 900, spread: false, years: 3, purchased: null }, 2026)).toBe(900);
+  });
+
+  it("counts dated one-off expenses only in the years they are used", () => {
+    // July 2 is the middle of a 365-day year: half a year in 2025, two full ones, half in 2028.
+    const phone = { amount: 900, spread: true, years: 3, purchased: "2025-07-02" };
+    const perYear = [2024, 2025, 2026, 2027, 2028, 2029].map((y) => yearlyOneOff(phone, y));
+    expect(perYear[0]).toBe(0);
+    expect(perYear[1]).toBeCloseTo((300 * 183) / 365, 6);
+    expect(perYear[2]).toBe(300);
+    expect(perYear[3]).toBe(300);
+    expect(perYear[5]).toBe(0);
+    expect(perYear.reduce((a, b) => a + b)).toBeCloseTo(900, 6);
+
+    const atOnce = { ...phone, spread: false };
+    expect([2024, 2025, 2026].map((y) => yearlyOneOff(atOnce, y))).toEqual([0, 900, 0]);
+    const newYear = { ...phone, purchased: "2026-01-01" };
+    expect([2025, 2026, 2028, 2029].map((y) => yearlyOneOff(newYear, y))).toEqual([0, 300, 300, 0]);
   });
 });
 
@@ -414,10 +439,30 @@ describe("breakdown", () => {
 });
 
 describe("state validation", () => {
-  it("passes current data through the (empty) migration chain", () => {
+  /** The state as version 1 stored it: bare, and without purchase dates. */
+  const version1 = (s: AppState) => ({
+    ...s,
+    expenses: {
+      ...s.expenses,
+      oneOff: s.expenses.oneOff.map(({ purchased: _purchased, ...item }) => item),
+    },
+  });
+
+  it("migrates older data step by step and refuses unknown versions", () => {
     const s = state();
     expect(migrateAppState(s, DATA_VERSION)).toBe(s);
-    expect(() => migrateAppState(s, DATA_VERSION - 1)).toThrow(/No migration/);
+    expect(parseAppState(migrateAppState(version1(s), 1))).toEqual(s);
+    expect(migrateAppState("garbage", 1)).toBe("garbage");
+    expect(() => migrateAppState(s, 0)).toThrow(/No migration/);
+  });
+
+  it("stores the data version and reads data stored before there was one", () => {
+    const s = state();
+    const stored: unknown = JSON.parse(JSON.stringify(toStoredState(s)));
+    expect(stored).toMatchObject({ version: DATA_VERSION });
+    expect(parseStoredState(stored)).toEqual(s);
+    expect(parseStoredState(version1(s))).toEqual(s);
+    expect(() => parseStoredState({ version: DATA_VERSION + 1, data: s })).toThrow(/newer/);
   });
 
   it("accepts the default state and rejects broken data", () => {

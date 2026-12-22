@@ -19,7 +19,16 @@ export function serviceWorker(): Plugin {
         (file) => !file.endsWith(".map") && file !== "index.html",
       );
       const files = ["./", ...built, ...readdirSync(PUBLIC_DIR)].toSorted();
-      const version = createHash("sha256").update(files.join("\n")).digest("hex").slice(0, 12);
+      // Hash the contents, not only the names: icons, the manifest and
+      // licenses.json keep their names when they change.
+      const hash = createHash("sha256").update(files.join("\n"));
+      for (const file of Object.keys(bundle).toSorted()) {
+        const output = bundle[file];
+        hash.update(output.type === "chunk" ? output.code : output.source);
+      }
+      for (const file of readdirSync(PUBLIC_DIR).toSorted())
+        hash.update(readFileSync(new URL(file, PUBLIC_DIR)));
+      const version = hash.digest("hex").slice(0, 12);
       const source = readFileSync(TEMPLATE, "utf8")
         .replace("__VERSION__", version)
         .replace(`'"__PRECACHE__"'`, `'${JSON.stringify(files)}'`);

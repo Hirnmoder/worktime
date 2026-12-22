@@ -142,7 +142,7 @@ export function LegalDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent lang="en" className="flex max-h-[92vh] flex-col sm:max-w-3xl">
+      <DialogContent lang="en" className="flex flex-col overflow-hidden sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{LEGAL.legalTitle}</DialogTitle>
           <DialogDescription>{LEGAL.legalDescription}</DialogDescription>

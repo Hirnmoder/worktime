@@ -13,6 +13,9 @@ export const it: LocaleData = {
     imported: "Dati importati",
     importFailed: "Importazione non riuscita",
     invalidData: "Il file contiene dati WorkTime non validi.",
+    importNotJson: "Il file non è un JSON valido.",
+    importNotExport: "Il file non è un'esportazione di WorkTime.",
+    importNewer: "Il file proviene da una versione più recente di WorkTime. Aggiorna l'app.",
     storageCorrupt: "Non è stato possibile leggere i dati salvati, che sono stati ripristinati.",
 
     // sections
@@ -90,6 +93,10 @@ export const it: LocaleData = {
     yearly: "annuale",
     spread: "Ripartisci",
     usageYears: "Anni",
+    purchased: "Acquistato il",
+    purchasedHint:
+      "La data di acquisto è facoltativa. Con una data conta solo la parte del periodo di utilizzo che ricade nell'anno scelto.",
+    inYear: "nel {year}",
     perYearShort: "all'anno",
     add: "Aggiungi",
     remove: "Rimuovi",
@@ -144,8 +151,7 @@ export const it: LocaleData = {
     taxDialogTitle: "Imposte e contributi · Germania",
     taxDialogDescription:
       "Stima dell'imposta annuale sul reddito e dei contributi previdenziali a carico del lavoratore per il {year}.",
-    taxYearFallback:
-      "Non ci sono ancora valori ufficiali per il {year}; si usano quelli del {used}.",
+    taxYearFallback: "WorkTime non ha valori per il {year}; si usano quelli del {used}.",
     taxCurrencyNote: "Il sistema tedesco funziona in euro; gli importi sono trattati come EUR.",
     taxAutomatic: "Calcola automaticamente",
     taxEstimateNote:
@@ -237,6 +243,7 @@ export const it: LocaleData = {
     exportChart: "Esporta grafico",
     exportPng: "Scarica PNG",
     exportSvg: "Scarica SVG",
+    exportFailed: "Non è stato possibile esportare il grafico.",
     exportSubtitle: "{year} · {timeframe} · {basis}",
     exportFooter: "Creato con WorkTime · solo stime, senza valore legale",
 
@@ -259,6 +266,14 @@ export const it: LocaleData = {
 
     // app install
     installApp: "Installa app",
+    installIntro: "Questo browser installa le app dal proprio menu:",
+    installIos: "iPhone e iPad: Condividi → Aggiungi alla schermata Home",
+    installAndroid: "Android: menu del browser → Installa o Aggiungi a schermata Home",
+    installMac: "Safari su Mac: File → Aggiungi al Dock",
+    installFirefox:
+      "Firefox su computer: l'icona dell'app web nella barra degli indirizzi. Non è disponibile su tutti i sistemi; se manca, usa un altro browser.",
+    installHttps:
+      "Questa pagina non è stata aperta tramite HTTPS. Senza HTTPS l'app non può essere installata correttamente né funzionare offline.",
     legalNotices: "Licenze e privacy",
     imprint: "Note legali",
     privacyLocal:
@@ -278,6 +293,7 @@ export const it: LocaleData = {
     easterMonday: "Lunedì dell'Angelo",
     labourDay: "Festa del lavoro",
     liberationDay: "Giorno della Liberazione",
+    uprisingDay: "Anniversario della rivolta del 1953",
     ascension: "Ascensione",
     whitSunday: "Pentecoste",
     whitMonday: "Lunedì di Pentecoste",

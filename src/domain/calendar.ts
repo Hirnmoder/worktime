@@ -84,6 +84,14 @@ export function countWeekdaysInYear(year: number, weekdays: Set<Weekday>): numbe
   return count;
 }
 
+/** A date (YYYY-MM-DD) as a position on the year axis: 2026-07-02 → ≈ 2026.5. */
+export function yearPosition(isoDate: string): number {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  const year = date.getUTCFullYear();
+  const jan1 = Date.parse(`${isoDate.slice(0, 4)}-01-01T00:00:00Z`);
+  return year + (date.getTime() - jan1) / MS_PER_DAY / daysInYear(year);
+}
+
 /** Calendar date reached after `fraction` (0…1) of the year, counted from Jan 1. */
 export function dateAtYearFraction(year: number, fraction: number): Date {
   const clamped = Math.min(1, Math.max(0, fraction));

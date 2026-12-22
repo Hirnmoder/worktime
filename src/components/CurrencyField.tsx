@@ -65,7 +65,7 @@ export function CurrencyField({
   const symbol = moneyParts(0, value, locale).unit;
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 max-sm:gap-1">
       {/* Symbol first, then one joined control: code input + picker button. */}
       <span
         aria-hidden
@@ -82,7 +82,7 @@ export function CurrencyField({
           spellCheck={false}
           title={t("currencyCustom")}
           onChange={(e) => onChange(e.target.value.slice(0, 3))}
-          className="h-11 w-24 rounded-r-none text-center font-mono text-2xl font-semibold tracking-widest focus-visible:z-10"
+          className="h-11 w-24 rounded-r-none text-center font-mono text-2xl font-semibold tracking-widest max-sm:w-14 max-sm:px-1 max-sm:text-lg max-sm:tracking-normal focus-visible:z-10"
         />
         <DropdownMenu>
           <DropdownMenuTrigger

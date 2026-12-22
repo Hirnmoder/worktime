@@ -13,6 +13,10 @@ export const fr: LocaleData = {
     imported: "Données importées",
     importFailed: "Échec de l'importation",
     invalidData: "Le fichier contient des données WorkTime non valides.",
+    importNotJson: "Le fichier n'est pas un JSON valide.",
+    importNotExport: "Le fichier n'est pas un export WorkTime.",
+    importNewer:
+      "Le fichier provient d'une version plus récente de WorkTime. Mettez l'application à jour.",
     storageCorrupt: "Les données enregistrées étaient illisibles et ont été réinitialisées.",
 
     // sections
@@ -90,6 +94,10 @@ export const fr: LocaleData = {
     yearly: "annuel",
     spread: "Étaler",
     usageYears: "Années",
+    purchased: "Acheté le",
+    purchasedHint:
+      "La date d'achat est facultative. Avec une date, seule la partie de la durée d'utilisation comprise dans l'année choisie est comptée.",
+    inYear: "en {year}",
     perYearShort: "par an",
     add: "Ajouter",
     remove: "Supprimer",
@@ -145,7 +153,7 @@ export const fr: LocaleData = {
     taxDialogDescription:
       "Estimation de l'impôt annuel sur le revenu et des cotisations sociales salariales pour {year}.",
     taxYearFallback:
-      "Pas encore de chiffres officiels pour {year}\u00a0; ceux de {used} sont utilisés.",
+      "WorkTime n'a pas de chiffres pour {year}\u00a0; ceux de {used} sont utilisés.",
     taxCurrencyNote:
       "Le système allemand fonctionne en euros\u00a0; les montants sont traités comme des EUR.",
     taxAutomatic: "Calculer automatiquement",
@@ -238,6 +246,7 @@ export const fr: LocaleData = {
     exportChart: "Exporter le graphique",
     exportPng: "Télécharger en PNG",
     exportSvg: "Télécharger en SVG",
+    exportFailed: "Le graphique n'a pas pu être exporté.",
     exportSubtitle: "{year} · {timeframe} · {basis}",
     exportFooter: "Créé avec WorkTime · simples estimations, sans valeur juridique",
 
@@ -260,6 +269,14 @@ export const fr: LocaleData = {
 
     // app install
     installApp: "Installer l'appli",
+    installIntro: "Ce navigateur installe les applications depuis son propre menu\u00a0:",
+    installIos: "iPhone et iPad\u00a0: Partager → Sur l'écran d'accueil",
+    installAndroid: "Android\u00a0: menu du navigateur → Installer ou Ajouter à l'écran d'accueil",
+    installMac: "Safari sur Mac\u00a0: Fichier → Ajouter au Dock",
+    installFirefox:
+      "Firefox sur ordinateur\u00a0: l'icône d'application web dans la barre d'adresse. Elle n'existe pas sur tous les systèmes\u00a0; sinon, utilisez un autre navigateur.",
+    installHttps:
+      "Cette page n'a pas été ouverte en HTTPS. Sans HTTPS, l'application ne peut pas être installée correctement ni fonctionner hors ligne.",
     legalNotices: "Licences et confidentialité",
     imprint: "Mentions légales",
     privacyLocal:
@@ -279,6 +296,7 @@ export const fr: LocaleData = {
     easterMonday: "Lundi de Pâques",
     labourDay: "Fête du Travail",
     liberationDay: "Jour de la Libération",
+    uprisingDay: "Anniversaire du soulèvement de 1953",
     ascension: "Ascension",
     whitSunday: "Dimanche de Pentecôte",
     whitMonday: "Lundi de Pentecôte",

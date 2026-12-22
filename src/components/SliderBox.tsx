@@ -159,10 +159,13 @@ export function SliderBox({
   const unavailable = !Number.isFinite(value);
 
   const [shown, jumpTo] = useAnimatedNumber(value, units?.value);
-  const cornerIcons = Math.max(1, info ? 1 : 0, (action ? 1 : 0) + (link ? 1 : 0));
+  const cornerIcons = Math.max(info ? 1 : 0, (action ? 1 : 0) + (link ? 1 : 0));
 
   const fill = rangeMax > min ? Math.min(1, Math.max(0, (shown - min) / (rangeMax - min))) : 0;
   const parts = unavailable ? { value: "—" } : format(shown);
+  // Shrinks long values to the width of the box: 1ch = 0.6em in the mono font, next
+  // to the padding and the unit (or the wider unit switch).
+  const fitWidth = `calc((100cqi - ${units ? 7 : 4}rem) / ${(0.6 * Math.max(1, parts.value.length)).toFixed(1)})`;
   const valueText = unavailable
     ? "—"
     : [format(value).value, format(value).unit].filter(Boolean).join(" ");
@@ -217,14 +220,19 @@ export function SliderBox({
     e.currentTarget.releasePointerCapture?.(e.pointerId);
   }
 
+  const editText = () =>
+    formatNumber(value, locale, Math.max(decimalsOf(step), countDecimals(value)), false);
+
   function startEdit() {
-    setDraft(formatNumber(value, locale, Math.max(decimalsOf(step), countDecimals(value)), false));
+    setDraft(editText());
     setEditing(true);
   }
 
   function commitEdit() {
-    const parsed = parseNumber(draft, decimalSeparator(locale));
     setEditing(false);
+    // Untouched text may be a rounded display of the value; it must not replace it.
+    if (draft === editText()) return;
+    const parsed = parseNumber(draft, decimalSeparator(locale));
     if (parsed !== undefined) emit(Math.min(hardMax, Math.max(min, parsed)));
   }
 
@@ -273,7 +281,7 @@ export function SliderBox({
       data-size={size}
       style={style}
       className={cn(
-        "group/slider relative isolate h-36 cursor-ew-resize aria-disabled:cursor-default aria-disabled:opacity-60 data-[size=sm]:h-28 touch-pan-y overflow-hidden rounded-2xl border bg-card select-none",
+        "@container group/slider relative isolate h-36 cursor-ew-resize aria-disabled:cursor-default aria-disabled:opacity-60 data-[size=sm]:h-28 touch-pan-y overflow-hidden rounded-2xl border bg-card select-none",
         "transition-[border-color,box-shadow] duration-200 outline-none",
         "hover:border-[color-mix(in_oklch,var(--accent)_45%,transparent)]",
         "focus-visible:border-(--accent) focus-visible:ring-3 focus-visible:ring-[color-mix(in_oklch,var(--accent)_35%,transparent)]",
@@ -308,7 +316,7 @@ export function SliderBox({
           id={labelId}
           // Keep the centred label clear of the wider corner group (icons ≈ 1.375rem each).
           style={{ maxWidth: `calc(100% - ${2 * (0.5 + 1.375 * cornerIcons)}rem)` }}
-          className="truncate text-center text-xs font-medium tracking-wide text-muted-foreground uppercase"
+          className="line-clamp-2 text-center text-xs leading-tight font-medium tracking-wide text-balance hyphens-auto text-muted-foreground uppercase max-sm:text-[11px] max-sm:tracking-normal"
         >
           {label}
         </span>
@@ -336,7 +344,7 @@ export function SliderBox({
               size === "sm" ? "text-2xl" : "text-3xl sm:text-4xl",
             )}
           >
-            {parts.value}
+            <span style={{ fontSize: `min(1em, ${fitWidth})` }}>{parts.value}</span>
             {units ? (
               <span
                 // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- inline group inside the value line
@@ -374,7 +382,9 @@ export function SliderBox({
           </span>
         )}
 
-        <span className="h-4 text-xs text-muted-foreground">{hint}</span>
+        <span className="line-clamp-2 min-h-4 text-center text-xs leading-tight text-muted-foreground">
+          {hint}
+        </span>
       </div>
 
       {info && (

@@ -10,6 +10,9 @@ export const messages = {
   imported: "Data imported",
   importFailed: "Import failed",
   invalidData: "The file contains invalid WorkTime data.",
+  importNotJson: "The file is not valid JSON.",
+  importNotExport: "The file is not a WorkTime export.",
+  importNewer: "The file was exported by a newer WorkTime. Please update the app.",
   storageCorrupt: "Saved data could not be read and was reset.",
 
   // sections
@@ -86,6 +89,10 @@ export const messages = {
   yearly: "yearly",
   spread: "Spread",
   usageYears: "Years",
+  purchased: "Purchased",
+  purchasedHint:
+    "The purchase date is optional. With a date, only the part of the usage period that falls in the selected year counts.",
+  inYear: "in {year}",
   perYearShort: "per year",
   add: "Add",
   remove: "Remove",
@@ -140,7 +147,7 @@ export const messages = {
   taxDialogTitle: "Taxes & social security · Germany",
   taxDialogDescription:
     "Estimate of the annual income tax assessment and the employee's social security contributions for {year}.",
-  taxYearFallback: "No official figures for {year} yet; the {used} figures are used.",
+  taxYearFallback: "WorkTime has no figures for {year}; the {used} figures are used.",
   taxCurrencyNote: "The German system works in euros; amounts are treated as EUR.",
   taxAutomatic: "Calculate automatically",
   taxEstimateNote:
@@ -231,6 +238,7 @@ export const messages = {
   exportChart: "Export chart",
   exportPng: "Download PNG",
   exportSvg: "Download SVG",
+  exportFailed: "The chart could not be exported.",
   exportSubtitle: "{year} · {timeframe} · {basis}",
   exportFooter: "Created with WorkTime · estimates only, not legally binding",
 
@@ -252,6 +260,14 @@ export const messages = {
 
   // app install
   installApp: "Install app",
+  installIntro: "This browser installs apps from its own menu:",
+  installIos: "iPhone and iPad: Share → Add to Home Screen",
+  installAndroid: "Android: browser menu → Install or Add app to Home screen",
+  installMac: "Safari on a Mac: File → Add to Dock",
+  installFirefox:
+    "Firefox on a computer: the web app icon in the address bar. Only some systems offer it, so use another browser if it is missing.",
+  installHttps:
+    "This page was not opened over HTTPS. Without it, the app cannot be installed properly or work offline.",
 
   // legal
   legalNotices: "Licenses & privacy",
@@ -274,6 +290,7 @@ export const holidays = {
   easterMonday: "Easter Monday",
   labourDay: "Labour Day",
   liberationDay: "Liberation Day",
+  uprisingDay: "Anniversary of the 1953 Uprising",
   ascension: "Ascension Day",
   whitSunday: "Whit Sunday",
   whitMonday: "Whit Monday",

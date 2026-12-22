@@ -12,6 +12,9 @@ export const fi: LocaleData = {
     imported: "Tiedot tuotu",
     importFailed: "Tuonti epäonnistui",
     invalidData: "Tiedosto sisältää virheellisiä WorkTime-tietoja.",
+    importNotJson: "Tiedosto ei ole kelvollista JSON-muotoa.",
+    importNotExport: "Tiedosto ei ole WorkTime-vienti.",
+    importNewer: "Tiedosto on peräisin uudemmasta WorkTime-versiosta. Päivitä sovellus.",
     storageCorrupt: "Tallennettuja tietoja ei voitu lukea, joten ne palautettiin oletuksiin.",
 
     // sections
@@ -87,6 +90,10 @@ export const fi: LocaleData = {
     yearly: "vuosittain",
     spread: "Jaksota",
     usageYears: "Vuodet",
+    purchased: "Ostettu",
+    purchasedHint:
+      "Ostopäivä on valinnainen. Jos se on annettu, vain valitulle vuodelle osuva osa käyttöajasta lasketaan.",
+    inYear: "vuonna {year}",
     perYearShort: "vuodessa",
     add: "Lisää",
     remove: "Poista",
@@ -142,7 +149,7 @@ export const fi: LocaleData = {
     taxDialogDescription:
       "Arvio vuoden {year} lopullisesta tuloverosta ja työntekijän sosiaaliturvamaksuista.",
     taxYearFallback:
-      "Vuodelle {year} ei ole vielä virallisia lukuja; käytössä ovat vuoden {used} luvut.",
+      "WorkTimessa ei ole lukuja vuodelle {year}; käytössä ovat vuoden {used} luvut.",
     taxCurrencyNote: "Saksan järjestelmä laskee euroissa; summia käsitellään euroina (EUR).",
     taxAutomatic: "Laske automaattisesti",
     taxEstimateNote:
@@ -233,6 +240,7 @@ export const fi: LocaleData = {
     exportChart: "Vie kaavio",
     exportPng: "Lataa PNG",
     exportSvg: "Lataa SVG",
+    exportFailed: "Kaavion vienti epäonnistui.",
     exportSubtitle: "{year} · {timeframe} · {basis}",
     exportFooter: "Tehty WorkTime-sovelluksella · vain arvioita, ei oikeudellisesti sitova",
 
@@ -255,6 +263,14 @@ export const fi: LocaleData = {
 
     // app install
     installApp: "Asenna sovellus",
+    installIntro: "Tämä selain asentaa sovellukset omasta valikostaan:",
+    installIos: "iPhone ja iPad: Jaa → Lisää Koti-valikkoon",
+    installAndroid: "Android: selaimen valikko → Asenna tai Lisää sovellus aloitusnäytölle",
+    installMac: "Safari Macissa: Arkisto → Lisää Dockiin",
+    installFirefox:
+      "Firefox tietokoneella: verkkosovelluksen kuvake osoiterivillä. Se ei ole käytettävissä kaikissa järjestelmissä; käytä tarvittaessa toista selainta.",
+    installHttps:
+      "Sivua ei avattu HTTPS-yhteydellä. Ilman sitä sovellusta ei voi asentaa kunnolla eikä käyttää offline-tilassa.",
     legalNotices: "Lisenssit ja tietosuoja",
     imprint: "Julkaisutiedot",
     privacyLocal:
@@ -274,6 +290,7 @@ export const fi: LocaleData = {
     easterMonday: "2. pääsiäispäivä",
     labourDay: "Vappu",
     liberationDay: "Vapautuksen päivä",
+    uprisingDay: "Vuoden 1953 kansannousun vuosipäivä",
     ascension: "Helatorstai",
     whitSunday: "Helluntaipäivä",
     whitMonday: "2. helluntaipäivä",

@@ -146,3 +146,59 @@
     @apply min-h-svh bg-background text-foreground;
   }
 }
+
+/* Item tables (ItemTable.tsx): one card per row where the columns do not fit. */
+.item-table {
+  container: item-table / inline-size;
+}
+@container item-table (width < 42rem) {
+  .item-table :is(table, tbody, tfoot) {
+    display: block;
+  }
+  .item-table thead {
+    display: none;
+  }
+  .item-table tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    padding: 0.75rem 0.25rem;
+  }
+  .item-table tbody td {
+    padding: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  .item-table tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.125rem;
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    color: var(--muted-foreground);
+  }
+  .item-table tbody td:is([data-cell="name"], [data-cell="wide"], [data-cell="total"]) {
+    grid-column: 1 / -1;
+  }
+  .item-table tbody td[data-cell="name"] {
+    padding-right: 2.25rem;
+  }
+  .item-table tbody td[data-cell="remove"] {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.25rem;
+  }
+  .item-table tbody td[data-cell="total"] {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .item-table tfoot tr {
+    display: flex;
+    justify-content: space-between;
+  }
+  .item-table tfoot td:empty {
+    display: none;
+  }
+}

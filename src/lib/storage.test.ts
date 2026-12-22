@@ -17,7 +17,7 @@ const parseSample: Parser<Sample> = (input) => {
   if (typeof input === "object" && input !== null && typeof (input as Sample).hours === "number") {
     return input as Sample;
   }
-  throw new ImportError("Invalid sample data.");
+  throw new Error("Invalid sample data.");
 };
 
 const exported = (data: unknown, version: number) =>
@@ -63,11 +63,13 @@ describe("export envelope", () => {
   });
 
   it.each([
-    ["invalid JSON", "{nope", /not valid JSON/],
-    ["foreign JSON", '{"foo":1}', /not a WorkTime export/],
-    ["newer version", exported({ hours: 1 }, 9), /newer WorkTime/],
-    ["invalid payload", exported({ hours: "x" }, 1), /Invalid sample/],
-  ])("rejects %s", (_, text, message) => {
-    expect(() => parseEnvelope(text, 1, parseSample)).toThrow(message);
+    ["invalid JSON", "{nope", "notJson"],
+    ["foreign JSON", '{"foo":1}', "notExport"],
+    ["newer version", exported({ hours: 1 }, 9), "newerVersion"],
+    ["invalid payload", exported({ hours: "x" }, 1), "invalidData"],
+  ])("rejects %s", (_, text, problem) => {
+    expect(() => parseEnvelope(text, 1, parseSample)).toThrow(
+      expect.objectContaining({ name: ImportError.name, problem }),
+    );
   });
 });

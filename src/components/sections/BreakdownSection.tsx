@@ -18,6 +18,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronRightIcon, GripVerticalIcon, ImageDownIcon, TriangleAlertIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import {
   Select,
   SelectContent,
@@ -207,7 +208,6 @@ export function BreakdownSection() {
 
   /* ---------------------------------------------------------- ordering */
 
-  /** Freezes the displayed (possibly sorted) order as the custom order, so nothing jumps. */
   /** In the net view taxes are hidden; keep their stored position when saving an order. */
   function withHiddenTaxes(order: SliceGroup[]): SliceGroup[] {
     if (chartBasis !== "net") return order;
@@ -217,6 +217,7 @@ export function BreakdownSection() {
     return result;
   }
 
+  /** Freezes the displayed (possibly sorted) order as the custom order, so nothing jumps. */
   function freezeDisplayedOrder(s: AppState) {
     s.view.groupOrder = withHiddenTaxes(breakdown.groups.map((g) => g.group));
     for (const g of breakdown.groups) {
@@ -293,7 +294,11 @@ export function BreakdownSection() {
 
   const sortItems = Object.fromEntries(SORT_MODES.map((m) => [m, t(SORT_LABEL[m])]));
 
-  async function exportChart(format: "png" | "svg") {
+  function exportChart(format: "png" | "svg") {
+    downloadChart(format).catch(() => toast.error(t("exportFailed")));
+  }
+
+  async function downloadChart(format: "png" | "svg") {
     const row = (e: Entry, level: 0 | 1, share: number, end: number): ExportRow => ({
       label: e.label,
       color: resolveColor(e.color),
@@ -450,10 +455,10 @@ export function BreakdownSection() {
                 <ImageDownIcon className="size-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => void exportChart("png")}>
+                <DropdownMenuItem onClick={() => exportChart("png")}>
                   {t("exportPng")}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => void exportChart("svg")}>
+                <DropdownMenuItem onClick={() => exportChart("svg")}>
                   {t("exportSvg")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -682,7 +687,12 @@ function LegendRow({
           className="size-2.5 shrink-0 rounded-full"
           style={{ background: color }}
         />
-        <span className={cn("truncate", strong ? "font-medium" : "text-foreground/85")}>
+        <span
+          className={cn(
+            "truncate max-sm:whitespace-normal",
+            strong ? "font-medium" : "text-foreground/85",
+          )}
+        >
           {label}
         </span>
         <span className="font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">

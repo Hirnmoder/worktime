@@ -13,6 +13,10 @@ export const es: LocaleData = {
     imported: "Datos importados",
     importFailed: "Error al importar",
     invalidData: "El archivo contiene datos de WorkTime no válidos.",
+    importNotJson: "El archivo no es un JSON válido.",
+    importNotExport: "El archivo no es una exportación de WorkTime.",
+    importNewer:
+      "El archivo procede de una versión más reciente de WorkTime. Actualiza la aplicación.",
     storageCorrupt: "No se pudieron leer los datos guardados y se han restablecido.",
 
     // sections
@@ -90,6 +94,10 @@ export const es: LocaleData = {
     yearly: "anual",
     spread: "Repartir",
     usageYears: "Años",
+    purchased: "Comprado el",
+    purchasedHint:
+      "La fecha de compra es opcional. Con fecha, solo cuenta la parte del periodo de uso que cae en el año elegido.",
+    inYear: "en {year}",
     perYearShort: "al año",
     add: "Añadir",
     remove: "Eliminar",
@@ -144,7 +152,7 @@ export const es: LocaleData = {
     taxDialogTitle: "Impuestos y Seguridad Social · Alemania",
     taxDialogDescription:
       "Estimación de la liquidación anual del impuesto sobre la renta y de las cotizaciones del trabajador a la Seguridad Social para {year}.",
-    taxYearFallback: "Aún no hay cifras oficiales para {year}; se usan las de {used}.",
+    taxYearFallback: "WorkTime no tiene cifras para {year}; se usan las de {used}.",
     taxCurrencyNote: "El sistema alemán funciona en euros; los importes se tratan como EUR.",
     taxAutomatic: "Calcular automáticamente",
     taxEstimateNote:
@@ -236,6 +244,7 @@ export const es: LocaleData = {
     exportChart: "Exportar gráfico",
     exportPng: "Descargar PNG",
     exportSvg: "Descargar SVG",
+    exportFailed: "No se pudo exportar el gráfico.",
     exportSubtitle: "{year} · {timeframe} · {basis}",
     exportFooter: "Creado con WorkTime · solo estimaciones, sin validez legal",
 
@@ -258,6 +267,14 @@ export const es: LocaleData = {
 
     // app install
     installApp: "Instalar app",
+    installIntro: "Este navegador instala las aplicaciones desde su propio menú:",
+    installIos: "iPhone y iPad: Compartir → Añadir a pantalla de inicio",
+    installAndroid: "Android: menú del navegador → Instalar o Añadir a pantalla de inicio",
+    installMac: "Safari en Mac: Archivo → Añadir al Dock",
+    installFirefox:
+      "Firefox en el ordenador: el icono de aplicación web en la barra de direcciones. No está disponible en todos los sistemas; si falta, usa otro navegador.",
+    installHttps:
+      "Esta página no se ha abierto por HTTPS. Sin HTTPS, la aplicación no se puede instalar bien ni funciona sin conexión.",
     legalNotices: "Licencias y privacidad",
     imprint: "Aviso legal",
     privacyLocal:
@@ -277,6 +294,7 @@ export const es: LocaleData = {
     easterMonday: "Lunes de Pascua",
     labourDay: "Día del Trabajador",
     liberationDay: "Día de la Liberación",
+    uprisingDay: "Aniversario del levantamiento de 1953",
     ascension: "Ascensión",
     whitSunday: "Domingo de Pentecostés",
     whitMonday: "Lunes de Pentecostés",

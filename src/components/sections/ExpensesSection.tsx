@@ -19,15 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { yearlyFromFrequency, yearlyOneOff } from "@/domain/compute";
 import { FREQUENCIES, newId, type AppState, type RecurringItem } from "@/domain/model";
@@ -35,6 +27,7 @@ import { useI18n } from "@/i18n/i18n";
 import { formatMoney } from "@/lib/format";
 import { useStore } from "@/state/store";
 import { ACCENT, CHART_COLOR, Section, SummaryBadge, useSectionCollapse } from "../Section";
+import { ItemTable, ItemTotal } from "../ItemTable";
 import { NumberField } from "../NumberField";
 import { DeductibleTable, DeductibleTaxNote, addDeductible } from "../DeductibleTable";
 
@@ -60,7 +53,7 @@ export function ExpensesSection() {
       (s, e) => s + yearlyFromFrequency(e.amount, e.frequency, year),
       0,
     ),
-    oneOff: state.expenses.oneOff.reduce((s, e) => s + yearlyOneOff(e), 0),
+    oneOff: state.expenses.oneOff.reduce((s, e) => s + yearlyOneOff(e, year), 0),
     savings: state.expenses.savings.reduce(
       (s, e) => s + yearlyFromFrequency(e.amount, e.frequency, year),
       0,
@@ -70,6 +63,9 @@ export function ExpensesSection() {
       0,
     ),
   };
+
+  /** A purchase date makes one-off figures specific to the selected year. */
+  const inYear = t("inYear", { year: String(year) });
 
   const frequencyItems = Object.fromEntries(FREQUENCIES.map((f) => [f, t(f)]));
 
@@ -82,7 +78,7 @@ export function ExpensesSection() {
       });
 
     return (
-      <Table>
+      <ItemTable>
         <TableHeader>
           <TableRow>
             <TableHead>{t("name")}</TableHead>
@@ -95,7 +91,7 @@ export function ExpensesSection() {
         <TableBody>
           {items.map((item) => (
             <TableRow key={item.id}>
-              <TableCell>
+              <TableCell data-cell="name">
                 <Input
                   value={item.name}
                   aria-label={t("name")}
@@ -105,14 +101,14 @@ export function ExpensesSection() {
                   }}
                 />
               </TableCell>
-              <TableCell>
+              <TableCell data-label={t("amount")}>
                 <NumberField
                   aria-label={t("amount")}
                   value={item.amount}
                   onCommit={(v) => edit(item.id, (it) => void (it.amount = v))}
                 />
               </TableCell>
-              <TableCell>
+              <TableCell data-label={t("frequency")}>
                 <Select
                   items={frequencyItems}
                   value={item.frequency}
@@ -132,17 +128,21 @@ export function ExpensesSection() {
                   </SelectContent>
                 </Select>
               </TableCell>
-              <TableCell className="text-right font-mono tabular-nums">
+              <TableCell
+                data-cell="total"
+                data-label={t("perYearShort")}
+                className="text-right font-mono tabular-nums"
+              >
                 {money(yearlyFromFrequency(item.amount, item.frequency, year))}
               </TableCell>
-              <TableCell>
+              <TableCell data-cell="remove">
                 <RemoveButton label={t("remove")} onClick={() => removeItem(list, item.id)} />
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
-        <TotalFooter label={t("total")} value={money(totals[list])} colSpan={3} />
-      </Table>
+        <ItemTotal label={t("total")} value={money(totals[list])} colSpan={3} />
+      </ItemTable>
     );
   }
 
@@ -154,21 +154,22 @@ export function ExpensesSection() {
       });
 
     return (
-      <Table>
+      <ItemTable>
         <TableHeader>
           <TableRow>
             <TableHead>{t("name")}</TableHead>
-            <TableHead className="w-32 text-right">{t("amount")}</TableHead>
-            <TableHead className="w-20 text-center">{t("spread")}</TableHead>
-            <TableHead className="w-24 text-right">{t("usageYears")}</TableHead>
-            <TableHead className="w-32 text-right">{t("perYearShort")}</TableHead>
+            <TableHead className="w-28 text-right">{t("amount")}</TableHead>
+            <TableHead className="w-36">{t("purchased")}</TableHead>
+            <TableHead className="w-14 text-center">{t("spread")}</TableHead>
+            <TableHead className="w-16 text-right">{t("usageYears")}</TableHead>
+            <TableHead className="w-24 text-right">{inYear}</TableHead>
             <TableHead className="w-10" />
           </TableRow>
         </TableHeader>
         <TableBody>
           {state.expenses.oneOff.map((item) => (
             <TableRow key={item.id}>
-              <TableCell>
+              <TableCell data-cell="name">
                 <Input
                   value={item.name}
                   aria-label={t("name")}
@@ -178,14 +179,27 @@ export function ExpensesSection() {
                   }}
                 />
               </TableCell>
-              <TableCell>
+              <TableCell data-label={t("amount")}>
                 <NumberField
                   aria-label={t("amount")}
                   value={item.amount}
                   onCommit={(v) => edit(item.id, (it) => void (it.amount = v))}
                 />
               </TableCell>
-              <TableCell className="text-center">
+              <TableCell data-label={t("purchased")}>
+                <Input
+                  type="date"
+                  aria-label={t("purchased")}
+                  title={t("purchasedHint")}
+                  value={item.purchased ?? ""}
+                  onChange={(e) => {
+                    // Empty while incomplete or cleared: undated.
+                    const purchased = e.target.value || null;
+                    edit(item.id, (it) => void (it.purchased = purchased));
+                  }}
+                />
+              </TableCell>
+              <TableCell className="text-center" data-label={t("spread")}>
                 <Switch
                   aria-label={t("spread")}
                   checked={item.spread}
@@ -194,7 +208,7 @@ export function ExpensesSection() {
                   }
                 />
               </TableCell>
-              <TableCell>
+              <TableCell data-label={t("usageYears")}>
                 <NumberField
                   aria-label={t("usageYears")}
                   value={item.years}
@@ -204,17 +218,21 @@ export function ExpensesSection() {
                   onCommit={(v) => edit(item.id, (it) => void (it.years = v))}
                 />
               </TableCell>
-              <TableCell className="text-right font-mono tabular-nums">
-                {money(yearlyOneOff(item))}
+              <TableCell
+                data-cell="total"
+                data-label={inYear}
+                className="text-right font-mono tabular-nums"
+              >
+                {money(yearlyOneOff(item, year))}
               </TableCell>
-              <TableCell>
+              <TableCell data-cell="remove">
                 <RemoveButton label={t("remove")} onClick={() => removeItem("oneOff", item.id)} />
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
-        <TotalFooter label={t("total")} value={money(totals.oneOff)} colSpan={4} />
-      </Table>
+        <ItemTotal label={t("total")} value={money(totals.oneOff)} colSpan={5} />
+      </ItemTable>
     );
   }
 
@@ -238,6 +256,7 @@ export function ExpensesSection() {
           amount: 0,
           spread: true,
           years: 3,
+          purchased: null,
         });
       } else {
         s.expenses[list].push({ id: newId(), name: t("newItem"), amount: 0, frequency: "monthly" });
@@ -247,7 +266,18 @@ export function ExpensesSection() {
 
   const tabs = [
     { key: "recurring", color: CHART_COLOR.recurring, content: recurringTable("recurring") },
-    { key: "oneOff", color: CHART_COLOR.oneOff, content: oneOffTable() },
+    {
+      key: "oneOff",
+      color: CHART_COLOR.oneOff,
+      content: (
+        <>
+          <p className="max-w-prose px-2 pb-1 text-xs text-muted-foreground">
+            {t("purchasedHint")}
+          </p>
+          {oneOffTable()}
+        </>
+      ),
+    },
     {
       key: "deductible",
       color: CHART_COLOR.deductible,
@@ -295,20 +325,26 @@ export function ExpensesSection() {
       }
     >
       <Tabs defaultValue="recurring" className="rounded-2xl border bg-card p-3">
-        <TabsList className="h-auto w-full flex-wrap justify-start">
+        <TabsList className="w-full flex-wrap justify-start max-sm:grid max-sm:grid-cols-2">
           {tabs.map((tab) => (
-            <TabsTrigger key={tab.key} value={tab.key} className="flex-none gap-2 px-3 py-1.5">
+            <TabsTrigger
+              key={tab.key}
+              value={tab.key}
+              className="flex-none gap-2 px-3 py-1.5 max-sm:h-full max-sm:justify-start"
+            >
               <Dot color={tab.color} />
-              {t(tab.key)}
-              <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                {money(totals[tab.key])}
+              <span className="flex items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-0 max-sm:text-left max-sm:whitespace-normal">
+                {t(tab.key)}{" "}
+                <span className="font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                  {money(totals[tab.key])}
+                </span>
               </span>
             </TabsTrigger>
           ))}
         </TabsList>
         {tabs.map((tab) => (
           <TabsContent key={tab.key} value={tab.key} className="flex flex-col gap-3 pt-2">
-            <div className="overflow-x-auto">{tab.content}</div>
+            <div>{tab.content}</div>
             <Button
               variant="outline"
               size="sm"
@@ -359,19 +395,5 @@ function RemoveButton({ label, onClick }: { label: string; onClick: () => void }
     >
       <Trash2Icon />
     </Button>
-  );
-}
-
-function TotalFooter({ label, value, colSpan }: { label: string; value: string; colSpan: number }) {
-  return (
-    <TableFooter>
-      <TableRow>
-        <TableCell colSpan={colSpan} className="font-medium">
-          {label}
-        </TableCell>
-        <TableCell className="text-right font-mono font-semibold tabular-nums">{value}</TableCell>
-        <TableCell />
-      </TableRow>
-    </TableFooter>
   );
 }

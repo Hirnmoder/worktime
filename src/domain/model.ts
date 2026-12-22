@@ -9,14 +9,31 @@ import { standardWeek } from "./workweek";
 z.config({ jitless: true });
 
 /**
- * Version of the persisted/exported/shared data shape. While WorkTime is in
- * development the shape may change freely; once data is out in the wild, bump
- * this on every change and register a migration in MIGRATIONS.
+ * Version of the persisted/exported/shared data shape. Bump it on every change
+ * and register a migration in MIGRATIONS, so nobody loses their data.
  */
-export const DATA_VERSION = 1;
+export const DATA_VERSION = 2;
 
-/** Migrations by the version they upgrade *from* (data of version v → v + 1). */
-const MIGRATIONS: Record<number, (data: unknown) => unknown> = {};
+/**
+ * Migrations by the version they upgrade *from* (data of version v → v + 1).
+ * They run before validation, so they must cope with malformed data.
+ */
+const MIGRATIONS: Record<number, (data: unknown) => unknown> = {
+  1: addPurchaseDates,
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Version 2: one-off expenses have an optional purchase date. */
+function addPurchaseDates(data: unknown): unknown {
+  if (!isRecord(data) || !isRecord(data.expenses) || !Array.isArray(data.expenses.oneOff))
+    return data;
+  const oneOff = data.expenses.oneOff.map((item: unknown) =>
+    isRecord(item) ? { purchased: null, ...item } : item,
+  );
+  return { ...data, expenses: { ...data.expenses, oneOff } };
+}
 
 /** Upgrades data of an older version step by step to DATA_VERSION. */
 export function migrateAppState(data: unknown, fromVersion: number): unknown {
@@ -102,9 +119,11 @@ const oneOffItemSchema = z.object({
   id: z.string(),
   name: z.string(),
   amount,
-  /** true: spread over `years`; false: full amount counts in the selected year. */
+  /** true: spread over `years`; false: the full amount counts at once. */
   spread: z.boolean(),
   years: z.number().min(1),
+  /** Purchase date (YYYY-MM-DD); null = undated, counts in every selected year. */
+  purchased: z.iso.date().nullable(),
 });
 
 /** A tax-deductible expense: counts as spending and, with the German calculation, lowers taxes. */
@@ -240,7 +259,7 @@ export function languageOf(tag: string): Language | undefined {
 
 /**
  * The browser's preferred locale: the first of `navigator.languages` in a
- * supported language (so "fr-FR, de-DE" picks German), else the primary one.
+ * supported language (so "pl-PL, de-DE" picks German), else the primary one.
  */
 export function preferredLocale(
   languages: readonly string[] = typeof navigator === "undefined"
@@ -308,8 +327,8 @@ export function createDefaultState(
         { id: newId(), name: n.subscriptions, amount: 45, frequency: "monthly" },
       ],
       oneOff: [
-        { id: newId(), name: n.phone, amount: 900, spread: true, years: 3 },
-        { id: newId(), name: n.car, amount: 24_000, spread: true, years: 8 },
+        { id: newId(), name: n.phone, amount: 900, spread: true, years: 3, purchased: null },
+        { id: newId(), name: n.car, amount: 24_000, spread: true, years: 8, purchased: null },
       ],
       savings: [
         { id: newId(), name: n.etf, amount: 300, frequency: "monthly" },
@@ -331,4 +350,25 @@ export function createDefaultState(
 /** Validates unknown data (from storage or an import) into the current state shape. */
 export function parseAppState(input: unknown): AppState {
   return appStateSchema.parse(input);
+}
+
+/** Data as kept in browser storage: the state with its data version. */
+export interface StoredState {
+  version: number;
+  data: AppState;
+}
+
+export function toStoredState(state: AppState): StoredState {
+  return { version: DATA_VERSION, data: state };
+}
+
+/** Reads stored data of any known version; throws if it is invalid or from a newer app. */
+export function parseStoredState(input: unknown): AppState {
+  // Version 1 was stored as the bare state, without a version number.
+  const { version, data } =
+    isRecord(input) && typeof input.version === "number"
+      ? { version: input.version, data: input.data }
+      : { version: 1, data: input };
+  if (version > DATA_VERSION) throw new Error(`Stored data has newer version ${version}.`);
+  return parseAppState(migrateAppState(data, version));
 }

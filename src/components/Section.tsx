@@ -184,5 +184,10 @@ export function SummaryBadge({
 }
 
 export function SliderGrid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-4">{children}</div>;
+  return (
+    // Two columns on phones: a last single box takes the full width.
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 max-md:[&>:last-child:nth-child(odd)]:col-span-2 2xl:grid-cols-4">
+      {children}
+    </div>
+  );
 }

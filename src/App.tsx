@@ -2,7 +2,6 @@ import {
   CheckIcon,
   CopyIcon,
   DownloadIcon,
-  MonitorDownIcon,
   RotateCcwIcon,
   Share2Icon,
   UploadIcon,
@@ -22,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { InstallButton } from "@/components/InstallButton";
 import { BreakdownSection } from "@/components/sections/BreakdownSection";
 import { ExpensesSection } from "@/components/sections/ExpensesSection";
 import { EarningsSection } from "@/components/sections/EarningsSection";
@@ -36,11 +36,24 @@ import {
 } from "@/domain/model";
 import { decodeSharedState, encodeSharedState } from "@/domain/sharing";
 import { I18nProvider, useI18n } from "@/i18n/i18n";
-import { useInstallPrompt } from "@/lib/pwa";
+import type { MessageKey } from "@/i18n/messages";
 import { clearShareHash, shareTokenOf, shareUrl } from "@/lib/share";
-import { ImportError, downloadExport, parseEnvelope, pickJsonFile } from "@/lib/storage";
+import {
+  ImportError,
+  downloadExport,
+  parseEnvelope,
+  pickJsonFile,
+  type ImportProblem,
+} from "@/lib/storage";
 import { LegalDialog } from "@/legal/LegalDialog";
 import { StoreProvider, useStore } from "@/state/store";
+
+const IMPORT_PROBLEM: Record<ImportProblem, MessageKey> = {
+  notJson: "importNotJson",
+  notExport: "importNotExport",
+  newerVersion: "importNewer",
+  invalidData: "invalidData",
+};
 
 export function App({ initial, corrupt = false }: { initial: AppState; corrupt?: boolean }) {
   return (
@@ -184,7 +197,6 @@ function Shell({ corrupt }: { corrupt: boolean }) {
   const [resetOpen, setResetOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState(false);
-  const install = useInstallPrompt();
 
   const corruptReported = useRef(false);
   useEffect(() => {
@@ -202,23 +214,10 @@ function Shell({ corrupt }: { corrupt: boolean }) {
     try {
       const text = await pickJsonFile();
       if (text === undefined) return;
-      replace(
-        parseEnvelope(
-          text,
-          DATA_VERSION,
-          (data) => {
-            try {
-              return parseAppState(data);
-            } catch {
-              throw new ImportError(t("invalidData"));
-            }
-          },
-          migrateAppState,
-        ),
-      );
+      replace(parseEnvelope(text, DATA_VERSION, parseAppState, migrateAppState));
       toast.success(t("imported"));
     } catch (error) {
-      toast.error(error instanceof ImportError ? error.message : t("importFailed"));
+      toast.error(t(error instanceof ImportError ? IMPORT_PROBLEM[error.problem] : "importFailed"));
     }
   }
 
@@ -235,12 +234,8 @@ function Shell({ corrupt }: { corrupt: boolean }) {
             {t("editHintShort")} · {t("localOnly")}
           </p>
         </div>
-        <div className="flex gap-2">
-          {install && (
-            <Button variant="ghost" onClick={() => void install()}>
-              <MonitorDownIcon /> {t("installApp")}
-            </Button>
-          )}
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
+          <InstallButton />
           <Button variant="ghost" onClick={() => setResetOpen(true)}>
             <RotateCcwIcon /> {t("reset")}
           </Button>

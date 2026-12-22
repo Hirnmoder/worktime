@@ -12,6 +12,9 @@ export const nb: LocaleData = {
     imported: "Data importert",
     importFailed: "Importen mislyktes",
     invalidData: "Filen inneholder ugyldige WorkTime-data.",
+    importNotJson: "Filen er ikke gyldig JSON.",
+    importNotExport: "Filen er ikke en WorkTime-eksport.",
+    importNewer: "Filen kommer fra en nyere versjon av WorkTime. Oppdater appen.",
     storageCorrupt: "Lagrede data kunne ikke leses og ble tilbakestilt.",
 
     // sections
@@ -89,6 +92,10 @@ export const nb: LocaleData = {
     yearly: "årlig",
     spread: "Fordel",
     usageYears: "År",
+    purchased: "Kjøpt den",
+    purchasedHint:
+      "Kjøpsdatoen er valgfri. Med en dato teller bare den delen av brukstiden som faller i det valgte året.",
+    inYear: "i {year}",
     perYearShort: "per år",
     add: "Legg til",
     remove: "Fjern",
@@ -143,7 +150,7 @@ export const nb: LocaleData = {
     taxDialogTitle: "Skatt & trygdeavgifter · Tyskland",
     taxDialogDescription:
       "Anslag over den årlige inntektsskatten etter skatteoppgjøret og arbeidstakerens trygdeavgifter for {year}.",
-    taxYearFallback: "Ingen offisielle tall for {year} ennå; tallene for {used} brukes.",
+    taxYearFallback: "WorkTime har ingen tall for {year}; tallene for {used} brukes.",
     taxCurrencyNote: "Det tyske systemet regner i euro; beløp behandles som EUR.",
     taxAutomatic: "Beregn automatisk",
     taxEstimateNote:
@@ -235,6 +242,7 @@ export const nb: LocaleData = {
     exportChart: "Eksporter diagram",
     exportPng: "Last ned PNG",
     exportSvg: "Last ned SVG",
+    exportFailed: "Diagrammet kunne ikke eksporteres.",
     exportSubtitle: "{year} · {timeframe} · {basis}",
     exportFooter: "Laget med WorkTime · kun anslag, ikke juridisk bindende",
 
@@ -256,6 +264,14 @@ export const nb: LocaleData = {
 
     // app install
     installApp: "Installer app",
+    installIntro: "Denne nettleseren installerer apper fra sin egen meny:",
+    installIos: "iPhone og iPad: Del → Legg til på Hjem-skjerm",
+    installAndroid: "Android: nettlesermenyen → Installer eller Legg til app på startskjermen",
+    installMac: "Safari på Mac: Arkiv → Legg til i Dock",
+    installFirefox:
+      "Firefox på datamaskin: nettapp-ikonet i adressefeltet. Det finnes ikke på alle systemer; bruk ellers en annen nettleser.",
+    installHttps:
+      "Siden ble ikke åpnet via HTTPS. Uten HTTPS kan appen ikke installeres ordentlig eller fungere uten nett.",
     legalNotices: "Lisenser og personvern",
     imprint: "Kolofon",
     privacyLocal:
@@ -275,6 +291,7 @@ export const nb: LocaleData = {
     easterMonday: "2. påskedag",
     labourDay: "Arbeidernes dag",
     liberationDay: "Frigjøringsdagen",
+    uprisingDay: "Årsdagen for oppstanden i 1953",
     ascension: "Kristi himmelfartsdag",
     whitSunday: "1. pinsedag",
     whitMonday: "2. pinsedag",

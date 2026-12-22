@@ -72,7 +72,7 @@ function Panel({
   return (
     <section
       className={cn(
-        "flex flex-col gap-3 rounded-xl border border-[color-mix(in_oklch,var(--accent)_30%,transparent)] bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] p-3",
+        "flex min-w-0 flex-col gap-3 rounded-xl border border-[color-mix(in_oklch,var(--accent)_30%,transparent)] bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] p-3",
         className,
       )}
     >
@@ -97,12 +97,15 @@ function Field({
   children: ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-0.5">
-      <Label htmlFor={htmlFor} className="leading-tight">
-        {label}
-      </Label>
-      <div className="row-span-2 flex items-center justify-end gap-2">{children}</div>
-      {hint && <span className="text-xs leading-tight text-muted-foreground">{hint}</span>}
+    // The control moves below the label where both do not fit side by side.
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <div className="flex min-w-32 flex-1 flex-col gap-0.5">
+        <Label htmlFor={htmlFor} className="leading-tight">
+          {label}
+        </Label>
+        {hint && <span className="text-xs leading-tight text-muted-foreground">{hint}</span>}
+      </div>
+      <div className="ml-auto flex max-w-full items-center justify-end gap-2">{children}</div>
     </div>
   );
 }
@@ -186,7 +189,7 @@ export function TaxDialog({
       <DialogContent
         closeIcon={<CheckIcon />}
         closeLabel={t("done")}
-        className="max-h-[92vh] overflow-y-auto sm:max-w-4xl"
+        className="sm:max-w-4xl"
         style={{ "--accent": accent } as CSSProperties}
       >
         <DialogHeader>
@@ -207,7 +210,7 @@ export function TaxDialog({
           {t("taxAutomatic")}
         </Label>
 
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Panel title={t("personal")}>
             <Field label={t("federalState")} hint={t("federalStateHint")}>
               <Select
@@ -501,9 +504,7 @@ export function TaxDialog({
               {state.expenses.deductible.length === 0 ? (
                 <p className="text-xs text-muted-foreground">{t("noDeductions")}</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <DeductibleTable />
-                </div>
+                <DeductibleTable />
               )}
               <Button
                 variant="outline"
@@ -518,7 +519,7 @@ export function TaxDialog({
           </Panel>
 
           <Panel title={t("calculation")} className="md:col-span-2">
-            <div className="grid gap-x-8 gap-y-3 text-sm md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-8 gap-y-3 text-sm md:grid-cols-2">
               <div>
                 <Row label={t("rowGross")} value={money(gross)} />
                 <Row sign="−" label={t("rowWorkExpenses")} value={money(result.workExpenses)} />

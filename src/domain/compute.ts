@@ -1,4 +1,11 @@
-import { addDays, countWeekdaysInYear, daysInYear, utcDate, weekday } from "./calendar";
+import {
+  addDays,
+  countWeekdaysInYear,
+  daysInYear,
+  utcDate,
+  weekday,
+  yearPosition,
+} from "./calendar";
 import { holidaysFor, type Holiday } from "./holidays";
 import {
   TAX_COMPONENTS,
@@ -11,6 +18,7 @@ import {
   initialGermanTax,
   type AppState,
   type Frequency,
+  type OneOffItem,
   type SliceGroup,
   type Timeframe,
 } from "./model";
@@ -269,8 +277,23 @@ export function yearlyFromFrequency(amount: number, frequency: Frequency, year: 
   }
 }
 
-export function yearlyOneOff(item: { amount: number; spread: boolean; years: number }): number {
-  return item.spread ? item.amount / Math.max(1, item.years) : item.amount;
+/**
+ * What a one-off expense counts in `year`. Undated, it counts the same in every
+ * year. With a purchase date only the part of its usage period that lies in
+ * `year` counts: bought on July 2 for 3 years, that is half a yearly share in the
+ * first and in the fourth year. All years together add up to the full amount.
+ */
+export function yearlyOneOff(
+  item: Pick<OneOffItem, "amount" | "spread" | "years" | "purchased">,
+  year: number,
+): number {
+  const years = Math.max(1, item.years);
+  const perYear = item.spread ? item.amount / years : item.amount;
+  if (item.purchased === null) return perYear;
+  const start = yearPosition(item.purchased);
+  if (!item.spread) return Math.floor(start) === year ? item.amount : 0;
+  const overlap = Math.min(start + years, year + 1) - Math.max(start, year);
+  return perYear * Math.max(0, overlap);
 }
 
 /* ------------------------------------------------------------- breakdown */
@@ -359,7 +382,7 @@ export function computeBreakdown(state: AppState, time: TimeFigures): Breakdown 
       id: e.id,
       group: "oneOff",
       name: e.name,
-      yearly: yearlyOneOff(e),
+      yearly: yearlyOneOff(e, year),
     })),
     deductible: state.expenses.deductible.map((e) => ({
       id: e.id,

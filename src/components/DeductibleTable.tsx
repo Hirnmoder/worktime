@@ -8,15 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { yearlyFromFrequency } from "@/domain/compute";
 import {
   DEDUCTION_CATEGORIES,
@@ -31,6 +23,7 @@ import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/messages";
 import { formatMoney } from "@/lib/format";
 import { useStore } from "@/state/store";
+import { ItemTable, ItemTotal } from "./ItemTable";
 import { NumberField } from "./NumberField";
 
 export const CATEGORY_LABEL: Record<DeductionCategory, MessageKey> = {
@@ -117,11 +110,11 @@ export function DeductibleTable() {
     });
 
   return (
-    <Table>
+    <ItemTable>
       <TableHeader>
         <TableRow>
           <TableHead>{t("name")}</TableHead>
-          <TableHead className="w-56">{t("category")}</TableHead>
+          <TableHead className="w-48">{t("category")}</TableHead>
           <TableHead className="w-32 text-right">{t("amount")}</TableHead>
           <TableHead className="w-36">{t("frequency")}</TableHead>
           <TableHead className="w-28 text-right">{t("perYearShort")}</TableHead>
@@ -131,7 +124,7 @@ export function DeductibleTable() {
       <TableBody>
         {items.map((item) => (
           <TableRow key={item.id}>
-            <TableCell>
+            <TableCell data-cell="name">
               <Input
                 value={item.name}
                 aria-label={t("name")}
@@ -141,7 +134,7 @@ export function DeductibleTable() {
                 }}
               />
             </TableCell>
-            <TableCell>
+            <TableCell data-cell="wide" data-label={t("category")}>
               <Select
                 items={categoryItems}
                 value={item.category}
@@ -161,14 +154,14 @@ export function DeductibleTable() {
                 </SelectContent>
               </Select>
             </TableCell>
-            <TableCell>
+            <TableCell data-label={t("amount")}>
               <NumberField
                 aria-label={t("amount")}
                 value={item.amount}
                 onCommit={(v) => edit(item.id, (it) => void (it.amount = v))}
               />
             </TableCell>
-            <TableCell>
+            <TableCell data-label={t("frequency")}>
               <Select
                 items={frequencyItems}
                 value={item.frequency}
@@ -188,10 +181,14 @@ export function DeductibleTable() {
                 </SelectContent>
               </Select>
             </TableCell>
-            <TableCell className="text-right font-mono tabular-nums">
+            <TableCell
+              data-cell="total"
+              data-label={t("perYearShort")}
+              className="text-right font-mono tabular-nums"
+            >
               {money(yearlyFromFrequency(item.amount, item.frequency, year))}
             </TableCell>
-            <TableCell>
+            <TableCell data-cell="remove">
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -210,17 +207,7 @@ export function DeductibleTable() {
           </TableRow>
         ))}
       </TableBody>
-      <TableFooter>
-        <TableRow>
-          <TableCell colSpan={4} className="font-medium">
-            {t("total")}
-          </TableCell>
-          <TableCell className="text-right font-mono font-semibold tabular-nums">
-            {money(total)}
-          </TableCell>
-          <TableCell />
-        </TableRow>
-      </TableFooter>
-    </Table>
+      <ItemTotal label={t("total")} value={money(total)} colSpan={4} />
+    </ItemTable>
   );
 }

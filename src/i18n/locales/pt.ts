@@ -12,6 +12,9 @@ export const pt: LocaleData = {
     imported: "Dados importados",
     importFailed: "Falha na importação",
     invalidData: "O ficheiro contém dados do WorkTime inválidos.",
+    importNotJson: "O ficheiro não é um JSON válido.",
+    importNotExport: "O ficheiro não é uma exportação do WorkTime.",
+    importNewer: "O ficheiro vem de uma versão mais recente do WorkTime. Atualize a aplicação.",
     storageCorrupt: "Não foi possível ler os dados guardados, por isso foram repostos.",
 
     // sections
@@ -89,6 +92,10 @@ export const pt: LocaleData = {
     yearly: "anual",
     spread: "Repartir",
     usageYears: "Anos",
+    purchased: "Comprado em",
+    purchasedHint:
+      "A data de compra é opcional. Com data, só conta a parte do período de utilização que cai no ano escolhido.",
+    inYear: "em {year}",
     perYearShort: "por ano",
     add: "Adicionar",
     remove: "Remover",
@@ -143,7 +150,7 @@ export const pt: LocaleData = {
     taxDialogTitle: "Impostos e segurança social · Alemanha",
     taxDialogDescription:
       "Estimativa da liquidação anual do imposto sobre o rendimento e das contribuições do trabalhador para a segurança social em {year}.",
-    taxYearFallback: "Ainda não há valores oficiais para {year}; são usados os valores de {used}.",
+    taxYearFallback: "O WorkTime não tem valores para {year}; são usados os valores de {used}.",
     taxCurrencyNote: "O sistema alemão funciona em euros; os valores são tratados como EUR.",
     taxAutomatic: "Calcular automaticamente",
     taxEstimateNote:
@@ -235,6 +242,7 @@ export const pt: LocaleData = {
     exportChart: "Exportar gráfico",
     exportPng: "Transferir PNG",
     exportSvg: "Transferir SVG",
+    exportFailed: "Não foi possível exportar o gráfico.",
     exportSubtitle: "{year} · {timeframe} · {basis}",
     exportFooter: "Criado com WorkTime · apenas estimativas, não juridicamente vinculativas",
 
@@ -257,6 +265,14 @@ export const pt: LocaleData = {
 
     // app install
     installApp: "Instalar aplicação",
+    installIntro: "Este navegador instala aplicações a partir do seu próprio menu:",
+    installIos: "iPhone e iPad: Partilhar → Adicionar ao ecrã principal",
+    installAndroid: "Android: menu do navegador → Instalar ou Adicionar ao ecrã principal",
+    installMac: "Safari no Mac: Ficheiro → Adicionar à Dock",
+    installFirefox:
+      "Firefox no computador: o ícone de aplicação web na barra de endereço. Não está disponível em todos os sistemas; se faltar, use outro navegador.",
+    installHttps:
+      "Esta página não foi aberta por HTTPS. Sem HTTPS, a aplicação não pode ser instalada corretamente nem funcionar offline.",
     legalNotices: "Licenças e privacidade",
     imprint: "Aviso legal",
     privacyLocal:
@@ -276,6 +292,7 @@ export const pt: LocaleData = {
     easterMonday: "Segunda-feira de Páscoa",
     labourDay: "Dia do Trabalhador",
     liberationDay: "Dia da Libertação",
+    uprisingDay: "Aniversário da revolta de 1953",
     ascension: "Dia da Ascensão",
     whitSunday: "Domingo de Pentecostes",
     whitMonday: "Segunda-feira de Pentecostes",

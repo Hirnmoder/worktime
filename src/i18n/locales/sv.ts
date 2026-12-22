@@ -12,6 +12,9 @@ export const sv: LocaleData = {
     imported: "Data importerad",
     importFailed: "Importen misslyckades",
     invalidData: "Filen innehåller ogiltig WorkTime-data.",
+    importNotJson: "Filen är inte giltig JSON.",
+    importNotExport: "Filen är inte en WorkTime-export.",
+    importNewer: "Filen kommer från en nyare version av WorkTime. Uppdatera appen.",
     storageCorrupt: "Sparad data kunde inte läsas och har återställts.",
 
     // sections
@@ -88,6 +91,10 @@ export const sv: LocaleData = {
     yearly: "varje år",
     spread: "Fördela",
     usageYears: "År",
+    purchased: "Köpt den",
+    purchasedHint:
+      "Inköpsdatumet är valfritt. Med ett datum räknas bara den del av användningstiden som infaller under det valda året.",
+    inYear: "under {year}",
     perYearShort: "per år",
     add: "Lägg till",
     remove: "Ta bort",
@@ -142,8 +149,7 @@ export const sv: LocaleData = {
     taxDialogTitle: "Skatter & sociala avgifter · Tyskland",
     taxDialogDescription:
       "Uppskattning av den årliga inkomstskatten och arbetstagarens sociala avgifter för {year}.",
-    taxYearFallback:
-      "Det finns ännu inga officiella värden för {year}; värdena för {used} används.",
+    taxYearFallback: "WorkTime har inga värden för {year}; värdena för {used} används.",
     taxCurrencyNote: "Det tyska systemet räknar i euro; belopp behandlas som EUR.",
     taxAutomatic: "Beräkna automatiskt",
     taxEstimateNote:
@@ -234,6 +240,7 @@ export const sv: LocaleData = {
     exportChart: "Exportera diagram",
     exportPng: "Ladda ner PNG",
     exportSvg: "Ladda ner SVG",
+    exportFailed: "Diagrammet kunde inte exporteras.",
     exportSubtitle: "{year} · {timeframe} · {basis}",
     exportFooter: "Skapat med WorkTime · endast uppskattningar, inte juridiskt bindande",
 
@@ -256,6 +263,14 @@ export const sv: LocaleData = {
 
     // app install
     installApp: "Installera appen",
+    installIntro: "Den här webbläsaren installerar appar från sin egen meny:",
+    installIos: "iPhone och iPad: Dela → Lägg till på hemskärmen",
+    installAndroid: "Android: webbläsarens meny → Installera eller Lägg till app på startskärmen",
+    installMac: "Safari på Mac: Arkiv → Lägg till i Dock",
+    installFirefox:
+      "Firefox på dator: webbappsikonen i adressfältet. Den finns inte på alla system; använd annars en annan webbläsare.",
+    installHttps:
+      "Sidan öppnades inte via HTTPS. Utan HTTPS kan appen inte installeras ordentligt eller fungera offline.",
     legalNotices: "Licenser och integritet",
     imprint: "Utgivare",
     privacyLocal:
@@ -275,6 +290,7 @@ export const sv: LocaleData = {
     easterMonday: "Annandag påsk",
     labourDay: "Första maj",
     liberationDay: "Befrielsedagen",
+    uprisingDay: "Årsdagen av upproret 1953",
     ascension: "Kristi himmelsfärdsdag",
     whitSunday: "Pingstdagen",
     whitMonday: "Annandag pingst",

@@ -32,7 +32,10 @@ async function typeInto(name: string, text: string) {
 }
 
 describe("App", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
 
   it("renders all sections", () => {
     render(<App initial={initial()} />);
@@ -96,7 +99,7 @@ describe("App", () => {
     fireEvent.keyDown(slider("Vacation days"), { key: "ArrowRight" });
     await new Promise((r) => setTimeout(r, 400));
     const saved = JSON.parse(localStorage.getItem("worktime:state") ?? "{}");
-    expect(saved.time.vacationDays).toBe(15.5);
+    expect(saved.data.time.vacationDays).toBe(15.5);
   });
 
   it("shows the legal notices with the project and third-party licenses", async () => {
@@ -151,9 +154,9 @@ describe("App", () => {
       expect(now("Per year")).toBe(100_000);
       expect(window.location.hash).toBe("");
       await new Promise((r) => setTimeout(r, 400));
-      expect(JSON.parse(localStorage.getItem("worktime:state") ?? "{}").money.yearlyGross).toBe(
-        60_000,
-      );
+      expect(
+        JSON.parse(localStorage.getItem("worktime:state") ?? "{}").data.money.yearlyGross,
+      ).toBe(60_000);
       await userEvent.setup().click(screen.getByRole("button", { name: "Discard" }));
       expect(now("Per year")).toBe(64_000);
       expect(screen.queryByText(/viewing shared data/)).not.toBeInTheDocument();
@@ -163,9 +166,9 @@ describe("App", () => {
       await openSharedLink();
       await userEvent.setup().click(screen.getByRole("button", { name: "Keep as my data" }));
       await new Promise((r) => setTimeout(r, 400));
-      expect(JSON.parse(localStorage.getItem("worktime:state") ?? "{}").money.yearlyGross).toBe(
-        96_000,
-      );
+      expect(
+        JSON.parse(localStorage.getItem("worktime:state") ?? "{}").data.money.yearlyGross,
+      ).toBe(96_000);
       expect(screen.queryByText(/viewing shared data/)).not.toBeInTheDocument();
     });
 
