@@ -39,6 +39,7 @@ import { I18nProvider, useI18n } from "@/i18n/i18n";
 import { useInstallPrompt } from "@/lib/pwa";
 import { clearShareHash, shareTokenOf, shareUrl } from "@/lib/share";
 import { ImportError, downloadExport, parseEnvelope, pickJsonFile } from "@/lib/storage";
+import { LegalDialog } from "@/legal/LegalDialog";
 import { StoreProvider, useStore } from "@/state/store";
 
 export function App({ initial, corrupt = false }: { initial: AppState; corrupt?: boolean }) {
@@ -182,6 +183,7 @@ function Shell({ corrupt }: { corrupt: boolean }) {
   const { t, language } = useI18n();
   const [resetOpen, setResetOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [legalOpen, setLegalOpen] = useState(false);
   const install = useInstallPrompt();
 
   const corruptReported = useRef(false);
@@ -271,7 +273,24 @@ function Shell({ corrupt }: { corrupt: boolean }) {
           <span className="font-semibold text-foreground/80">{t("disclaimerTitle")}</span>{" "}
           {t("disclaimer")}
         </p>
+        <p className="mt-3">
+          <button
+            type="button"
+            onClick={() => setLegalOpen(true)}
+            className="underline underline-offset-2 hover:text-foreground"
+          >
+            {t("legalNotices")}
+          </button>
+          {" · "}
+          {/* Provided by whoever hosts the app, at the server root (not part of this build). */}
+          <a href="/legal.html" className="underline underline-offset-2 hover:text-foreground">
+            {t("imprint")}
+          </a>
+          {" · "}© 2026 Hirnmoder · MIT
+        </p>
       </footer>
+
+      <LegalDialog open={legalOpen} onOpenChange={setLegalOpen} />
 
       <ShareDialog open={shareOpen} onOpenChange={setShareOpen} />
 

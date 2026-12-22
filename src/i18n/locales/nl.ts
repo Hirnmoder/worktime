@@ -259,6 +259,15 @@ export const nl: LocaleData = {
 
     // app install
     installApp: "App installeren",
+    legalNotices: "Licenties & privacy",
+    imprint: "Colofon",
+    privacyLocal:
+      "WorkTime draait volledig in je browser. Je gegevens worden alleen in de lokale opslag van deze browser bewaard en nooit naar een server gestuurd. Geen cookies, geen tracking, geen analyse en geen externe bronnen: alle lettertypen en code worden met de app meegeleverd.",
+    privacyShare:
+      "Deellinks bevatten je gegevens na de # van de link. Browsers sturen dat deel niet naar de server, maar iedereen die de link ontvangt, kan de gegevens lezen.",
+    privacyServer:
+      "De webserver die de app levert, kan bij normaal gebruik technische toegangsgegevens vastleggen (zoals IP-adres, tijdstip en opgevraagd bestand). Dat is aan degene die de app host.",
+    privacyMachineTranslated: "Machinaal vertaald. De Engelse versie is leidend.",
   },
   holidays: {
     newYear: "Nieuwjaarsdag",

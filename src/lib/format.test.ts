@@ -4,6 +4,7 @@ import {
   formatDuration,
   formatMoney,
   formatPercent,
+  moneyDecimals,
   moneyParts,
   parseNumber,
 } from "./format";
@@ -36,6 +37,18 @@ describe("money formatting", () => {
   it("shows non-ISO currency text verbatim", () => {
     expect(moneyParts(10, "kr", "de-DE")).toEqual({ value: "10", unit: "kr" });
     expect(formatMoney(10, "₿", "en-US")).toBe("10\u00a0₿");
+  });
+});
+
+describe("moneyDecimals", () => {
+  it.each([
+    [0, 0],
+    [12_345, 0],
+    [12.5, 2],
+    [0.05, 3],
+    [0.004, 4],
+  ])("%d → %d decimals", (value, decimals) => {
+    expect(moneyDecimals(value)).toBe(decimals);
   });
 });
 

@@ -2,14 +2,13 @@ import { fileURLToPath, URL } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
-import { serviceWorker } from "./pwa/plugin.ts";
+import { licenses } from "./plugins/licenses.ts";
+import { serviceWorker } from "./plugins/serviceWorker.ts";
 
-// https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), serviceWorker()],
+  plugins: [react(), tailwindcss(), licenses(), serviceWorker()],
 
-  // Relative base so the built files work under any path
-  // (e.g. served by nginx at / or a sub-path).
+  // Relative URLs: the build works under any path.
   base: "./",
 
   resolve: {
@@ -21,8 +20,7 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
-        // Separate long-lived vendor chunks so app updates don't invalidate
-        // the (large, rarely changing) library code in browser caches.
+        // Vendor chunks stay cached across app updates.
         codeSplitting: {
           groups: [
             { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
@@ -33,15 +31,12 @@ export default defineConfig({
     },
   },
 
-  // Dev server: fixed port matching the devcontainer forward;
-  // host: true binds 0.0.0.0 so it is reachable from outside the container.
   server: {
     port: 3000,
     strictPort: true,
     host: true,
   },
 
-  // `npm run preview` serves the production build from dist/.
   preview: {
     port: 3001,
     strictPort: true,
@@ -51,7 +46,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "plugins/**/*.test.ts", "deploy/**/*.test.ts"],
     passWithNoTests: true,
   },
 });

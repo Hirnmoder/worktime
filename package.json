@@ -2,6 +2,9 @@
   "name": "worktime",
   "private": true,
   "version": "0.0.0",
+  "description": "See how long you work to earn your salary, and where it goes.",
+  "license": "MIT",
+  "author": "Hirnmoder",
   "type": "module",
   "engines": {
     "node": ">=26"
@@ -16,7 +19,9 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test",
+    "docker:build": "docker build -t worktime .",
+    "docker:run": "docker run --rm -p 8080:8080 worktime"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

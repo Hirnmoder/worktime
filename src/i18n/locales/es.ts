@@ -258,6 +258,15 @@ export const es: LocaleData = {
 
     // app install
     installApp: "Instalar app",
+    legalNotices: "Licencias y privacidad",
+    imprint: "Aviso legal",
+    privacyLocal:
+      "WorkTime funciona por completo en tu navegador. Tus cifras se guardan solo en el almacenamiento local de este navegador y nunca se envían a un servidor. No hay cookies, ni seguimiento, ni analítica, ni recursos externos: todas las fuentes y el código se entregan con la aplicación.",
+    privacyShare:
+      "Los enlaces para compartir contienen tus cifras después del # del enlace. Los navegadores no envían esa parte al servidor, pero cualquiera que reciba el enlace puede leer las cifras.",
+    privacyServer:
+      "El servidor web que entrega la aplicación puede registrar datos técnicos de acceso (como dirección IP, hora y archivo solicitado) como parte de su funcionamiento normal. Esto depende de quien aloje la aplicación.",
+    privacyMachineTranslated: "Traducción automática. Prevalece la versión en inglés.",
   },
   holidays: {
     newYear: "Año Nuevo",

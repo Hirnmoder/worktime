@@ -1,14 +1,7 @@
 /**
- * WorkTime service worker: makes the static app installable and usable offline.
- *
- * The build (pwa/plugin.ts) replaces the two placeholders with the list of
- * built files and a version derived from it, so each deployment gets its own
- * cache and the previous one is removed once the new worker takes over.
- *
- * - Page loads: network first, so a reload picks up new deployments; the cached
- *   page is the fallback when offline.
- * - Everything else from this origin: cache first. Built assets carry a content
- *   hash in their name and never change.
+ * Service worker. The build fills in VERSION and PRECACHE (plugins/serviceWorker.ts).
+ * App page: network first, cached copy offline. App files: cache first.
+ * Everything else (e.g. the hoster's /legal.html) goes to the network.
  */
 
 const VERSION = "__VERSION__";
@@ -19,6 +12,8 @@ const CACHE = `worktime-${VERSION}`;
 const sw = /** @type {any} */ (self);
 const scope = new URL(sw.registration.scope);
 const PAGE = new URL("./", scope).href;
+const APP_PAGES = new Set([PAGE, new URL("index.html", scope).href]);
+const APP_FILES = new Set(PRECACHE.map((path) => new URL(path, scope).href));
 
 sw.addEventListener("install", (event) => {
   event.waitUntil(
@@ -69,7 +64,12 @@ async function cacheFirst(request) {
 
 sw.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.method !== "GET" || !request.url.startsWith(scope.origin)) return;
-  if (!request.url.startsWith(scope.href)) return;
-  event.respondWith(request.mode === "navigate" ? networkFirstPage(request) : cacheFirst(request));
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  const path = url.origin + url.pathname; // share links and queries open the same page
+  if (request.mode === "navigate") {
+    if (APP_PAGES.has(path)) event.respondWith(networkFirstPage(request));
+  } else if (APP_FILES.has(path)) {
+    event.respondWith(cacheFirst(request));
+  }
 });

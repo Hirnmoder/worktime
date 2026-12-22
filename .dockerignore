@@ -1,0 +1,10 @@
+.git
+.devcontainer
+.vscode
+node_modules
+dist
+coverage
+*.log
+.env*
+Dockerfile
+.dockerignore

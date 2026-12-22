@@ -256,6 +256,15 @@ export const sv: LocaleData = {
 
     // app install
     installApp: "Installera appen",
+    legalNotices: "Licenser och integritet",
+    imprint: "Utgivare",
+    privacyLocal:
+      "WorkTime körs helt i din webbläsare. Dina siffror sparas bara i den här webbläsarens lokala lagring och skickas aldrig till en server. Inga kakor, ingen spårning, ingen analys och inga externa resurser: alla typsnitt och all kod levereras med appen.",
+    privacyShare:
+      "Delningslänkar innehåller dina siffror efter länkens #. Webbläsare skickar inte den delen till servern, men alla som får länken kan läsa siffrorna.",
+    privacyServer:
+      "Webbservern som levererar appen kan logga tekniska åtkomstuppgifter (som IP-adress, tid och begärd fil) vid normal drift. Det avgörs av den som driftar appen.",
+    privacyMachineTranslated: "Maskinöversatt. Den engelska versionen gäller.",
   },
   holidays: {
     newYear: "Nyårsdagen",

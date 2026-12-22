@@ -12,6 +12,31 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+interface TrustedTypePolicyFactory {
+  createPolicy(
+    name: string,
+    rules: { createScriptURL: (url: string) => string },
+  ): { createScriptURL: (url: string) => string };
+}
+
+const SERVICE_WORKER = "./sw.js";
+
+/**
+ * The service worker URL; with Trusted Types enforced (see the server's CSP),
+ * through the "worktime" policy, which allows exactly this one script URL.
+ */
+function serviceWorkerUrl(): string {
+  const trustedTypes = (window as { trustedTypes?: TrustedTypePolicyFactory }).trustedTypes;
+  if (!trustedTypes) return SERVICE_WORKER;
+  const policy = trustedTypes.createPolicy("worktime", {
+    createScriptURL: (url) => {
+      if (url !== SERVICE_WORKER) throw new TypeError(`Script URL not allowed: ${url}`);
+      return url;
+    },
+  });
+  return policy.createScriptURL(SERVICE_WORKER);
+}
+
 let installEvent: BeforeInstallPromptEvent | null = null;
 const listeners = new Set<() => void>();
 const notify = () => {
@@ -31,7 +56,7 @@ export function initPwa(): void {
 
   if (import.meta.env.PROD && "serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch((error: unknown) => {
+      navigator.serviceWorker.register(serviceWorkerUrl()).catch((error: unknown) => {
         console.warn("Service worker registration failed", error);
       });
     });

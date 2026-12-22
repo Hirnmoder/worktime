@@ -255,6 +255,15 @@ export const fi: LocaleData = {
 
     // app install
     installApp: "Asenna sovellus",
+    legalNotices: "Lisenssit ja tietosuoja",
+    imprint: "Julkaisutiedot",
+    privacyLocal:
+      "WorkTime toimii kokonaan selaimessasi. Lukusi tallennetaan vain tämän selaimen paikalliseen tallennustilaan, eikä niitä koskaan lähetetä palvelimelle. Ei evästeitä, ei seurantaa, ei analytiikkaa eikä ulkoisia resursseja: kaikki fontit ja koodi toimitetaan sovelluksen mukana.",
+    privacyShare:
+      "Jakolinkit sisältävät lukusi linkin #-merkin jälkeen. Selaimet eivät lähetä tätä osaa palvelimelle, mutta kuka tahansa linkin saanut voi lukea luvut.",
+    privacyServer:
+      "Sovellusta toimittava verkkopalvelin voi normaalissa käytössä kirjata teknisiä käyttötietoja (kuten IP-osoitteen, ajan ja pyydetyn tiedoston). Tämä riippuu sovelluksen ylläpitäjästä.",
+    privacyMachineTranslated: "Konekäännös. Englanninkielinen versio on ratkaiseva.",
   },
   holidays: {
     newYear: "Uudenvuodenpäivä",

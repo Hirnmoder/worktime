@@ -5,6 +5,9 @@ import { GERMAN_STATES, REGIONS, type GermanState, type RegionId } from "./holid
 export { GERMAN_STATES, type GermanState };
 import { standardWeek } from "./workweek";
 
+// No eval-compiled parsers: the CSP forbids eval, so don't even probe for it.
+z.config({ jitless: true });
+
 /**
  * Version of the persisted/exported/shared data shape. While WorkTime is in
  * development the shape may change freely; once data is out in the wild, bump

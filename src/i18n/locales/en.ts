@@ -252,6 +252,17 @@ export const messages = {
 
   // app install
   installApp: "Install app",
+
+  // legal
+  legalNotices: "Licenses & privacy",
+  imprint: "Imprint",
+  privacyLocal:
+    "WorkTime runs entirely in your browser. Your figures are stored only in this browser's local storage and are never sent to a server. There are no cookies, no tracking, no analytics and no external resources: all fonts and code are delivered with the app.",
+  privacyShare:
+    "Share links contain your figures after the # of the link. Browsers do not send this part to the server, but anyone who receives the link can read the figures.",
+  privacyServer:
+    "The web server that delivers the app may log technical access data (such as IP address, time and requested file) as part of normal operation. This is up to whoever hosts the app.",
+  privacyMachineTranslated: "Machine-translated. The English version is authoritative.",
 } as const;
 
 export const holidays = {

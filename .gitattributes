@@ -1,0 +1,5 @@
+# LF everywhere, also on Windows: the formatting check in the image build expects it.
+* text=auto eol=lf
+
+*.png binary
+*.woff2 binary

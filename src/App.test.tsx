@@ -99,6 +99,39 @@ describe("App", () => {
     expect(saved.time.vacationDays).toBe(15.5);
   });
 
+  it("shows the legal notices with the project and third-party licenses", async () => {
+    const report = {
+      bundled: [{ name: "react", version: "19.0.0", license: "MIT", text: "MIT License (react)" }],
+      tools: [{ name: "vitest", version: "5.0.0", license: "MIT", text: "" }],
+    };
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(JSON.stringify(report)));
+    const user = userEvent.setup();
+    render(<App initial={initial()} />);
+    await user.click(screen.getByRole("button", { name: "Licenses & privacy" }));
+    const dialog = await screen.findByRole("dialog", { name: "Legal notices" });
+    expect(within(dialog).getByText(/Copyright \(c\) 2026 Hirnmoder/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("tab", { name: "Third-party software" }));
+    expect(await within(dialog).findByText("react")).toBeInTheDocument();
+    expect(within(dialog).getByText("MIT License (react)")).toBeInTheDocument();
+    expect(within(dialog).getByText("vitest")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith("./licenses.json");
+    fetchMock.mockRestore();
+  });
+
+  it("shows the privacy statement translated, marked as machine translation", async () => {
+    const user = userEvent.setup();
+    render(<App initial={initial()} />);
+    await pickLanguage("Deutsch");
+    await user.click(screen.getByRole("button", { name: "Lizenzen & Datenschutz" }));
+    const dialog = await screen.findByRole("dialog", { name: "Legal notices" });
+    await user.click(within(dialog).getByRole("tab", { name: "Privacy" }));
+    expect(within(dialog).getByText(/Maschinell übersetzt/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/läuft vollständig in deinem Browser/)).toBeInTheDocument();
+    expect(within(dialog).getByText("English (authoritative)")).toBeInTheDocument();
+  });
+
   describe("shared links", () => {
     async function openSharedLink() {
       const shared = initial();

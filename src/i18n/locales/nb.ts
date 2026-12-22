@@ -256,6 +256,15 @@ export const nb: LocaleData = {
 
     // app install
     installApp: "Installer app",
+    legalNotices: "Lisenser og personvern",
+    imprint: "Kolofon",
+    privacyLocal:
+      "WorkTime kjører helt i nettleseren din. Tallene dine lagres bare i denne nettleserens lokale lagring og sendes aldri til en server. Ingen informasjonskapsler, ingen sporing, ingen analyse og ingen eksterne ressurser: alle skrifttyper og all kode leveres med appen.",
+    privacyShare:
+      "Delingslenker inneholder tallene dine etter lenkens #. Nettlesere sender ikke den delen til serveren, men alle som får lenken, kan lese tallene.",
+    privacyServer:
+      "Nettserveren som leverer appen, kan logge tekniske tilgangsdata (som IP-adresse, tidspunkt og forespurt fil) ved normal drift. Det avgjøres av den som drifter appen.",
+    privacyMachineTranslated: "Maskinoversatt. Den engelske versjonen gjelder.",
   },
   holidays: {
     newYear: "1. nyttårsdag",

@@ -87,7 +87,7 @@ export function formatMoney(value: number, currency: string, locale: string, dec
 /** Sensible decimals for a money amount: fewer for big values, more for tiny per-second pay. */
 export function moneyDecimals(value: number): number {
   const abs = Math.abs(value);
-  if (abs >= 1000) return 0;
+  if (abs === 0 || abs >= 1000) return 0;
   if (abs >= 1) return 2;
   if (abs >= 0.01) return 3;
   return 4;
