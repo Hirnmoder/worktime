@@ -378,6 +378,7 @@ export const es: LocaleData = {
       "Esta página no se ha abierto por HTTPS. Sin HTTPS, la aplicación no se puede instalar bien ni funciona sin conexión.",
     legalNotices: "Licencias y privacidad",
     imprint: "Aviso legal",
+    version: "Versión\u00a0{version}",
     privacyLocal:
       "WorkTime funciona por completo en tu navegador. Tus cifras se guardan solo en el almacenamiento local de este navegador y nunca se envían a un servidor. No hay cookies, ni seguimiento, ni analítica, ni recursos externos: todas las fuentes y el código se entregan con la aplicación.",
     privacyShare:

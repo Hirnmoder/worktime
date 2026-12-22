@@ -382,6 +382,7 @@ export const pt: LocaleData = {
     // legal
     legalNotices: "Licenças e privacidade",
     imprint: "Aviso legal",
+    version: "Versão\u00a0{version}",
     privacyLocal:
       "O WorkTime funciona inteiramente no teu navegador. Os teus valores são guardados apenas no armazenamento local deste navegador e nunca são enviados para um servidor. Não há cookies, rastreio, estatísticas nem recursos externos: todos os tipos de letra e o código são fornecidos com a aplicação.",
     privacyShare:

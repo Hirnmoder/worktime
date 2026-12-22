@@ -372,6 +372,7 @@ export const nb: LocaleData = {
       "Siden ble ikke åpnet via HTTPS. Uten HTTPS kan appen verken installeres ordentlig eller brukes uten nett.",
     legalNotices: "Lisenser og personvern",
     imprint: "Juridisk informasjon",
+    version: "Versjon\u00a0{version}",
     privacyLocal:
       "WorkTime kjører helt i nettleseren din. Tallene dine lagres bare i denne nettleserens lokale lagring og sendes aldri til en server. Ingen informasjonskapsler, ingen sporing, ingen analyseverktøy og ingen eksterne ressurser: alle skrifttyper og all kode leveres med appen.",
     privacyShare:

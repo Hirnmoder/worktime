@@ -367,6 +367,7 @@ export const messages = {
   // legal
   legalNotices: "Licenses & privacy",
   imprint: "Legal notice",
+  version: "Version\u00a0{version}",
   privacyLocal:
     "WorkTime runs entirely in your browser. Your figures are stored only in this browser’s local storage and are never sent to a server. There are no cookies, no tracking, no analytics and no external resources: all fonts and code are delivered with the app.",
   privacyShare:

@@ -4,12 +4,15 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 import { licenses } from "./plugins/licenses.ts";
 import { serviceWorker } from "./plugins/serviceWorker.ts";
+import { gitVersion } from "./plugins/version.ts";
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), licenses(), serviceWorker()],
 
   // Relative URLs: the build works under any path.
   base: "./",
+
+  define: { APP_VERSION: JSON.stringify(gitVersion()) },
 
   resolve: {
     alias: {

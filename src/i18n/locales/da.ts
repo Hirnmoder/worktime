@@ -372,6 +372,7 @@ export const da: LocaleData = {
       "Siden blev ikke åbnet via HTTPS. Uden HTTPS kan appen hverken installeres rigtigt eller fungere offline.",
     legalNotices: "Licenser og privatliv",
     imprint: "Juridiske oplysninger",
+    version: "Version\u00a0{version}",
     privacyLocal:
       "WorkTime kører helt i din browser. Dine tal gemmes kun i denne browsers lokale lager og sendes aldrig til en server. Der er ingen cookies, ingen sporing, ingen analyseværktøjer og ingen eksterne ressourcer: alle skrifttyper og al kode leveres med appen.",
     privacyShare:

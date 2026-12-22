@@ -306,7 +306,18 @@ function Shell({ corrupt }: { corrupt: boolean }) {
           <a href="/legal.html" className="underline underline-offset-2 hover:text-foreground">
             {t("imprint")}
           </a>
-          {" · "}© 2026 Hirnmoder · MIT
+          {" · "}
+          <a
+            href="https://github.com/Hirnmoder/worktime"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2 hover:text-foreground"
+          >
+            GitHub
+          </a>
+          {" · ©\u00a02026 Hirnmoder · MIT"}
+          {" · "}
+          {t("version", { version: APP_VERSION })}
         </p>
       </footer>
 

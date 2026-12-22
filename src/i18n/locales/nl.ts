@@ -377,6 +377,7 @@ export const nl: LocaleData = {
       "Deze pagina is niet via HTTPS geopend. Zonder HTTPS kan de app niet goed worden geïnstalleerd en werkt hij niet offline.",
     legalNotices: "Licenties & privacy",
     imprint: "Colofon",
+    version: "Versie\u00a0{version}",
     privacyLocal:
       "WorkTime draait volledig in je browser. Je gegevens worden alleen in de lokale opslag van deze browser bewaard en nooit naar een server gestuurd. Er zijn geen cookies, geen tracking, geen analytics en geen externe bronnen: alle lettertypen en code worden met de app meegeleverd.",
     privacyShare:

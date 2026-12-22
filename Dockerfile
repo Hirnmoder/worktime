@@ -4,6 +4,11 @@ FROM node:26-trixie-slim AS build
 WORKDIR /app
 ENV CI=true
 
+# The footer shows the version according to git, so the build needs git and the repository.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends git \
+  && rm -rf /var/lib/apt/lists/*
+
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 

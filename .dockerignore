@@ -1,10 +1,8 @@
-.git
-.devcontainer
-.vscode
+# Tracked files must stay in the context (even the unused ones): git would report
+# them as deleted and mark the version in the footer as "-dirty".
 node_modules
 dist
 coverage
 *.log
+*.tar
 .env*
-Dockerfile
-.dockerignore

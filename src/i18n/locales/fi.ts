@@ -371,6 +371,7 @@ export const fi: LocaleData = {
       "Sivua ei avattu HTTPS-yhteydellä. Ilman sitä sovellusta ei voi asentaa kunnolla eikä käyttää offline-tilassa.",
     legalNotices: "Lisenssit ja tietosuoja",
     imprint: "Oikeudelliset tiedot",
+    version: "Versio\u00a0{version}",
     privacyLocal:
       "WorkTime toimii kokonaan selaimessasi. Lukusi tallennetaan vain tämän selaimen paikalliseen tallennustilaan, eikä niitä koskaan lähetetä palvelimelle. Ei evästeitä, ei seurantaa, ei analytiikkaa eikä ulkoisia resursseja: kaikki fontit ja koodi toimitetaan sovelluksen mukana.",
     privacyShare:

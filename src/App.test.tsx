@@ -124,6 +124,17 @@ describe("App", () => {
     expect(screen.getByRole("combobox", { name: "Language" })).toHaveFocus();
   });
 
+  it("shows the version and links to the source code in the footer", () => {
+    render(<App initial={initial()} />);
+    const footer = within(screen.getByRole("contentinfo"));
+    expect(footer.getByRole("link", { name: "GitHub" })).toHaveAttribute(
+      "href",
+      "https://github.com/Hirnmoder/worktime",
+    );
+    expect(APP_VERSION).not.toBe("");
+    expect(footer.getByText(/Version/)).toHaveTextContent(`Version ${APP_VERSION}`);
+  });
+
   it("autosaves to localStorage", async () => {
     render(<App initial={initial()} />);
     fireEvent.keyDown(slider("Vacation days"), { key: "ArrowRight" });
