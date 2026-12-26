@@ -1,4 +1,4 @@
-import { InfoIcon, Link2Icon, Unlink2Icon } from "lucide-react";
+import { Link2Icon, Unlink2Icon } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -10,9 +10,12 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/utils";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { AppState } from "@/domain/model";
 import { useI18n } from "@/i18n/i18n";
 import { decimalSeparator, formatNumber, parseNumber, type Parts } from "@/lib/format";
+import { useAcceptOutside } from "@/lib/useAcceptOutside";
+import { useStore } from "@/state/store";
+import { InfoPopover } from "./InfoPopover";
 
 export interface SliderBoxProps {
   label: string;
@@ -32,9 +35,9 @@ export interface SliderBoxProps {
   link?: { linked: boolean; onToggle: () => void };
   /** Small text under the value. */
   hint?: ReactNode;
-  /** Tooltip content behind an info icon (e.g. the list of holidays). */
+  /** Details behind an info icon (e.g. the list of holidays). */
   info?: ReactNode;
-  /** Extra button in the top-left corner (e.g. a gear for detailed settings). */
+  /** Extra button in the top-right corner (e.g. a gear for detailed settings). */
   action?: { label: string; icon: ReactNode; onClick: () => void };
   /** Replaces the unit with a small switch between units (e.g. % / €). */
   units?: {
@@ -45,10 +48,15 @@ export interface SliderBoxProps {
   };
   /** "sm" for compact settings rows. */
   size?: "default" | "sm";
+  /** Less important: phones only show it on request (see SliderGrid). */
+  secondary?: boolean;
   className?: string;
 }
 
 const DRAG_THRESHOLD_PX = 4;
+/** Fingers are less precise, and a swipe that is not clearly sideways is a scroll. */
+const TOUCH_THRESHOLD_PX = 10;
+const TOUCH_SIDEWAYS_RATIO = 1.5;
 const FINE_FACTOR = 10;
 
 /** Rounds up to a "nice" number (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8 × 10^n). */
@@ -118,13 +126,24 @@ function joinParts({ value, unit, unitFirst }: Parts): string {
 
 interface DragState {
   pointerId: number;
+  touch: boolean;
   startX: number;
+  startY: number;
   lastX: number;
   width: number;
   max: number;
   /** Unsnapped running value, so small (and Shift) moves accumulate. */
   raw: number;
   active: boolean;
+  /** The value at the start and the one asked for last. */
+  from: number;
+  asked: number;
+  /** The app has answered the first change, maybe with a figure that means something else. */
+  answered: boolean;
+  /** The unit that the scale is in. */
+  unit?: string;
+  /** All data before the drag, in case the browser takes the gesture over for scrolling. */
+  before: AppState;
 }
 
 export function SliderBox({
@@ -143,17 +162,29 @@ export function SliderBox({
   action,
   units,
   size = "default",
+  secondary = false,
   className,
 }: SliderBoxProps) {
   const { t, locale } = useI18n();
+  const { state, update } = useStore();
   const labelId = useId();
+  const slider = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
   const drag = useRef<DragState | null>(null);
+  /** A touch that has not moved so far: lifting the finger is a tap. */
+  const tap = useRef(false);
+  /** The text when the editing began: the value may change meanwhile. */
+  const untouched = useRef("");
+  /** The link button was pressed to finish typing, not to link. */
+  const finishing = useRef(false);
   const [dragMax, setDragMax] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  useAcceptOutside(field, editing);
 
   // Visible range: frozen while dragging so the scale does not move under the pointer.
-  const rangeMax = Math.min(hardMax, dragMax ?? (value > max ? niceCeil(value * 1.25) : max));
+  const topFor = () => Math.min(hardMax, value > max ? niceCeil(value * 1.25) : max);
+  const rangeMax = dragMax ?? topFor();
   const stepFor = (top: number) => stepProp ?? niceStep((top - min) / 200);
   const step = stepFor(rangeMax);
   // Shift always slows the drag down; it only refines the step for sliders without an
@@ -187,16 +218,28 @@ export function SliderBox({
   }
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
+    // A second finger must not take over a drag, nor start one next to it.
+    if (drag.current?.active || (e.pointerType === "touch" && !e.isPrimary)) return;
+    tap.current = false;
     if (editing || unavailable || e.button !== 0) return;
     if ((e.target as HTMLElement).closest("button")) return;
+    const touch = e.pointerType === "touch" || e.pointerType === "pen";
+    tap.current = touch;
     drag.current = {
       pointerId: e.pointerId,
+      touch,
       startX: e.clientX,
+      startY: e.clientY,
       lastX: e.clientX,
       width: e.currentTarget.getBoundingClientRect().width || 1,
       max: rangeMax,
       raw: value,
       active: false,
+      from: value,
+      asked: value,
+      answered: false,
+      unit: units?.value,
+      before: state,
     };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   }
@@ -205,7 +248,17 @@ export function SliderBox({
     const d = drag.current;
     if (!d || d.pointerId !== e.pointerId) return;
     if (!d.active) {
-      if (Math.abs(e.clientX - d.startX) < DRAG_THRESHOLD_PX) return;
+      const dx = Math.abs(e.clientX - d.startX);
+      const dy = Math.abs(e.clientY - d.startY);
+      if (d.touch) {
+        if (Math.max(dx, dy) < TOUCH_THRESHOLD_PX) return;
+        tap.current = false;
+        if (dx < dy * TOUCH_SIDEWAYS_RATIO) {
+          drag.current = null; // a scroll
+          return;
+        }
+        d.lastX = e.clientX; // the value starts moving here, without a jump
+      } else if (dx < DRAG_THRESHOLD_PX) return;
       d.active = true;
       setDragMax(d.max);
     }
@@ -213,9 +266,23 @@ export function SliderBox({
     // One box width corresponds to the whole visible range.
     const dx = e.clientX - d.lastX;
     d.lastX = e.clientX;
+    if (units?.value !== d.unit) {
+      // The figure has changed to another unit: go on from there, on the new scale.
+      d.unit = units?.value;
+      d.max = topFor();
+      d.raw = value;
+      d.answered = true;
+      setDragMax(d.max);
+    } else if (!d.answered && value !== d.from) {
+      // E.g. a tax share that has become a rate after deductions: go on from there. Only
+      // once, as later differences are limits or jumps that the drag has to get past.
+      d.answered = true;
+      if (Math.abs(value - d.asked) > stepFor(d.max)) d.raw += value - d.asked;
+    }
     const speed = e.shiftKey ? 1 / FINE_FACTOR : 1;
     d.raw = Math.min(d.max, Math.max(min, d.raw + (dx / d.width) * (d.max - min) * speed));
-    emit(snap(d.raw, e.shiftKey ? fineStepFor(d.max) : stepFor(d.max), d.max));
+    d.asked = snap(d.raw, e.shiftKey ? fineStepFor(d.max) : stepFor(d.max), d.max);
+    emit(d.asked);
   }
 
   function endDrag(e: PointerEvent<HTMLDivElement>) {
@@ -225,18 +292,33 @@ export function SliderBox({
     e.currentTarget.releasePointerCapture?.(e.pointerId);
   }
 
+  /** The browser took the gesture over, e.g. for scrolling: it was not meant for the slider. */
+  function cancelDrag(e: PointerEvent<HTMLDivElement>) {
+    const d = drag.current;
+    tap.current = false;
+    endDrag(e);
+    // Everything goes back, as a drag may also change more than its own value.
+    if (d?.active && d.pointerId === e.pointerId) update((s) => void Object.assign(s, d.before));
+  }
+
   const editText = () =>
     formatNumber(value, locale, Math.max(decimalsOf(step), countDecimals(value)), false);
 
   function startEdit() {
-    setDraft(editText());
+    untouched.current = editText();
+    setDraft(untouched.current);
     setEditing(true);
   }
 
-  function commitEdit() {
+  /** Ends the editing; `refocus` keeps keyboard users on the slider. */
+  function endEdit(accept: boolean, refocus = false) {
+    if (!field.current) return;
+    field.current = null; // moving the focus also blurs the field, which must not end it twice
     setEditing(false);
+    if (refocus) slider.current?.focus({ preventScroll: true });
+    if (!accept) return;
     // Untouched text may be a rounded display of the value; it must not replace it.
-    if (draft === editText()) return;
+    if (draft === untouched.current) return;
     const parsed = parseNumber(draft, decimalSeparator(locale));
     if (parsed !== undefined) emit(Math.min(hardMax, Math.max(min, parsed)));
   }
@@ -271,149 +353,173 @@ export function SliderBox({
 
   return (
     <div
-      // A native <input type="range"> cannot host this layout (label, value, link toggle).
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-      role="slider"
-      tabIndex={unavailable ? -1 : 0}
-      aria-labelledby={labelId}
-      aria-valuemin={min}
-      aria-valuemax={rangeMax}
-      aria-valuenow={unavailable ? undefined : value}
-      aria-disabled={unavailable || undefined}
-      aria-valuetext={valueText}
-      data-dragging={dragMax !== null || undefined}
-      data-unlinked={unlinked || undefined}
-      data-size={size}
-      style={style}
+      data-slot="slider-box"
       className={cn(
-        "@container group/slider relative isolate h-36 cursor-ew-resize aria-disabled:cursor-default aria-disabled:opacity-60 data-[size=sm]:h-28 touch-pan-y overflow-hidden rounded-2xl border bg-card select-none",
-        "transition-[border-color,box-shadow] duration-200 outline-none",
-        "hover:border-[color-mix(in_oklch,var(--accent)_45%,transparent)]",
-        "focus-visible:border-(--accent) focus-visible:ring-3 focus-visible:ring-[color-mix(in_oklch,var(--accent)_35%,transparent)]",
-        "data-dragging:border-(--accent)",
-        "data-unlinked:border-dashed data-unlinked:border-[color-mix(in_oklch,var(--accent)_70%,transparent)]",
+        "group/box relative",
+        // Phones: a narrow box in the middle. The sides stay free for scrolling and the icons.
+        "max-sm:grid max-sm:grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] max-sm:items-center",
+        secondary && "max-sm:in-data-[more=closed]:hidden",
         className,
       )}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
-      onDoubleClick={(e) => {
-        if (!editing && !unavailable && !(e.target as HTMLElement).closest("button")) startEdit();
-      }}
-      onKeyDown={onKeyDown}
+      style={style}
     >
-      {/* fill */}
       <div
-        aria-hidden
-        className="absolute inset-y-0 left-0 -z-10 bg-linear-to-r from-[color-mix(in_oklch,var(--accent)_4%,transparent)] to-[color-mix(in_oklch,var(--accent)_26%,transparent)]"
-        style={{ width: `${fill * 100}%` }}
-      />
-      {/* leading edge */}
-      <div
-        aria-hidden
-        className="absolute inset-y-0 -z-10 w-0.5 bg-(--accent) shadow-[0_0_14px_2px_var(--accent)] transition-opacity group-hover/slider:opacity-100 group-data-dragging/slider:opacity-100"
-        style={{ left: `calc(${fill * 100}% - 1px)`, opacity: fill > 0 ? 0.75 : 0 }}
-      />
-
-      <div className="flex h-full flex-col items-center justify-between px-3 pt-3 pb-2.5">
-        <span
-          id={labelId}
-          // Keep the centred label clear of the wider corner group (icons ≈ 1.375rem each).
-          style={{ maxWidth: `calc(100% - ${2 * (0.5 + 1.375 * cornerIcons)}rem)` }}
-          className="line-clamp-2 text-center text-xs leading-tight font-medium tracking-wide text-balance hyphens-auto text-muted-foreground uppercase max-sm:text-[11px] max-sm:tracking-normal"
-        >
-          {label}
-        </span>
-
-        {editing ? (
-          <input
-            // oxlint-disable-next-line jsx-a11y/no-autofocus -- edit mode is entered explicitly by the user
-            autoFocus
-            inputMode="decimal"
-            aria-label={label}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onFocus={(e) => e.target.select()}
-            onBlur={commitEdit}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") commitEdit();
-              if (e.key === "Escape") setEditing(false);
-            }}
-            className="w-4/5 rounded-lg border border-(--accent) bg-background/60 px-2 py-1 text-center font-mono text-3xl font-semibold tabular-nums outline-none"
-          />
-        ) : (
-          <span
-            className={cn(
-              "flex items-baseline gap-1.5 font-mono font-semibold tracking-tight tabular-nums",
-              size === "sm" ? "text-2xl" : "text-3xl sm:text-4xl",
-            )}
-          >
-            {!units && parts.unitFirst && unit}
-            <span style={{ fontSize: `min(1em, ${fitWidth})` }}>{parts.value}</span>
-            {units ? (
-              <span
-                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- inline group inside the value line
-                role="group"
-                aria-label={units.label}
-                className="flex self-center rounded-lg border bg-background/40 p-0.5 font-sans text-sm font-medium tracking-normal"
-              >
-                {units.options.map((o) => {
-                  const active = o.value === units.value;
-                  return (
-                    <button
-                      key={o.value}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => units.onChange(o.value)}
-                      className={cn(
-                        "min-w-7 rounded-md px-1.5 py-0.5 transition-colors",
-                        active
-                          ? "bg-[color-mix(in_oklch,var(--accent)_25%,transparent)] text-(--accent)"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {o.label}
-                    </button>
-                  );
-                })}
-              </span>
-            ) : (
-              !parts.unitFirst && unit
-            )}
-          </span>
+        ref={slider}
+        // A native <input type="range"> cannot host this layout (label, value, link toggle).
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+        role="slider"
+        tabIndex={unavailable ? -1 : 0}
+        aria-labelledby={labelId}
+        aria-valuemin={min}
+        aria-valuemax={rangeMax}
+        aria-valuenow={unavailable ? undefined : value}
+        aria-disabled={unavailable || undefined}
+        aria-valuetext={valueText}
+        data-dragging={dragMax !== null || undefined}
+        data-unlinked={unlinked || undefined}
+        data-size={size}
+        className={cn(
+          "@container group/slider relative isolate h-36 cursor-ew-resize aria-disabled:cursor-default aria-disabled:opacity-60 data-[size=sm]:h-28 max-sm:col-start-2 max-sm:row-start-1 max-sm:h-auto max-sm:data-[size=sm]:h-auto touch-pan-y overflow-hidden rounded-2xl border bg-card select-none",
+          "transition-[border-color,box-shadow] duration-200 outline-none",
+          "hover:border-[color-mix(in_oklch,var(--accent)_45%,transparent)]",
+          "focus-visible:border-(--accent) focus-visible:ring-3 focus-visible:ring-[color-mix(in_oklch,var(--accent)_35%,transparent)]",
+          "data-dragging:border-(--accent)",
+          "data-unlinked:border-dashed data-unlinked:border-[color-mix(in_oklch,var(--accent)_70%,transparent)]",
         )}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={cancelDrag}
+        onClick={(e) => {
+          // Assistive technology may click without any pointer (detail 0).
+          const wanted =
+            tap.current ||
+            (e.detail === 0 && !unavailable && !(e.target as HTMLElement).closest("button, input"));
+          if (wanted && !editing) startEdit();
+          tap.current = false;
+        }}
+        onDoubleClick={(e) => {
+          if (!editing && !unavailable && !(e.target as HTMLElement).closest("button")) startEdit();
+        }}
+        onKeyDown={onKeyDown}
+      >
+        {/* fill */}
+        <div
+          aria-hidden
+          className="absolute inset-y-0 left-0 -z-10 bg-linear-to-r from-[color-mix(in_oklch,var(--accent)_4%,transparent)] to-[color-mix(in_oklch,var(--accent)_26%,transparent)]"
+          style={{ width: `${fill * 100}%` }}
+        />
+        {/* leading edge */}
+        <div
+          aria-hidden
+          className="absolute inset-y-0 -z-10 w-0.5 bg-(--accent) shadow-[0_0_14px_2px_var(--accent)] transition-opacity group-hover/slider:opacity-100 group-data-dragging/slider:opacity-100"
+          style={{ left: `calc(${fill * 100}% - 1px)`, opacity: fill > 0 ? 0.75 : 0 }}
+        />
 
-        <span className="line-clamp-2 min-h-4 text-center text-xs leading-tight text-muted-foreground">
-          {hint}
-        </span>
+        <div
+          className={cn(
+            "flex h-full flex-col items-center justify-between px-3 pt-3 pb-2.5 max-sm:grid max-sm:min-h-15 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:content-center max-sm:gap-x-3 max-sm:gap-y-0.5 max-sm:py-1.5",
+            // The unit switch leaves no room for the label where the box is very narrow.
+            units && "max-sm:@max-[15rem]:grid-cols-1",
+          )}
+        >
+          <span
+            id={labelId}
+            // Keep the centred label clear of the wider corner group (icons ≈ 1.375rem each).
+            style={
+              {
+                "--label-width": `calc(100% - ${2 * (0.5 + 1.375 * cornerIcons)}rem)`,
+              } as CSSProperties
+            }
+            className="line-clamp-2 max-sm:line-clamp-3 text-center sm:max-w-(--label-width) max-sm:text-left text-xs leading-tight font-medium tracking-wide text-balance hyphens-auto text-muted-foreground uppercase max-sm:text-[11px] max-sm:tracking-normal"
+          >
+            {label}
+          </span>
+
+          {editing ? (
+            <input
+              ref={field}
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- edit mode is entered explicitly by the user
+              autoFocus
+              inputMode="decimal"
+              enterKeyHint="done"
+              aria-label={label}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              onBlur={() => endEdit(true)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") endEdit(true, true);
+                if (e.key === "Escape") endEdit(false, true);
+              }}
+              className="w-4/5 rounded-lg border border-(--accent) bg-background/60 px-2 py-1 text-center font-mono text-3xl font-semibold tabular-nums outline-none max-sm:row-span-2 max-sm:w-[min(9rem,55cqi)] max-sm:py-0.5 max-sm:text-xl"
+            />
+          ) : (
+            <span
+              className={cn(
+                "flex items-baseline gap-1.5 font-mono font-semibold tracking-tight tabular-nums max-sm:row-span-2 max-sm:self-center max-sm:text-xl",
+                size === "sm" ? "text-2xl" : "text-4xl",
+                units && "max-sm:@max-[15rem]:row-span-1 max-sm:@max-[15rem]:justify-between",
+              )}
+            >
+              {!units && parts.unitFirst && unit}
+              <span style={{ fontSize: `min(1em, ${fitWidth})` }}>{parts.value}</span>
+              {units ? (
+                <span
+                  // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- inline group inside the value line
+                  role="group"
+                  aria-label={units.label}
+                  className="flex self-center rounded-lg border bg-background/40 p-0.5 font-sans text-sm font-medium tracking-normal"
+                >
+                  {units.options.map((o) => {
+                    const active = o.value === units.value;
+                    return (
+                      <button
+                        key={o.value}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => units.onChange(o.value)}
+                        className={cn(
+                          "relative min-w-7 touch-target rounded-md px-1.5 py-0.5 transition-colors pointer-coarse:min-w-9 pointer-coarse:py-1",
+                          active
+                            ? "bg-[color-mix(in_oklch,var(--accent)_25%,transparent)] text-foreground"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {o.label}
+                      </button>
+                    );
+                  })}
+                </span>
+              ) : (
+                !parts.unitFirst && unit
+              )}
+            </span>
+          )}
+
+          <span className="line-clamp-2 min-h-4 text-center max-sm:col-start-1 max-sm:min-h-0 max-sm:text-left max-sm:text-[11px] text-xs leading-tight text-muted-foreground">
+            {hint}
+          </span>
+        </div>
       </div>
 
       {info && (
-        <div className="absolute top-2 left-2 flex items-center">
-          <Tooltip>
-            <TooltipTrigger
-              className="rounded-md p-1 text-muted-foreground hover:text-foreground"
-              aria-label={label}
-            >
-              <InfoIcon className="size-3.5" />
-            </TooltipTrigger>
-            <TooltipContent side="bottom" className="block">
-              {info}
-            </TooltipContent>
-          </Tooltip>
+        <div className="absolute top-2 left-2 flex max-sm:static max-sm:col-start-1 max-sm:row-start-1 max-sm:justify-center">
+          <InfoPopover label={`${t("showDetails")}: ${label}`} side="bottom">
+            {info}
+          </InfoPopover>
         </div>
       )}
 
       {(action || link) && (
-        <div className="absolute top-2 right-2 flex items-center gap-0.5">
+        <div className="absolute top-2 right-2 flex items-center gap-0.5 max-sm:static max-sm:col-start-3 max-sm:row-start-1 max-sm:justify-center">
           {action && (
             <button
               type="button"
               onClick={action.onClick}
               aria-label={action.label}
               title={action.label}
-              className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-[color-mix(in_oklch,var(--accent)_20%,transparent)] hover:text-(--accent) [&_svg]:size-3.5"
+              className="relative touch-target rounded-md p-1 text-muted-foreground transition-colors hover:bg-[color-mix(in_oklch,var(--accent)_20%,transparent)] hover:text-(--accent) [&_svg]:size-3.5"
             >
               {action.icon}
             </button>
@@ -421,12 +527,18 @@ export function SliderBox({
           {link && (
             <button
               type="button"
-              onClick={link.onToggle}
+              onPointerDown={() => {
+                finishing.current = editing && draft !== untouched.current;
+              }}
+              onClick={() => {
+                if (!finishing.current) link.onToggle();
+                finishing.current = false;
+              }}
               aria-pressed={link.linked}
               aria-label={link.linked ? t("linked") : t("unlinked")}
               title={link.linked ? t("linked") : t("unlinked")}
               className={cn(
-                "rounded-md p-1 transition-colors",
+                "relative touch-target rounded-md p-1 transition-colors",
                 link.linked
                   ? "text-muted-foreground hover:text-foreground"
                   : "bg-[color-mix(in_oklch,var(--accent)_20%,transparent)] text-(--accent)",

@@ -8,6 +8,7 @@
 import geistMonoUrl from "@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2?url";
 import geistUrl from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
 import { toHexColor } from "@/lib/color";
+import { GLYPH } from "./chartData";
 import { INCOME_RING, SUNBURST_SIZE, roundedSector, type Sector } from "./Sunburst";
 
 export interface ExportRow {
@@ -154,17 +155,22 @@ export function buildChartSvg(spec: ChartExportSpec): string {
     text(PAD, 50, spec.title, { size: 22, fill: theme.foreground, weight: 600 }),
     text(PAD, 74, spec.subtitle, { size: 13, fill: theme.muted }),
     `<g transform="translate(${PAD} ${HEADER})">${sectors}</g>`,
-    text(cx, cy + 4, spec.centerTop, {
-      // The income ring takes some of the room in the middle.
-      size: spec.sectors.some((s) => s.group === INCOME_RING) ? 20 : 24,
-      fill: theme.foreground,
-      weight: 600,
-      anchor: "middle",
-      mono: true,
-    }),
-    text(cx, cy + 26, spec.centerBottom, {
+    // As on the screen: what the circle stands for, and the amount in the very centre.
+    text(cx, cy - 17, spec.centerTop, {
       size: 13,
       fill: theme.muted,
+      weight: 500,
+      anchor: "middle",
+    }),
+    text(cx, cy + 7, spec.centerBottom, {
+      // The income ring takes some of the room in the middle.
+      size: Math.min(
+        20,
+        (spec.sectors.some((s) => s.group === INCOME_RING) ? 125 : 155) /
+          (spec.centerBottom.length * GLYPH),
+      ),
+      fill: theme.foreground,
+      weight: 600,
       anchor: "middle",
       mono: true,
     }),

@@ -65,6 +65,7 @@ export function WorkWeekDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        sheet
         closeIcon={<CheckIcon />}
         closeLabel={t("done")}
         className="sm:max-w-2xl"
@@ -83,7 +84,7 @@ export function WorkWeekDialog({
               <div
                 key={wd}
                 className={cn(
-                  "flex flex-col items-center gap-2 rounded-xl border p-2 transition-colors",
+                  "flex flex-col items-center gap-2 rounded-xl border p-2 transition-colors pointer-coarse:gap-3",
                   on
                     ? "border-[color-mix(in_oklch,var(--accent)_45%,transparent)] bg-[color-mix(in_oklch,var(--accent)_10%,transparent)]"
                     : "bg-muted/30",
@@ -106,10 +107,10 @@ export function WorkWeekDialog({
                     max={24}
                     decimals={2}
                     onCommit={(v) => setDay(wd, Math.min(24, v))}
-                    className="h-8 w-full px-1 text-center"
+                    className="w-full px-1 text-center"
                   />
                 ) : (
-                  <span className="flex h-8 items-center text-xs text-muted-foreground">
+                  <span className="flex h-8 items-center text-xs pointer-coarse:h-10 text-muted-foreground">
                     {t("dayOff")}
                   </span>
                 )}

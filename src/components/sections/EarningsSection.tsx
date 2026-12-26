@@ -1,4 +1,11 @@
-import { CheckIcon, PencilIcon, PlusIcon, Settings2Icon, Trash2Icon } from "lucide-react";
+import {
+  CheckIcon,
+  CopyPlusIcon,
+  PencilIcon,
+  PlusIcon,
+  Settings2Icon,
+  Trash2Icon,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,21 +42,26 @@ import {
   germanAssessment,
   hasBonus,
   hasChildBenefit,
+  addPartnerJob,
+  changeEarningType,
+  isHousehold,
   isPassive,
   isTaxFree,
   manualDeduction,
   payPer,
+  personOf,
+  germanShares,
   periodsPerYear,
-  rateForTaxes,
-  setTaxAuto,
+  setTaxFigure,
+  setTaxUnit,
   yearlyGrossFor,
   type PayPeriod,
 } from "@/domain/compute";
+import { duplicateEarning } from "@/domain/duplicate";
 import {
   EARNING_TYPES,
   initialGermanTax,
   newEarning,
-  setEarningType,
   type AppState,
   type Earning,
   type EarningType,
@@ -77,6 +89,7 @@ import {
 } from "../Section";
 import { NumberField } from "../NumberField";
 import { SliderBox, niceCeil, niceStep } from "../SliderBox";
+import { HouseholdNote } from "../Household";
 import { TaxDialog } from "../TaxDialog";
 import { EARNING_TYPE_LABEL, earningName } from "../earningLabels";
 import { TAX_COMPONENT_LABEL } from "../taxLabels";
@@ -104,6 +117,7 @@ const DECIMALS: Record<PayPeriod, number> = {
 /** Span of the yearly slider by type, as a multiple of a typical salary in the currency. */
 const RANGE_FACTOR: Record<EarningType, number> = {
   job: 3,
+  partnerJob: 3,
   minijob: 0.2,
   selfEmployed: 3,
   capital: 0.5,
@@ -123,11 +137,15 @@ export function EarningsSections() {
   const { t } = useI18n();
   return (
     <div className="flex flex-col gap-8">
+      <HouseholdNote />
       {state.earnings.map((e, i) => (
         <EarningsGroup key={e.id} earning={e} index={i} />
       ))}
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="self-start" />}>
+        <DropdownMenuTrigger
+          data-add-earnings=""
+          render={<Button variant="outline" size="sm" className="self-start" />}
+        >
           <PlusIcon /> {t("addEarnings")}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-auto">
@@ -137,7 +155,8 @@ export function EarningsSections() {
                 key={type}
                 onClick={() =>
                   update((s) => {
-                    s.earnings.push(newEarning(type));
+                    if (type === "partnerJob" && !isHousehold(s)) addPartnerJob(s);
+                    else s.earnings.push(newEarning(type));
                   })
                 }
               >
@@ -177,12 +196,17 @@ function EarningsGroup({ earning: m, index }: { earning: Earning; index: number 
       if (e) fn(e, s);
     });
   const rename = (next: string) => edit((e) => void (e.name = next));
-  const remove = () =>
+  function remove() {
     update((s) => {
       if (s.earnings.length < 2) return; // at least one must stay
       s.earnings = s.earnings.filter((x) => x.id !== m.id);
       s.view.collapsed = s.view.collapsed.filter((x) => x !== m.id);
     });
+    // This section and its popup are gone then, and the keyboard focus with them.
+    setTimeout(() =>
+      document.querySelector<HTMLElement>("[data-add-earnings]")?.focus({ preventScroll: true }),
+    );
+  }
 
   // Taxes are due on everything earned, whether or not the pay figures show the bonus.
   const basis = earningGross(m);
@@ -195,7 +219,7 @@ function EarningsGroup({ earning: m, index }: { earning: Earning; index: number 
   const deducted = !state.taxAuto && percentUnit && manualDeduction(state, m) > 0;
   const german = state.taxAuto ? taxYearFor(state.settings.year) : null;
   // The hint shows the figure in the other unit, or where the automatic value comes from.
-  const taxHint = german
+  const baseHint = german
     ? t(german.exact ? "taxGermanyHint" : "taxGermanyHintFallback", {
         year: String(german.year),
       })
@@ -204,13 +228,21 @@ function EarningsGroup({ earning: m, index }: { earning: Earning; index: number 
           amount: formatMoney(taxes, currency, locale, 0),
         })
       : t("ofGross", { percent: formatPercent(taxShare / 100, locale) });
+  // Where the deductions exceed the taxes, zero is a limit, not the result.
+  const bears = state.taxAuto ? germanShares(state, time, personOf(m)).get(m.id) : undefined;
+  const taxHint =
+    bears && bears.passedOn >= 0.5
+      ? t("taxZeroHint", { hint: baseHint })
+      : bears && bears.received >= 0.5
+        ? t("taxLoweredHint", { hint: baseHint })
+        : baseHint;
   // The parts of the tax are known for a source assessed on its own; several are assessed jointly.
   const parts =
-    state.taxAuto && m.type !== "minijob" && assessedCount(state) === 1
-      ? germanAssessment(state, time)
+    state.taxAuto && m.type !== "minijob" && assessedCount(state, personOf(m)) === 1
+      ? germanAssessment(state, time, personOf(m))
       : null;
   const taxInfo = parts && (
-    <div className="flex min-w-56 flex-col gap-0.5">
+    <div className="flex flex-col gap-0.5">
       {TAX_COMPONENTS.filter((c) => parts.amounts[c] > 0).map((c) => (
         <div key={c} className="flex justify-between gap-4">
           <span>{t(TAX_COMPONENT_LABEL[c])}</span>
@@ -233,10 +265,7 @@ function EarningsGroup({ earning: m, index }: { earning: Earning; index: number 
         if (unit !== "percent" && unit !== "amount") return;
         const e = s.earnings.find((x) => x.id === m.id);
         if (!e) return;
-        e.taxUnit = unit;
-        // Keep today's figure when switching, so only the unit changes.
-        if (unit === "amount") e.taxAmount = Math.max(0, taxes);
-        else e.taxRate = rateForTaxes(s, e, taxes);
+        setTaxUnit(s, e, unit);
       }),
   };
 
@@ -261,10 +290,13 @@ function EarningsGroup({ earning: m, index }: { earning: Earning; index: number 
     return m.calculated ? calculation : labelled(t("calculated"), calculation, locale);
   };
 
-  // Child benefit by the minute or second would only be fractions of a cent.
   const periods = benefit
-    ? PAY_PERIODS.filter((p) => p !== "minute" && p !== "second")
-    : PAY_PERIODS;
+    ? // By the minute or second it would only be fractions of a cent.
+      PAY_PERIODS.filter((p) => p !== "minute" && p !== "second")
+    : personOf(m) === "partner"
+      ? // The work days and hours are those of the user.
+        PAY_PERIODS.filter((p) => p === "year" || p === "month" || p === "week")
+      : PAY_PERIODS;
 
   const payBoxes = (
     <>
@@ -277,6 +309,7 @@ function EarningsGroup({ earning: m, index }: { earning: Earning; index: number 
             key={period}
             label={t(passive && period === "day" ? "perCalendarDay" : LABELS[period])}
             value={value}
+            secondary={period !== "month" && period !== "hour"}
             max={n > 0 ? yearlyRange / n : 1}
             accent={accent}
             format={money(DECIMALS[period])}
@@ -355,9 +388,7 @@ function EarningsGroup({ earning: m, index }: { earning: Earning; index: number 
         // Moving the slider sets a manual figure (and leaves the automatic calculation for all earnings).
         onChange={(v) =>
           edit((e, s) => {
-            setTaxAuto(s, false);
-            if (percentUnit) e.taxRate = v;
-            else e.taxAmount = v;
+            setTaxFigure(s, e, percentUnit ? "percent" : "amount", v);
           })
         }
       />
@@ -385,29 +416,43 @@ function EarningsGroup({ earning: m, index }: { earning: Earning; index: number 
               renameButton.current?.focus();
             }}
             onBlur={() => setRenaming(false)}
-            className="w-56 min-w-0"
+            className="w-56 min-w-0 max-sm:w-36"
           />
         )
       }
       titleAction={
-        // The same button starts and ends the editing, so it can keep the focus.
-        <Button
-          ref={renameButton}
-          variant="ghost"
-          size="icon-sm"
-          aria-label={renaming ? t("done") : `${t("editName")}: ${name}`}
-          title={t(renaming ? "done" : "editName")}
-          // Keep the focus in the field: its blur would end the editing before the click.
-          onPointerDown={(ev) => renaming && ev.preventDefault()}
-          onMouseDown={(ev) => renaming && ev.preventDefault()}
-          onClick={() => {
-            nameBefore.current = m.name;
-            setRenaming(!renaming);
-          }}
-          className="text-muted-foreground"
-        >
-          {renaming ? <CheckIcon /> : <PencilIcon />}
-        </Button>
+        <>
+          {/* The same button starts and ends the editing, so it can keep the focus. */}
+          <Button
+            ref={renameButton}
+            variant="ghost"
+            size="icon-sm"
+            aria-label={renaming ? t("done") : `${t("editName")}: ${name}`}
+            title={t(renaming ? "done" : "editName")}
+            // Keep the focus in the field: its blur would end the editing before the click.
+            onPointerDown={(ev) => renaming && ev.preventDefault()}
+            onMouseDown={(ev) => renaming && ev.preventDefault()}
+            onClick={() => {
+              nameBefore.current = m.name;
+              setRenaming(!renaming);
+            }}
+            className="text-muted-foreground"
+          >
+            {renaming ? <CheckIcon /> : <PencilIcon />}
+          </Button>
+          {m.type !== "childBenefit" && !renaming && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`${t("duplicate")}: ${name}`}
+              title={t("duplicate")}
+              onClick={() => update((s) => duplicateEarning(s, m.id))}
+              className="text-muted-foreground pointer-coarse:ml-2"
+            >
+              <CopyPlusIcon />
+            </Button>
+          )}
+        </>
       }
       accent={accent}
       collapse={{
@@ -434,7 +479,7 @@ function EarningsGroup({ earning: m, index }: { earning: Earning; index: number 
             items={typeItems}
             value={m.type}
             onValueChange={(v) => {
-              if (v && v !== m.type) edit((e) => setEarningType(e, v));
+              if (v && v !== m.type) edit((e, s) => changeEarningType(s, e, v));
             }}
           >
             <SelectTrigger className="min-w-0 text-foreground" aria-label={t("earningType")}>
@@ -513,12 +558,12 @@ function EarningsGroup({ earning: m, index }: { earning: Earning; index: number 
 
       {hasBonus(m) ? (
         <>
-          <SliderGrid>{payBoxes}</SliderGrid>
+          <SliderGrid more>{payBoxes}</SliderGrid>
           <SliderGrid>{inputBoxes}</SliderGrid>
         </>
       ) : (
         // Few boxes: one grid without a half-empty row in between.
-        <SliderGrid>
+        <SliderGrid more>
           {payBoxes}
           {inputBoxes}
         </SliderGrid>

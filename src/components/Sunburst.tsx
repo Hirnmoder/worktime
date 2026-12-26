@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +46,8 @@ export interface Sector {
   /** Inner/outer radius. */
   r0: number;
   r1: number;
+  /** Closing in its own middle, because none of its siblings stays. */
+  alone?: boolean;
 }
 
 /** Side length of the chart's viewBox. */
@@ -107,6 +109,20 @@ export function roundedSector({ f0, f1, r0, r1 }: Sector): { d: string; stroke: 
   };
 }
 
+/** The whole extent of a sector, up to its neighbours. */
+function fullSector({ f0, f1, r0, r1 }: Sector): string {
+  const end = Math.min(f1, f0 + 1 - 1e-5);
+  if (end <= f0) return "";
+  const large = end - f0 > 0.5 ? 1 : 0;
+  return [
+    `M ${point(r1, f0)}`,
+    `A ${r1} ${r1} 0 ${large} 0 ${point(r1, end)}`,
+    `L ${point(r0, end)}`,
+    `A ${r0} ${r0} 0 ${large} 1 ${point(r0, f0)}`,
+    "Z",
+  ].join(" ");
+}
+
 /** Id that highlights the whole income ring. */
 export const INCOME_RING = "income";
 
@@ -163,6 +179,19 @@ function prefersReducedMotion(): boolean {
 
 const isGroup = (s: Sector) => s.id === s.group;
 
+/** Whether none of the children next to `s` is there both before and after. */
+function withoutSiblings(s: Sector, a: Iterable<Sector>, b: Map<string, Sector>): boolean {
+  if (isGroup(s)) return false;
+  for (const x of a) if (!isGroup(x) && x.group === s.group && b.has(x.id)) return false;
+  return true;
+}
+
+/** The middle of a child, at the same place within its group when that moves from `a` to `b`. */
+function middle(s: Sector, a?: Sector, b?: Sector): number {
+  const at = (s.f0 + s.f1) / 2;
+  return a && b && a.f1 > a.f0 ? b.f0 + ((at - a.f0) / (a.f1 - a.f0)) * (b.f1 - b.f0) : at;
+}
+
 /**
  * Where a removed sector closes: the end of the nearest surviving sector before
  * it (sibling, or its group's start for a child), at that sector's target
@@ -209,7 +238,9 @@ function openingPoint(t: Sector, targets: Sector[], shown: Map<string, Sector>):
 /**
  * One animation frame: eases every sector towards its target. Removed sectors
  * close up where their gap disappears, added ones open where their gap
- * appears. Returns null once everything has arrived.
+ * appears. If all children of a group come or go at once, there are no gaps
+ * between them: each opens or closes in its own middle. Children always begin where their
+ * group ends, also while that grows or shrinks. Returns null once everything has arrived.
  */
 export function easeSectors(shown: Sector[], target: Sector[]): Sector[] | null {
   const byId = new Map(target.map((s) => [s.id, s]));
@@ -236,15 +267,38 @@ export function easeSectors(shown: Sector[], target: Sector[]): Sector[] | null 
     } else if (s.f1 - s.f0 > EPSILON) {
       // Removed: keep its own colour while closing up (dropped once closed).
       moving = true;
-      const at = closingPoint(s, shown, byId);
-      next.push({ ...s, f0: step(s.f0, at), f1: step(s.f1, at) });
+      const parent = shownById.get(s.group);
+      const parentTarget = byId.get(s.group);
+      // Decided once: siblings that open meanwhile must not attract it.
+      const alone =
+        s.alone ?? ((!parent || parentTarget !== undefined) && withoutSiblings(s, shown, byId));
+      const at = alone ? middle(s, parent, parentTarget) : closingPoint(s, shown, byId);
+      next.push({
+        ...s,
+        alone,
+        f0: step(s.f0, at),
+        f1: step(s.f1, at),
+        // Pushed out to the rim if the group takes over the outer ring.
+        r0: isGroup(s) || !parentTarget ? s.r0 : step(s.r0, parentTarget.r1),
+      });
     }
   }
   for (const t of target) {
     if (shownById.has(t.id)) continue;
     moving = true;
-    const at = openingPoint(t, target, shownById);
-    next.push({ ...t, f0: step(at, t.f0), f1: step(at, t.f1) });
+    const parent = shownById.get(t.group);
+    const parentTarget = byId.get(t.group);
+    const at =
+      (parent || !parentTarget) && withoutSiblings(t, target, shownById)
+        ? middle(t, parentTarget, parent)
+        : openingPoint(t, target, shownById);
+    next.push({
+      ...t,
+      f0: step(at, t.f0),
+      f1: step(at, t.f1),
+      // In from the rim, right behind the group that makes room for it.
+      r0: isGroup(t) || !parent ? t.r0 : step(parent.r1, t.r0),
+    });
   }
   return moving || next.length !== shown.length ? next : null;
 }
@@ -254,9 +308,9 @@ function useEasedSectors(target: Sector[]): Sector[] {
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      if (prefersReducedMotion()) return setShown(target);
+      // `target` is a new list each time: only if something differs, or this would never end.
       const next = easeSectors(shown, target);
-      if (next) setShown(next);
+      if (next) setShown(prefersReducedMotion() ? target : next);
     });
     return () => cancelAnimationFrame(frame);
   }, [shown, target]);
@@ -269,6 +323,7 @@ export function Sunburst({
   income = [],
   highlight,
   onHover,
+  onTap,
   tooltip,
   center,
   label,
@@ -279,12 +334,21 @@ export function Sunburst({
   /** Id of the highlighted group or child (from the chart or the list). */
   highlight: string | null;
   onHover: (id: string | null) => void;
-  tooltip: (id: string) => ReactNode;
+  /** A finger tapped a sector, or the rest of the chart (null). */
+  onTap: (id: string | null) => void;
+  /** Shown at the mouse pointer. */
+  tooltip?: (id: string) => ReactNode;
   center: ReactNode;
   label: string;
 }) {
   const sectors = useEasedSectors(layout(groups, income));
   const [pointer, setPointer] = useState<{ x: number; y: number; id: string } | null>(null);
+
+  // Nothing to say about a slice that has just been removed.
+  const tip = pointer && tooltip?.(pointer.id);
+
+  // Fingers do not hover: they would only flash the tooltip while touching.
+  const touch = useRef(false);
 
   const highlightGroup =
     highlight === null
@@ -301,13 +365,47 @@ export function Sunburst({
     return s.group === highlightGroup && (s.id === s.group || highlight === s.group);
   };
 
+  const pointing = (id: string) => {
+    const follow = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      setPointer({ x: e.clientX, y: e.clientY, id });
+      // Not only on entering: the slice may have come to the mouse instead.
+      onHover(id);
+    };
+    return {
+      "data-sector": id,
+      className: "cursor-pointer transition-opacity duration-200",
+      onPointerEnter: follow,
+      onPointerMove: follow,
+      onPointerLeave: () => {
+        onHover(null);
+        setPointer(null);
+      },
+    };
+  };
+
   return (
     <div className="relative mx-auto aspect-square w-full max-w-sm">
+      {/* Taps are a shortcut: the list below the chart has the same figures as text. */}
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
       <svg
         viewBox={`0 0 ${SIZE} ${SIZE}`}
         role="img"
         aria-label={label}
         className="size-full overflow-visible"
+        onPointerDown={(e) => {
+          touch.current = e.pointerType === "touch" || e.pointerType === "pen";
+        }}
+        onClick={(e) => {
+          // The mouse has the tooltip; it only clears what a finger has chosen.
+          if (!touch.current) {
+            onTap(null);
+            return;
+          }
+          onTap(
+            (e.target as Element).closest("[data-sector]")?.getAttribute("data-sector") ?? null,
+          );
+        }}
       >
         <circle
           cx={C}
@@ -315,6 +413,18 @@ export function Sunburst({
           r={(income.length > 0 ? R_INCOME_INNER : R_HOLE) - 10}
           className="fill-muted/25"
         />
+        {/* Invisible slices without gaps: on the way from one to the next, the mouse is
+            never between them, which would make everything flicker. */}
+        {sectors.map((s) => (
+          <path
+            key={s.id}
+            d={fullSector(s)}
+            fill="transparent"
+            stroke="transparent"
+            strokeWidth={R_HOLE - R_INCOME_OUTER} // bridges the space between the rings
+            {...pointing(s.id)}
+          />
+        ))}
         {sectors.map((s) => {
           const { d, stroke } = roundedSector(s);
           return (
@@ -328,24 +438,19 @@ export function Sunburst({
                 strokeLinejoin: "round",
                 opacity: isLit(s) ? 1 : 0.28,
               }}
-              className="cursor-pointer transition-opacity duration-200"
-              onPointerEnter={() => onHover(s.id)}
-              onPointerMove={(e) => setPointer({ x: e.clientX, y: e.clientY, id: s.id })}
-              onPointerLeave={() => {
-                onHover(null);
-                setPointer(null);
-              }}
+              {...pointing(s.id)}
             />
           );
         })}
       </svg>
 
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+      <div className="pointer-events-none @container absolute inset-0 flex justify-center text-center">
         {center}
       </div>
 
       {/* Portalled with fixed positioning: section wrappers clip overflow (collapse animation). */}
       {pointer &&
+        tip &&
         createPortal(
           <div
             className={cn(
@@ -360,7 +465,7 @@ export function Sunburst({
               top: flipUp(pointer.y) ? pointer.y - 14 : pointer.y + 18,
             }}
           >
-            {tooltip(pointer.id)}
+            {tip}
           </div>,
           document.body,
         )}

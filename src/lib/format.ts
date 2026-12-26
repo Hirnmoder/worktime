@@ -134,7 +134,7 @@ export function formatDuration(hours: number, units: DurationUnits, locale: stri
   const pair = (value: number, unit: string) => `${value}${space}${unit}`;
   if (seconds === 0) return pair(0, mUnit);
   if (seconds < 0.5) return `<${NBSP}${pair(1, sUnit)}`;
-  if (seconds < 60) return pair(Math.round(seconds), sUnit);
+  if (Math.round(seconds) < 60) return pair(Math.round(seconds), sUnit);
   if (seconds < 600) {
     const total = Math.round(seconds);
     const m = pair(Math.floor(total / 60), mUnit);
@@ -197,6 +197,7 @@ export function decimalSeparator(locale: string): string {
  *   grouping if every occurrence is followed by exactly three digits, else decimal.
  */
 export function parseNumber(text: string, decimal = "."): number | undefined {
+  if (/\de\d/i.test(text)) return undefined; // "1e9" is not 19
   let s = text
     .replace(/\u2212/g, "-")
     .replace(/[\s'\u00a0\u202f]/g, "")
@@ -214,7 +215,9 @@ export function parseNumber(text: string, decimal = "."): number | undefined {
   } else if (hasDot || hasComma) {
     const sep = hasDot ? "." : ",";
     const chunks = s.split(sep);
-    const looksGrouped = chunks.length > 1 && chunks.slice(1).every((c) => /^\d{3}$/.test(c));
+    // "0.125" is no grouped number, whatever the language.
+    const looksGrouped =
+      /^-?[1-9]\d{0,2}$/.test(chunks[0]) && chunks.slice(1).every((c) => /^\d{3}$/.test(c));
     const isDecimal = sep === decimal ? chunks.length === 2 : !looksGrouped;
     s = isDecimal ? chunks.join(".") : chunks.join("");
   }

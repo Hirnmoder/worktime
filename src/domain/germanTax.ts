@@ -13,6 +13,11 @@
  * - Private health insurance premiums count fully as basic coverage.
  * - Riester contributions are deducted without the allowance (Zulage) check.
  * - Church tax paid is deducted as a special expense (steady state).
+ * - Wages up to the mini-job limit are free of contributions, whatever they are called.
+ * - The retirement age is reached at the end of a year (see pastRetirementAge); the pension and
+ *   health contributions of employed pensioners are not reduced.
+ * - The reduced contributions of the Übergangsbereich (Midijob) follow the average month and
+ *   also apply where they legally would not, e.g. to apprentices.
  */
 import type { DeductionCategory, GermanTaxSettings } from "./model";
 
@@ -47,6 +52,8 @@ export interface YearParams {
   minijobLimit: number;
   /** Arbeitnehmer-Pauschbetrag. */
   workLumpSum: number;
+  /** Aktivrente (§3 Nr. 21 EStG): tax-free wages after the retirement age, per year. */
+  activePension: number;
   /** Entlastungsbetrag für Alleinerziehende: base and per additional child. */
   singleParentBase: number;
   singleParentPerChild: number;
@@ -73,6 +80,8 @@ export interface YearParams {
     careRate: number;
     /** Childless surcharge on care insurance in % (employee only), from age 23. */
     careChildlessSurcharge: number;
+    /** Factor F of the Übergangsbereich (§20 Abs. 2a SGB IV), published for each year. */
+    midijobFactor: number;
     /** Versicherungspflichtgrenze (JAEG): above it, private insurance is possible. */
     privateThreshold: number;
   };
@@ -152,6 +161,7 @@ export const TAX_YEARS: Record<number, YearParams> = {
     childBenefit: 250,
     minijobLimit: 538,
     workLumpSum: 1_230,
+    activePension: 0,
     singleParentBase: 4_260,
     singleParentPerChild: 240,
     commuteRate: 0.3,
@@ -167,6 +177,7 @@ export const TAX_YEARS: Record<number, YearParams> = {
       healthExtraAverage: 1.7,
       careRate: 3.4,
       careChildlessSurcharge: 0.6,
+      midijobFactor: 0.6846,
       privateThreshold: 69_300,
     },
   },
@@ -189,6 +200,7 @@ export const TAX_YEARS: Record<number, YearParams> = {
     childBenefit: 255,
     minijobLimit: 556,
     workLumpSum: 1_230,
+    activePension: 0,
     singleParentBase: 4_260,
     singleParentPerChild: 240,
     commuteRate: 0.3,
@@ -204,6 +216,7 @@ export const TAX_YEARS: Record<number, YearParams> = {
       healthExtraAverage: 2.5,
       careRate: 3.6,
       careChildlessSurcharge: 0.6,
+      midijobFactor: 0.6683,
       privateThreshold: 73_800,
     },
   },
@@ -226,6 +239,7 @@ export const TAX_YEARS: Record<number, YearParams> = {
     childBenefit: 259,
     minijobLimit: 603,
     workLumpSum: 1_230,
+    activePension: 24_000,
     singleParentBase: 4_260,
     singleParentPerChild: 240,
     commuteRate: 0.38,
@@ -241,6 +255,7 @@ export const TAX_YEARS: Record<number, YearParams> = {
       healthExtraAverage: 2.9,
       careRate: 3.6,
       careChildlessSurcharge: 0.6,
+      midijobFactor: 0.6619,
       privateThreshold: 77_400,
     },
   },
@@ -270,6 +285,7 @@ export const TAX_YEARS: Record<number, YearParams> = {
     childBenefit: 259,
     minijobLimit: 633,
     workLumpSum: 1_230,
+    activePension: 24_000,
     singleParentBase: 4_260,
     singleParentPerChild: 240,
     commuteRate: 0.38,
@@ -285,6 +301,8 @@ export const TAX_YEARS: Record<number, YearParams> = {
       healthExtraAverage: 2.9,
       careRate: 3.6,
       careChildlessSurcharge: 0.9,
+      // Provisional: (14.6 + 2.9 + 15) / 42.3 under the new definition for 2027.
+      midijobFactor: 0.7683,
       privateThreshold: 84_150,
     },
   },
@@ -320,6 +338,14 @@ export function ageRelief(firstYear: number): { share: number; cap: number } {
   const n = firstYear - 2022;
   return { share: Math.max(0, 14.4 - 0.4 * n) / 100, cap: Math.max(0, 684 - 19 * n) };
 }
+
+/**
+ * Whether the statutory retirement age (Regelaltersgrenze) was reached before `year`. It is
+ * 66 years for those born in 1958, rising by two months a year to 67 for 1964. Only the year of
+ * birth is known, so the year in which it is reached counts as before it.
+ */
+export const pastRetirementAge = (birthYear: number, year: number): boolean =>
+  year > birthYear + (birthYear <= 1958 ? 66 : 67);
 
 /** §32a EStG: income tax for a taxable income (Grundtabelle), in whole euros. */
 export function incomeTaxTariff(zvE: number, t: TariffParams): number {
@@ -417,6 +443,28 @@ export function capitalTaxRates(churchRate: number) {
   return { tax, soli, churchTax, total: tax + soli + churchTax };
 }
 
+/** Upper end of the Übergangsbereich (Midijob): monthly pay, since 2023. */
+export const MIDIJOB_LIMIT = 2_000;
+
+/**
+ * What social security contributions are charged on (§20 Abs. 2a SGB IV), per year. Just above
+ * the mini-job limit employees pay contributions on (almost) nothing, rising to their full pay
+ * at MIDIJOB_LIMIT. The `total` base, on which both shares together are charged, is reduced less.
+ */
+export function contributionBases(gross: number, p: YearParams): { own: number; total: number } {
+  const lower = p.minijobLimit;
+  const monthly = gross / 12;
+  if (monthly > MIDIJOB_LIMIT) return { own: gross, total: gross };
+  if (monthly <= lower) return { own: 0, total: 0 };
+  const f = p.social.midijobFactor;
+  const span = MIDIJOB_LIMIT - lower;
+  const above = monthly - lower;
+  return {
+    own: (MIDIJOB_LIMIT / span) * above * 12,
+    total: (f * lower + (MIDIJOB_LIMIT / span - (lower / span) * f) * above) * 12,
+  };
+}
+
 /** East German states (incl. no part of Berlin) for the 2024 pension ceiling. */
 const EAST_STATES = new Set(["BB", "MV", "SN", "ST", "TH"]);
 
@@ -460,6 +508,8 @@ export interface GermanTaxResult {
   age: number;
   workExpenses: number;
   commute: number;
+  /** Wages that are tax-free after the retirement age (Aktivrente). */
+  activePension: number;
   ageRelief: number;
   singleParentRelief: number;
   /** Gesamtbetrag der Einkünfte. */
@@ -513,6 +563,8 @@ export interface GermanTaxResult {
   };
   extraordinary: number;
   disabilityAllowance: number;
+  /** What the assessment of the spouse needs to know. */
+  forSpouse: SpouseFigures;
   /** Own taxable income (zvE) and, for joint assessment, the couple's. */
   taxableIncome: number;
   jointTaxableIncome: number | null;
@@ -534,6 +586,21 @@ export interface GermanTaxResult {
   privateSubsidy: number;
   /** Gross is below the threshold for private health insurance. */
   belowPrivateThreshold: boolean;
+  /** Reduced contributions (Midijob): the yearly pay that the own ones are charged on. */
+  midijobBase: number | null;
+  /** The wage is so low that it would usually be a mini-job. */
+  withinMinijobLimit: boolean;
+}
+
+/** Figures of one spouse that count in the joint assessment of the other. */
+export interface SpouseFigures {
+  /** Taxable income; negative where the deductions exceed the income. */
+  taxable: number;
+  /** Gesamtbetrag der Einkünfte. */
+  totalIncome: number;
+  /** Contributions to the statutory pension insurance with the employer's share. */
+  pension: number;
+  churchRate: number;
 }
 
 export interface GermanTaxInput {
@@ -555,6 +622,37 @@ export interface GermanTaxInput {
   settings: GermanTaxSettings;
   /** Tax-deductible expenses as yearly amounts. */
   deductions?: readonly { category: DeductionCategory; yearly: number }[];
+  /** The spouse if their income is known in detail (see computeCouple); married only. */
+  spouse?: SpouseFigures;
+}
+
+/**
+ * Two people of one household. If married, they are assessed jointly, and each bears the
+ * part of the income tax that goes with the own taxable income; else each on their own.
+ * Social security is always charged on each person's own pay.
+ */
+export function computeCouple(
+  own: GermanTaxInput,
+  partner: GermanTaxInput,
+): { own: GermanTaxResult; partner: GermanTaxResult } {
+  if (own.settings.filing !== "married") {
+    const alone = { ...partner.settings, filing: "single", partnerIncome: 0 } as const;
+    return {
+      own: computeGermanTax(own),
+      partner: computeGermanTax({ ...partner, settings: alone }),
+    };
+  }
+  let partnerResult = computeGermanTax(partner);
+  let ownResult = computeGermanTax({ ...own, spouse: partnerResult.forSpouse });
+  // Each one's church tax lowers the taxable income of both: repeat until that settles.
+  for (let i = 0; i < 8; i++) {
+    const before = partnerResult.forSpouse.taxable + ownResult.forSpouse.taxable;
+    partnerResult = computeGermanTax({ ...partner, spouse: ownResult.forSpouse });
+    ownResult = computeGermanTax({ ...own, spouse: partnerResult.forSpouse });
+    const now = partnerResult.forSpouse.taxable + ownResult.forSpouse.taxable;
+    if (Math.abs(now - before) <= 1) break;
+  }
+  return { own: ownResult, partner: partnerResult };
 }
 
 export function computeGermanTax({
@@ -568,6 +666,7 @@ export function computeGermanTax({
   otherIncome = 0,
   capital = [],
   deductions = [],
+  spouse: givenSpouse,
 }: GermanTaxInput): GermanTaxResult {
   const sumCategory = (category: DeductionCategory) =>
     deductions.filter((d) => d.category === category).reduce((acc, d) => acc + d.yearly, 0);
@@ -576,22 +675,32 @@ export function computeGermanTax({
   const gross = Math.max(0, grossInput);
   const social = { ...COMMON_SOCIAL, ...p.social };
   const married = s.filing === "married";
+  // It counts twice for a couple; a known income of the partner has theirs deducted already.
+  const specialLumpSum =
+    COMMON_TAX.specialLumpSum * (married && !givenSpouse && s.partnerIncome === 0 ? 2 : 1);
+  const spouse = married ? givenSpouse : undefined;
   const age = year - s.birthYear;
   const children = s.hasChildren ? s.children : 0;
 
   /* ---- social security (employee share) ---- */
-  const healthBase = Math.min(gross, social.healthCeiling);
+  const bases = contributionBases(gross, p);
+  const retired = pastRetirementAge(s.birthYear, year);
+  const healthBase = Math.min(bases.own, social.healthCeiling);
   const pensionCeiling = EAST_STATES.has(state) ? social.pensionCeilingEast : social.pensionCeiling;
-  const pensionBase = Math.min(gross, pensionCeiling);
+  const pensionBase = Math.min(bases.own, pensionCeiling);
   // §27 Abs. 2 SGB III: mini-jobs are not added to the main job here.
-  const unemploymentBase = Math.min(Math.max(0, gross - minijobGross), pensionCeiling);
+  const mainWage = Math.max(0, gross - minijobGross);
+  // §28 SGB III: employees are exempt once they have reached the retirement age.
+  const unemploymentBase = retired
+    ? 0
+    : Math.min(contributionBases(mainWage, p).own, pensionCeiling);
 
   const healthExtra = s.healthExtraRate ?? social.healthExtraAverage;
   const healthEmployeeRate = social.healthRate / 2 + healthExtra / 2;
   const saxony = state === "SN";
   let careEmployeeRate = social.careRate / 2 + (saxony ? social.careSaxonyExtra : 0);
-  if (!s.hasChildren && age >= social.careChildlessAge)
-    careEmployeeRate += social.careChildlessSurcharge;
+  const childlessSurcharge =
+    !s.hasChildren && age >= social.careChildlessAge ? social.careChildlessSurcharge : 0;
   if (children >= 2) careEmployeeRate -= social.careChildDiscount * (Math.min(children, 5) - 1);
   const careEmployerRate = social.careRate / 2 - (saxony ? social.careSaxonyExtra : 0);
 
@@ -602,13 +711,20 @@ export function computeGermanTax({
     // Voluntary insurance of the self-employed is not modelled.
   } else if (s.health === "public") {
     health = (healthBase * healthEmployeeRate) / 100;
-    care = (healthBase * careEmployeeRate) / 100;
+    // The surcharge is not shared with the employer, so it is charged on the total base.
+    care =
+      (healthBase * careEmployeeRate +
+        Math.min(bases.total, social.healthCeiling) * childlessSurcharge) /
+      100;
   } else {
     const premium = s.privatePremium * 12;
+    // §257 SGB V: at most what the employer would pay for the statutory insurance.
     const maxSubsidy =
-      (social.healthCeiling * (social.healthRate / 2 + social.healthExtraAverage / 2)) / 100 +
-      (social.healthCeiling * careEmployerRate) / 100;
-    privateSubsidy = Math.min(premium / 2, maxSubsidy);
+      (Math.min(gross, social.healthCeiling) *
+        (social.healthRate / 2 + social.healthExtraAverage / 2 + careEmployerRate)) /
+      100;
+    // Employers of mini-jobs do not contribute.
+    privateSubsidy = bases.own > 0 ? Math.min(premium / 2, maxSubsidy) : 0;
     health = premium - privateSubsidy;
   }
   const pensionEmployeeRate = social.pensionRate / 2;
@@ -619,7 +735,20 @@ export function computeGermanTax({
   /* ---- wage income ---- */
   const commute = commuteKms.reduce((acc, km) => acc + commuteAllowance(km, workDays, p), 0);
   const otherWorkExpenses = sumCategory("workExpenses");
-  const workExpenses = Math.min(gross, Math.max(p.workLumpSum, commute + otherWorkExpenses));
+  // Only for jobs with contributions to the pension insurance, so not for mini-jobs.
+  const activePension =
+    retired && employed && contributionBases(mainWage, p).own > 0
+      ? Math.min(mainWage, p.activePension)
+      : 0;
+  const taxableWage = gross - activePension;
+  // Only the lump sum is limited to the wage; actual expenses also lower other income, except
+  // for the part that goes with tax-free wages (§3c EStG).
+  const workExpenses = employed
+    ? Math.max(
+        Math.min(taxableWage, p.workLumpSum),
+        (commute + otherWorkExpenses) * (gross > 0 ? taxableWage / gross : 1),
+      )
+    : 0;
 
   /* ---- investment income after partial exemption and saver's allowance ---- */
   const capitalGross = capital.reduce((acc, c) => acc + c.yearly, 0);
@@ -634,11 +763,23 @@ export function computeGermanTax({
   const capitalTaxable = capitalGross - partialExemption - saverAllowance;
 
   /* ---- deductions that do not depend on the total income ---- */
-  const employerPension = pension; // equal split
+  // An equal split, except that employers pay more of the reduced contributions.
+  const employerPension =
+    (Math.min(bases.total, pensionCeiling) * social.pensionRate) / 100 - pension;
   const basePension = sumCategory("basePension");
+  // The cap counts twice for a couple; what the spouse needs of it is known, unless there is
+  // only a taxable income of the partner, which may have used up theirs already.
+  const pensionRoom = Math.max(
+    p.pensionDeductionCap,
+    spouse
+      ? 2 * p.pensionDeductionCap - spouse.pension
+      : married && s.partnerIncome === 0
+        ? 2 * p.pensionDeductionCap
+        : 0,
+  );
   const pensionDeduction = Math.max(
     0,
-    Math.min(pension + employerPension + basePension, p.pensionDeductionCap) - employerPension,
+    Math.min(pension + employerPension + basePension, pensionRoom) - employerPension,
   );
   const basicHealth =
     s.health === "public" ? health * (1 - COMMON_TAX.sickPayReduction) + care : health;
@@ -682,15 +823,19 @@ export function computeGermanTax({
   function assess(capitalIncluded: number) {
     const furtherIncome = otherIncome + capitalIncluded;
     const ageReliefAmount =
-      s.birthYear + 64 < year ? Math.min(relief.share * (gross + furtherIncome), relief.cap) : 0;
+      s.birthYear + 64 < year
+        ? Math.min(relief.share * (taxableWage + furtherIncome), relief.cap)
+        : 0;
     const totalIncome = Math.max(
       0,
-      gross - workExpenses + furtherIncome - ageReliefAmount - singleParentRelief,
+      taxableWage - workExpenses + furtherIncome - ageReliefAmount - singleParentRelief,
     );
-    const donations = Math.min(sumCategory("donations"), COMMON_TAX.donationsShare * totalIncome);
+    // The partner's taxable income is a little less than their total income, which is unknown.
+    const coupleIncome = totalIncome + (spouse?.totalIncome ?? 0) + (married ? s.partnerIncome : 0);
+    const donations = Math.min(sumCategory("donations"), COMMON_TAX.donationsShare * coupleIncome);
     const extraordinary = Math.max(
       0,
-      sumCategory("extraordinary") - reasonableBurden(totalIncome, married, children),
+      sumCategory("extraordinary") - reasonableBurden(coupleIncome, married, children),
     );
 
     // Church tax is itself a special expense, so iterate until it settles.
@@ -702,6 +847,9 @@ export function computeGermanTax({
       otherSpecial: 0,
       special: { riester, childcare, donations, other: 0, churchTax: 0, lumpSum: 0 },
       zvE: 0,
+      /** Before the limit of zero: what is left of the deductions lowers the spouse's income. */
+      taxable: 0,
+      coupleTaxes: 0,
       joint: null as number | null,
       allowanceChildren: 0,
     };
@@ -712,25 +860,30 @@ export function computeGermanTax({
         donations,
         other: sumCategory("special"),
         churchTax,
-        lumpSum: COMMON_TAX.specialLumpSum,
+        lumpSum: specialLumpSum,
       };
       const otherSpecial = Math.max(
         special.lumpSum,
         riester + childcare + donations + special.other + churchTax,
       );
-      const zvE = Math.max(
-        0,
-        Math.floor(
-          totalIncome -
-            pensionDeduction -
-            healthDeduction -
-            otherSpecial -
-            extraordinary -
-            disability,
-        ),
+      const taxable = Math.floor(
+        totalIncome -
+          pensionDeduction -
+          healthDeduction -
+          otherSpecial -
+          extraordinary -
+          disability,
       );
-      const joint = married ? zvE + s.partnerIncome : zvE;
-      const ownShare = joint > 0 ? zvE / joint : 0;
+      const zvE = Math.max(0, taxable);
+      const spouseTaxable = spouse?.taxable ?? 0;
+      const joint = spouse
+        ? Math.max(0, taxable + spouseTaxable + s.partnerIncome)
+        : married
+          ? zvE + s.partnerIncome
+          : zvE;
+      // Shares of what each one has, even if the deductions of one lower the sum.
+      const allShares = zvE + Math.max(0, spouseTaxable) + (married ? s.partnerIncome : 0);
+      const ownShare = allShares > 0 ? zvE / allShares : 0;
 
       // Where the allowance is used, the Kindergeld received is added back (§31 EStG).
       const allowanceChildren = childrenWithAllowance(joint);
@@ -748,6 +901,12 @@ export function computeGermanTax({
               (withAllowance - exemption) * COMMON_TAX.soliPhaseIn,
             );
       const churchJoint = withAllowance * churchRate;
+      const spouseShare = allShares > 0 ? Math.max(0, spouseTaxable) / allShares : 0;
+      // Whoever bears it; only the church tax on an income entered for the partner is unknown.
+      const coupleTaxes =
+        assessed +
+        soliJoint +
+        withAllowance * (churchRate * ownShare + (spouse?.churchRate ?? 0) * spouseShare);
 
       churchTax = churchJoint * ownShare;
       result = {
@@ -757,12 +916,13 @@ export function computeGermanTax({
         otherSpecial,
         special,
         zvE,
+        taxable,
+        coupleTaxes,
         joint: married ? joint : null,
         allowanceChildren,
       };
     }
-    const taxes = result.incomeTax + result.soli + result.churchTax;
-    return { ...result, taxes, ageReliefAmount, totalIncome, extraordinary };
+    return { ...result, ageReliefAmount, totalIncome, extraordinary };
   }
 
   /* ---- investment income: flat tax, or the personal rate if that is cheaper (§32d EStG) ---- */
@@ -771,7 +931,7 @@ export function computeGermanTax({
   let capitalFavourable = false;
   if (capitalTaxable > 0) {
     const included = assess(capitalTaxable);
-    if (included.taxes < result.taxes + capitalTaxable * flatRates.total) {
+    if (included.coupleTaxes < result.coupleTaxes + capitalTaxable * flatRates.total) {
       result = included;
       capitalFavourable = true;
     }
@@ -808,6 +968,7 @@ export function computeGermanTax({
     age,
     workExpenses,
     commute,
+    activePension,
     ageRelief: result.ageReliefAmount,
     singleParentRelief,
     totalIncome: result.totalIncome,
@@ -820,7 +981,7 @@ export function computeGermanTax({
         own: pension,
         basePension,
         aboveCap: pension + basePension - pensionDeduction,
-        cap: p.pensionDeductionCap,
+        cap: pensionRoom,
       },
       health: {
         health,
@@ -838,20 +999,28 @@ export function computeGermanTax({
     },
     extraordinary: result.extraordinary,
     disabilityAllowance: disability,
+    forSpouse: {
+      taxable: result.taxable,
+      totalIncome: result.totalIncome,
+      pension: pension + employerPension,
+      churchRate,
+    },
     taxableIncome: result.zvE,
     jointTaxableIncome: result.joint,
     childAllowanceUsed: allowancePerChild * result.allowanceChildren,
     rates: {
       healthEmployee: s.health === "public" ? healthEmployeeRate : 0,
       healthExtra,
-      careEmployee: s.health === "public" ? careEmployeeRate : 0,
+      careEmployee: s.health === "public" ? careEmployeeRate + childlessSurcharge : 0,
       pensionEmployee: pensionEmployeeRate,
-      unemploymentEmployee: unemploymentEmployeeRate,
+      unemploymentEmployee: retired ? 0 : unemploymentEmployeeRate,
       churchTax: churchRate * 100,
     },
     healthCeiling: social.healthCeiling,
     pensionCeiling,
     privateSubsidy,
     belowPrivateThreshold: gross <= social.privateThreshold,
+    midijobBase: employed && bases.own > 0 && bases.own < gross ? bases.own : null,
+    withinMinijobLimit: employed && gross > 0 && bases.own === 0,
   };
 }

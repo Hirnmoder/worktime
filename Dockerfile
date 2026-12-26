@@ -19,7 +19,7 @@ RUN npm run build
 FROM nginx/nginx-unprivileged:stable-alpine-slim
 
 LABEL org.opencontainers.image.title="WorkTime" \
-      org.opencontainers.image.description="See how long you work to earn your salary, and where it goes." \
+      org.opencontainers.image.description="See how much of your working time pays for taxes, rent, savings and everything else." \
       org.opencontainers.image.licenses="MIT"
 
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf

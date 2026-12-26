@@ -1,4 +1,4 @@
-import { EraserIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { EraserIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,12 +22,13 @@ import { Switch } from "@/components/ui/switch";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { yearlyFromFrequency, yearlyOneOff } from "@/domain/compute";
+import { duplicateItem } from "@/domain/duplicate";
 import { FREQUENCIES, newId, type AppState, type RecurringItem } from "@/domain/model";
 import { useI18n } from "@/i18n/i18n";
 import { formatMoney } from "@/lib/format";
 import { useStore } from "@/state/store";
 import { ACCENT, CHART_COLOR, Section, SummaryBadge, useSectionCollapse } from "../Section";
-import { ItemTable, ItemTotal } from "../ItemTable";
+import { ItemActions, ItemTable, ItemTotal } from "../ItemTable";
 import { NumberField } from "../NumberField";
 import { DeductibleTable, DeductibleTaxNote, addDeductible } from "../DeductibleTable";
 
@@ -85,7 +86,7 @@ export function ExpensesSection() {
             <TableHead className="w-32 text-right">{t("amount")}</TableHead>
             <TableHead className="w-40">{t("frequency")}</TableHead>
             <TableHead className="w-32 text-right">{t("perYearShort")}</TableHead>
-            <TableHead className="w-10" />
+            <TableHead className="w-18" />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -135,9 +136,11 @@ export function ExpensesSection() {
               >
                 {money(yearlyFromFrequency(item.amount, item.frequency, year))}
               </TableCell>
-              <TableCell data-cell="remove">
-                <RemoveButton label={t("remove")} onClick={() => removeItem(list, item.id)} />
-              </TableCell>
+              <ItemActions
+                name={item.name}
+                onDuplicate={() => update((s) => duplicateItem(s, list, item.id))}
+                onRemove={() => removeItem(list, item.id)}
+              />
             </TableRow>
           ))}
         </TableBody>
@@ -163,7 +166,7 @@ export function ExpensesSection() {
             <TableHead className="w-14 text-center">{t("spread")}</TableHead>
             <TableHead className="w-16 text-right">{t("usageYears")}</TableHead>
             <TableHead className="w-24 text-right">{inYear}</TableHead>
-            <TableHead className="w-10" />
+            <TableHead className="w-18" />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -189,12 +192,14 @@ export function ExpensesSection() {
               <TableCell data-label={t("purchased")}>
                 <Input
                   type="date"
+                  max="9999-12-31" // else browsers accept years with six digits
                   aria-label={t("purchased")}
                   title={t("purchasedHint")}
                   value={item.purchased ?? ""}
                   onChange={(e) => {
                     // Empty while incomplete or cleared: undated.
-                    const purchased = e.target.value || null;
+                    const { value } = e.target;
+                    const purchased = /^\d{4}-\d\d-\d\d$/.test(value) ? value : null;
                     edit(item.id, (it) => void (it.purchased = purchased));
                   }}
                 />
@@ -225,9 +230,11 @@ export function ExpensesSection() {
               >
                 {money(yearlyOneOff(item, year))}
               </TableCell>
-              <TableCell data-cell="remove">
-                <RemoveButton label={t("remove")} onClick={() => removeItem("oneOff", item.id)} />
-              </TableCell>
+              <ItemActions
+                name={item.name}
+                onDuplicate={() => update((s) => duplicateItem(s, "oneOff", item.id))}
+                onRemove={() => removeItem("oneOff", item.id)}
+              />
             </TableRow>
           ))}
         </TableBody>
@@ -330,11 +337,13 @@ export function ExpensesSection() {
             <TabsTrigger
               key={tab.key}
               value={tab.key}
-              className="flex-none gap-2 px-3 py-1.5 max-sm:h-full max-sm:justify-start"
+              className="min-w-0 flex-none gap-2 px-3 py-1.5 max-sm:h-full max-sm:justify-start pointer-coarse:py-2.5"
             >
               <Dot color={tab.color} />
-              <span className="flex items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-0 max-sm:text-left max-sm:whitespace-normal">
-                {t(tab.key)}{" "}
+              <span className="flex min-w-0 items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-0 max-sm:text-left max-sm:whitespace-normal">
+                <span className="max-w-full max-sm:leading-tight max-sm:hyphens-auto max-sm:wrap-anywhere">
+                  {t(tab.key)}
+                </span>{" "}
                 <span className="font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                   {money(totals[tab.key])}
                 </span>
@@ -349,6 +358,7 @@ export function ExpensesSection() {
               variant="outline"
               size="sm"
               className="self-start"
+              data-add-item=""
               onClick={() => addItem(tab.key)}
             >
               <PlusIcon /> {t("add")}
@@ -380,20 +390,5 @@ export function ExpensesSection() {
         </DialogContent>
       </Dialog>
     </Section>
-  );
-}
-
-function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className="text-muted-foreground hover:text-destructive"
-    >
-      <Trash2Icon />
-    </Button>
   );
 }

@@ -1,7 +1,7 @@
 {
   "name": "WorkTime",
   "short_name": "WorkTime",
-  "description": "See how long you work to earn your salary, and where it goes.",
+  "description": "See how much of your working time pays for taxes, rent, savings and everything else.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

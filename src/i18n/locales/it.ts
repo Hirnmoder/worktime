@@ -9,14 +9,21 @@ export const it: LocaleData = {
     import: "Importa",
     presets: "Modelli",
     presetsTitle: "Scegli un modello",
-    sampleHint:
-      "Queste cifre sono un esempio. Sostituiscile con le tue, scegli un altro modello o inizia da zero.",
-    sampleOk: "Ho capito",
-    presetsConfirm: "I tuoi dati attuali verranno sostituiti. Esportali prima se vuoi conservarli.",
+    presetsIntro: "Ogni modello compila tutte le cifre. Poi puoi cambiare tutto.",
+    presetUse: "Usa il modello",
+    presetsReplaceTitle: "Sostituire le tue cifre?",
+    presetsConfirm:
+      "Il modello “{name}” sostituirebbe tutto ciò che hai inserito. Puoi annullare finché non chiudi o ricarichi la pagina, oppure conservare le tue cifre e confrontare i due casi.",
+    presetsCompare: "Confronta con le mie cifre",
     presetsReplace: "Sostituisci i dati",
+    presetsSideTitle: "Quale lato sostituire?",
+    presetsSideText:
+      "Il modello “{name}” sostituisce solo il lato che scegli; l’altro resta com’è. Puoi annullare finché non chiudi o ricarichi la pagina.",
+    presetsSideBefore: "Sostituisci “Prima”",
+    presetsSideNow: "Sostituisci “Adesso”",
     demoBavaria: "Famiglia in Baviera",
     demoBavariaText:
-      "Lavoro, redditi da capitale, assegno per i figli e spese deducibili, con il calcolo fiscale tedesco e una settimana di 40\u00a0ore",
+      "Due lavori con tassazione congiunta, redditi da capitale, assegno per i figli e spese deducibili, con il calcolo fiscale tedesco e una settimana di 40\u00a0ore",
     demoFourDays: "Settimana di quattro giorni a Berlino",
     demoFourDaysText: "Un lavoro con quattro giornate da 10\u00a0ore e il calcolo fiscale tedesco",
     demoSwitzerland: "Svizzera",
@@ -38,6 +45,9 @@ export const it: LocaleData = {
     importNewer:
       "Il file è stato esportato da una versione più recente di WorkTime. Aggiorna l’app.",
     storageCorrupt: "I dati salvati erano illeggibili e sono stati reimpostati.",
+    saveFailed:
+      "Le tue modifiche non possono essere salvate in questo browser. Esporta i tuoi dati per conservarle.",
+    notifications: "Notifiche",
 
     // sections
     settings: "Generali",
@@ -65,7 +75,7 @@ export const it: LocaleData = {
     hoursPerWeek: "Ore a settimana",
     vacationDays: "Giorni di ferie",
     publicHolidays: "Giorni festivi",
-    weekendDays: "Giorni del fine settimana",
+    weekendDays: "Giorni liberi settimanali",
     workDaysPerYear: "Giorni lavorativi all’anno",
     workHoursPerYear: "Ore lavorative all’anno",
     onWorkdays: "nei giorni lavorativi",
@@ -136,15 +146,67 @@ export const it: LocaleData = {
     unitDays: "giorni",
     editHintShort:
       "Trascina i riquadri · doppio clic per digitare · tieni premuto Maiusc per regolazioni fini",
+    editHintTouch: "Trascina i riquadri di lato · tocca per digitare",
+    undo: "Annulla modifica",
+    redo: "Ripristina",
+    duplicate: "Duplica",
+    appearance: "Aspetto",
+    themeSystem: "Automatico",
+    themeLight: "Chiaro",
+    themeDark: "Scuro",
+    guide: "Avvio guidato",
+    guideTitle: "Ti diamo il benvenuto in WorkTime",
+    guideIntro:
+      "Scopri quanto tempo lavori per imposte, affitto e risparmi, e quanto ti rimane. Bastano tre brevi passaggi.",
+    guideStartWith: "Da dove vuoi iniziare?",
+    guideKeep: "Le mie cifre attuali",
+    guideKeepText: "Non viene sostituito nulla",
+    guideWork: "Il tuo lavoro",
+    guideWorkText: "Quanto lavori?",
+    guidePay: "Il tuo stipendio",
+    guidePayText: "Quanto guadagni? Lordo significa prima delle imposte.",
+    guideTaxAuto:
+      "Il calcolo fiscale tedesco determina per te imposte e contributi: {amount}/anno.",
+    guideSpending: "Le tue spese",
+    guideSpendingText: "Per ora bastano le voci più importanti. Il resto puoi aggiungerlo dopo.",
+    guideResultText:
+      "Ecco dove vanno le tue entrate. Tutte le altre cifre sono nella pagina successiva e ogni modifica si vede subito nel grafico.",
+    guideStep: "Passaggio {step} di {count}",
+    guideSkip: "Prima do un’occhiata",
+    guideNext: "Avanti",
+    guideFinish: "Mostra tutte le cifre",
+    compare: "Confronta",
+    compareTitle: "Confronto",
+    compareBefore: "Prima",
+    compareNow: "Adesso",
+    compareDifference: "Differenza",
+    compareHint: "Cambia quello che vuoi: “Adesso” si aggiorna, “Prima” resta com’era.",
+    compareSwap: "Scambia",
+    compareReset: "Confronta da qui",
+    compareEnd: "Termina il confronto",
+    compareEndTitle: "Quali cifre vuoi conservare?",
+    compareEndText:
+      "Il confronto termina e continui con il lato che scegli. Puoi annullare finché non chiudi o ricarichi la pagina.",
+    compareKeepBefore: "Conserva “Prima”",
+    compareKeepNow: "Conserva “Adesso”",
+    compareNetPerHour: "Netto all’ora",
+    menu: "Menu",
+    moreFigures: "Più valori",
+    fewerFigures: "Meno valori",
+    backToInputs: "Indietro",
+    close: "Chiudi",
     cancel: "Annulla",
-    share: "Quota",
     localOnly: "Tutti i dati restano in questo browser.",
     noWorkTime: "nessuna ora lavorativa",
     holidayLegend: "Barrato: cade in un giorno libero",
     sortCustom: "Ordine personalizzato",
-    sortShareDesc: "Prima i più grandi",
-    sortShareAsc: "Prima i più piccoli",
+    sortOrder: "Ordinamento",
+    sortShareDesc: "Ordine decrescente",
+    sortShareAsc: "Ordine crescente",
     dragToReorder: "Trascina per riordinare",
+    dragInstructions:
+      "Premi Spazio per prendere la voce, spostala con le frecce e premi di nuovo Spazio per rilasciarla. Esc annulla.",
+    dragPosition: "{name}: posizione {position} di {count}",
     expand: "Espandi",
     collapse: "Comprimi",
     currencyPick: "Scegli la valuta",
@@ -194,7 +256,7 @@ export const it: LocaleData = {
     taxClass: "Classe fiscale (Steuerklasse)",
     taxClassHint:
       "Influisce solo sull’imposta sui salari (Lohnsteuer) trattenuta ogni mese, non sull’imposta annuale.",
-    partnerIncome: "Reddito imponibile del coniuge",
+    partnerIncome: "Reddito imponibile del/della partner",
     partnerIncomeHint: "Tassazione congiunta con splitting tra coniugi (Ehegattensplitting)",
     birthYear: "Anno di nascita",
     ageYears: "{age}\u00a0anni",
@@ -215,7 +277,7 @@ export const it: LocaleData = {
     employerSubsidy: "Contributo del datore di lavoro {amount}/mese",
     belowPrivateThreshold:
       "Sotto la soglia di reddito per l’assicurazione privata (Versicherungspflichtgrenze): {amount}.",
-    employeeRates: "Aliquote a tuo carico {year}",
+    employeeRates: "Aliquote del lavoratore {year}",
     ceiling: "massimale (BBG) {amount}",
     deductions: "Deduzioni",
     commuteKm: "Tragitto casa-lavoro (solo andata)",
@@ -236,6 +298,7 @@ export const it: LocaleData = {
     rowGross: "Retribuzione lorda",
     rowWorkExpenses: "Spese professionali (Werbungskosten), almeno il forfait",
     rowAgeRelief: "Sgravio per età (Altersentlastungsbetrag)",
+    rowActivePension: "Stipendio esente dopo l’età pensionabile (Aktivrente)",
     rowSingleParent: "Sgravio per genitori single (Entlastungsbetrag für Alleinerziehende)",
     rowTotalIncome: "Reddito complessivo (Gesamtbetrag der Einkünfte)",
     rowPensionDeduction: "Contributi pensionistici (Altersvorsorgeaufwendungen)",
@@ -269,14 +332,43 @@ export const it: LocaleData = {
     taxSoli: "Contributo di solidarietà (Soli)",
     taxChurch: "Imposta ecclesiastica",
     taxHealth: "Assicurazione sanitaria",
-    taxCare: "Assicurazione per la non autosufficienza",
+    taxCare: "Assicurazione non autosufficienza",
     taxPension: "Assicurazione pensionistica",
-    taxUnemployment: "Assicurazione contro la disoccupazione",
+    taxUnemployment: "Assicurazione disoccupazione",
 
     // several earnings
     type: "Tipo",
     earningType: "Tipo di entrata",
     typeJob: "Lavoro",
+    typePartnerJob: "Lavoro del/della partner",
+    household: "Famiglia",
+    householdIncome: "Reddito familiare",
+    householdJoint: "tassazione congiunta",
+    householdSeparate: "tassazione separata",
+    householdNote:
+      "Il tuo reddito e quello del/della partner vengono sommati e tutte le spese sono condivise. I tempi si riferiscono al tuo orario di lavoro.",
+    householdJointNote:
+      "Siete tassati insieme con lo splitting tra coniugi (Ehegattensplitting). Ognuno paga la parte d’imposta che corrisponde al proprio reddito imponibile, più i propri contributi previdenziali.",
+    householdSeparateNote:
+      "Senza matrimonio o unione registrata, ognuno viene tassato separatamente.",
+    householdAssessJointly: "Coppia sposata: tassare congiuntamente",
+    householdSingleParent:
+      "Di solito lo sgravio per genitori single non spetta se vivi con un/una partner.",
+    ownIncome: "Solo il tuo reddito",
+    ownIncomeNote:
+      "La tassazione congiunta è attiva, ma il reddito del/della partner non è compreso nelle cifre. Influisce solo sulla tua aliquota. Aggiungi il suo lavoro per vedere il reddito familiare.",
+    addPartnerJob: "Aggiungi il lavoro del/della partner",
+    personBoth: "Vale per entrambi",
+    personYou: "Tu",
+    personPartner: "Partner",
+    partnerOtherIncome: "Altro reddito imponibile del/della partner",
+    partnerOtherIncomeHint:
+      "Oltre al suo lavoro. Influisce sull’aliquota, ma non fa parte del reddito familiare.",
+    partnerDeductionsNote:
+      "Il tragitto è calcolato con i tuoi giorni di lavoro. Le spese deducibili si trovano nelle tue impostazioni fiscali; con la tassazione congiunta riducono l’imposta di entrambi.",
+    jointShareNote:
+      "Quota: {percent} del reddito imponibile congiunto; l’imposta congiunta viene divisa nella stessa proporzione.",
+    withoutPartner: "senza partner",
     typeMinijob: "Minijob (Germania)",
     typeSelfEmployed: "Lavoro autonomo",
     typeCapital: "Redditi da capitale",
@@ -308,6 +400,10 @@ export const it: LocaleData = {
     minijobLimit: "Limite mensile nel {year} (Minijob-Grenze)",
     minijobOverLimit:
       "I tuoi minijob superano il limite di {amount} al mese. Scegli invece “Lavoro”.",
+    midijobNote:
+      "Contributi ridotti (Übergangsbereich): con una retribuzione tra {limit} e {max} al mese, i contributi previdenziali si calcolano solo su {base} all’anno. Non vale per gli apprendisti.",
+    belowMinijobLimit:
+      "I lavori fino a {amount} al mese sono di solito minijob, quindi qui non si calcolano contributi previdenziali. Scegli il tipo “Minijob” per avere le cifre esatte.",
     equityFund: "Fondi ed ETF azionari",
     equityFundHint: "Il 30% dei proventi è esentasse",
     rowCapital: "Redditi da capitale",
@@ -320,6 +416,15 @@ export const it: LocaleData = {
     rowOwnShare: "Imposte e contributi per “{name}”",
     taxShareNote:
       "Tutte le entrate sono tassate insieme, tranne i minijob esenti e i redditi esentasse. Il primo lavoro è tassato come se fosse il tuo unico reddito; a ogni altra entrata è attribuita l’imposta aggiuntiva che comporta.",
+    taxPassedOn:
+      "Le deduzioni per questa entrata, ad esempio per il tragitto casa-lavoro, fanno risparmiare più imposte di quante l’entrata ne costi. Le imposte non sono mai mostrate sotto zero: i restanti {amount} riducono quelle sulle altre entrate.",
+    taxReceived: "Include già {amount} risparmiati grazie alle deduzioni per le altre entrate.",
+    taxLoweredHint: "{hint} · ridotto dalle deduzioni",
+    taxPassedThrough:
+      "Le deduzioni delle altre entrate coprono già tutte le imposte di questa entrata. I restanti {amount} riducono quelle dell’entrata precedente.",
+    smallJobsAddUp:
+      "I tuoi lavori e minijob rendono insieme più di {amount} al mese. Per questo sono tutti soggetti ai contributi come un unico lavoro normale.",
+    taxZeroHint: "{hint} · non sotto 0",
     taxCapital: "Imposte sui redditi da capitale",
     rowFlatTax: "Imposta ad aliquota fissa (Abgeltungsteuer)",
     rowEffectiveRate: "Aliquota effettiva",
@@ -343,6 +448,8 @@ export const it: LocaleData = {
     exportChart: "Esporta grafico",
     exportPng: "Scarica PNG",
     exportSvg: "Scarica SVG",
+    shareImage: "Condividi immagine",
+    shareImageReady: "L’immagine è pronta.",
     exportFailed: "Non è stato possibile esportare il grafico.",
     exportSubtitle: "{year} · {timeframe} · {basis}",
     exportFooter: "Creato con WorkTime · solo stime, senza valore legale",
@@ -353,6 +460,7 @@ export const it: LocaleData = {
     shareDescription:
       "Il link contiene tutto ciò che hai inserito, compresi i tuoi dati fiscali personali. Chiunque abbia il link può vederlo. I dati si trovano dopo il # del link; i browser non inviano questa parte al server.",
     shareCopy: "Copia link",
+    shareVia: "Condividi tramite…",
     shareCopied: "Link copiato",
     shareCopyFailed: "Impossibile copiare. Seleziona il link e copialo manualmente.",
     shareFailed: "Impossibile creare il link.",

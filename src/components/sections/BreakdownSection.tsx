@@ -1,11 +1,14 @@
 import {
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCenter,
   useSensor,
   useSensors,
+  type DndContextProps,
   type DragEndEvent,
+  type Over,
 } from "@dnd-kit/core";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import {
@@ -17,7 +20,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronRightIcon, GripVerticalIcon, ImageDownIcon, TriangleAlertIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   Select,
@@ -33,32 +36,28 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { dateAtYearFraction } from "@/domain/calendar";
-import { normalizeGroupOrder, periodsPerYear, type GroupTotal } from "@/domain/compute";
-import {
-  SORT_MODES,
-  TIMEFRAMES,
-  type AppState,
-  type SliceGroup,
-  type SortMode,
-  type Timeframe,
-} from "@/domain/model";
+import { normalizeGroupOrder, type GroupTotal } from "@/domain/compute";
+import { SORT_MODES, type AppState, type SliceGroup, type SortMode } from "@/domain/model";
 import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/messages";
-import {
-  formatDayRange,
-  formatDuration,
-  formatMoney,
-  formatNumber,
-  formatPercent,
-  moneyDecimals,
-} from "@/lib/format";
-import { NBSP } from "@/lib/typography";
+import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/state/store";
-import { ACCENT, CHART_COLOR, CHART_DOT, Section, childShade, incomeColor } from "../Section";
-import { earningName } from "../earningLabels";
-import { INCOME_RING, Sunburst, layout, type SunburstChild, type SunburstGroup } from "../Sunburst";
+import { ChartCenter } from "../ChartCenter";
+import { ChartTooltip } from "../ChartTooltip";
+import { CHART_DOT, Section } from "../Section";
+import { INCOME_RING, Sunburst, layout } from "../Sunburst";
+import { HouseholdBadge, householdMode } from "../Household";
+import { TimeframeToggle } from "../TimeframeToggle";
+import {
+  TIMEFRAME_LABEL,
+  chartEntries,
+  chartFormat,
+  chartSlices,
+  freeOf,
+  longestTexts,
+  type Entry,
+} from "../chartData";
 import {
   buildChartSvg,
   embeddedFontCss,
@@ -66,30 +65,16 @@ import {
   svgToPng,
   type ExportRow,
 } from "../chartExport";
+import { canShareImages, nativeShare } from "@/lib/nativeShare";
 import { downloadBlob } from "@/lib/storage";
-import { TAX_COMPONENT_LABEL } from "../taxLabels";
-
-const GROUP_LABEL: Record<SliceGroup, MessageKey> = {
-  taxes: "taxes",
-  recurring: "recurring",
-  oneOff: "oneOff",
-  deductible: "deductible",
-  savings: "savings",
-  free: "free",
-};
-
-const TIMEFRAME_LABEL: Record<Timeframe, MessageKey> = {
-  day: "day",
-  week: "week",
-  month: "month",
-  year: "year",
-};
 
 const SORT_LABEL: Record<SortMode, MessageKey> = {
   custom: "sortCustom",
   shareDesc: "sortShareDesc",
   shareAsc: "sortShareAsc",
 };
+
+type DragTexts = NonNullable<DndContextProps["accessibility"]>;
 
 type ExpenseList = "recurring" | "oneOff" | "deductible" | "savings";
 const isExpenseList = (g: SliceGroup): g is ExpenseList =>
@@ -107,138 +92,38 @@ function applyOrder(s: AppState, list: ExpenseList, ids: string[]) {
   else s.expenses[list] = reorderById(s.expenses[list], ids);
 }
 
-interface Entry {
-  label: string;
-  share: number;
-  yearly: number;
-  cumulativeEnd: number;
-  color: string;
-  /** Income is earned all along, not in a slice of the time like expenses. */
-  timeless?: boolean;
-}
-
-export function BreakdownSection() {
+export function BreakdownSection({
+  onBack,
+}: {
+  /** Leads back to the inputs after a jump to the chart. */
+  onBack?: (() => void) | null;
+}) {
   const { state, time, breakdown, update } = useStore();
-  const { t, locale } = useI18n();
-  const units = { hours: t("unitHours"), minutes: t("unitMinutes"), seconds: t("unitSeconds") };
+  const i18n = useI18n();
+  const { t, locale } = i18n;
   const [hovered, setHovered] = useState<string | null>(null);
+  /** Chosen by a tap: shown in the middle of the chart until the next tap. */
+  const [selected, setSelected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set([INCOME_RING]));
   const { timeframe, sort, chartBasis } = state.view;
   const { currency, year } = state.settings;
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    // Hold first, so that scrolling the page never reorders anything.
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
   /* ---------------------------------------------------------- figures */
 
-  const perTimeframe = periodsPerYear(timeframe, time);
-  const moneyFor = (yearly: number) => {
-    if (perTimeframe <= 0) return "—";
-    const v = yearly / perTimeframe;
-    return formatMoney(v, currency, locale, moneyDecimals(v));
-  };
-
-  /** Time figure for a share of the salary in the selected timeframe. */
-  const timeFor = (share: number, cumulativeEnd: number): string => {
-    switch (timeframe) {
-      case "day":
-        return formatDuration(share * time.hoursPerDay, units, locale);
-      case "week":
-        return formatDuration(share * time.hoursPerWeek, units, locale);
-      case "month": {
-        // Below one work day, hours and minutes say more than "0.1 days".
-        const days = (share * time.workDaysPerYear.value) / 12;
-        return days >= 1
-          ? `${formatNumber(days, locale, 1, true, 1)}${NBSP}${t("unitDays")}`
-          : formatDuration(days * time.hoursPerDay, units, locale);
-      }
-      case "year": {
-        const start = Math.min(1, cumulativeEnd - share);
-        const end = Math.min(1, Math.max(start, cumulativeEnd - 1e-9));
-        return formatDayRange(
-          dateAtYearFraction(year, start),
-          dateAtYearFraction(year, end),
-          locale,
-        );
-      }
-    }
-  };
-
-  const percent = (share: number) => formatPercent(share, locale);
-
-  // Everything the list, chart and tooltip need, by group, child or earnings id.
-  const entries = new Map<string, Entry>();
+  const texts = chartFormat(state, time, i18n);
+  const { money: moneyFor, time: timeFor, percent, whole: centerTop } = texts;
   const { income } = breakdown;
-  const nameOf = (id: string) => {
-    const e = state.earnings.find((x) => x.id === id);
-    return e ? earningName(e, state, t) : "";
-  };
-  entries.set(INCOME_RING, {
-    // A single source stands for all of them, so it lends its name.
-    label: income.length === 1 ? nameOf(income[0].id) : t("earnings"),
-    share: 1,
-    yearly: breakdown.basis,
-    cumulativeEnd: 1,
-    color: ACCENT.earnings,
-    timeless: true,
-  });
-  for (const s of income)
-    entries.set(s.id, {
-      ...s,
-      label: nameOf(s.id),
-      // By position in the earnings list, so it matches the group's own colour.
-      color: incomeColor(state.earnings.findIndex((e) => e.id === s.id)),
-      timeless: true,
-    });
-  for (const g of breakdown.groups) {
-    const color = CHART_COLOR[g.group];
-    entries.set(g.group, { ...g, label: t(GROUP_LABEL[g.group]), color });
-    g.children.forEach((c, i) =>
-      entries.set(c.id, {
-        ...c,
-        label: c.component
-          ? t(TAX_COMPONENT_LABEL[c.component])
-          : c.earning
-            ? nameOf(c.earning)
-            : (c.name ?? ""),
-        color: childShade(color, i, g.children.length),
-      }),
-    );
-  }
+  const entries = chartEntries(state, breakdown, t);
   const entry = (id: string): Entry =>
     entries.get(id) ?? { label: "", share: 0, yearly: 0, cumulativeEnd: 0, color: "transparent" };
-
-  // Chart shares are normalised so a deficit cannot overflow the circle.
-  const total = Math.max(
-    1,
-    breakdown.groups.reduce((sum, g) => sum + g.share, 0),
-  );
-  const chartGroups: SunburstGroup[] = breakdown.groups
-    .filter((g) => g.yearly > 0)
-    .map((g) => ({
-      id: g.group,
-      share: g.share / total,
-      color: entry(g.group).color,
-      children: g.children
-        .filter((c) => c.yearly > 0)
-        .map((c) => ({ id: c.id, share: c.share / total, color: entry(c.id).color })),
-    }));
-
-  // Expenses beyond the income leave a gap in the ring.
-  const incomeRing: SunburstChild[] = income
-    .filter((s) => s.yearly > 0)
-    .map((s) => ({ id: s.id, share: s.share / total, color: entry(s.id).color }));
-
-  const centerTop =
-    timeframe === "day"
-      ? formatDuration(time.hoursPerDay, units, locale)
-      : timeframe === "week"
-        ? formatDuration(time.hoursPerWeek, units, locale)
-        : timeframe === "month"
-          ? `${formatNumber(time.workDaysPerYear.value / 12, locale, 1, true, 1)}${NBSP}${t("unitDays")}`
-          : String(year);
+  const { groups: chartGroups, income: incomeRing } = chartSlices(breakdown, entries);
 
   /* ---------------------------------------------------------- ordering */
 
@@ -306,36 +191,44 @@ export function BreakdownSection() {
     });
   }
 
+  /** What screen readers say while an entry is moved. */
+  const nameOf = (id: string) => entry(id).label;
+  const positionOf = ({ active, over }: Pick<DragEndEvent, "active"> & { over?: Over | null }) => {
+    const { items, index } = (over ?? active).data.current?.sortable ?? { items: [], index: 0 };
+    return t("dragPosition", {
+      name: nameOf(String(active.id)),
+      position: String(index + 1),
+      count: String(items.length),
+    });
+  };
+  const dragTexts: DragTexts = {
+    screenReaderInstructions: { draggable: t("dragInstructions") },
+    announcements: {
+      onDragStart: positionOf,
+      onDragOver: positionOf,
+      onDragEnd: positionOf,
+      onDragCancel: ({ active }) => positionOf({ active }),
+    },
+  };
+
   /* ---------------------------------------------------------- render */
 
-  const groupOfHovered =
-    hovered === null
+  const select = (id: string | null) => setSelected((prev) => (prev === id ? null : id));
+  const chosen = selected === null ? undefined : entries.get(selected);
+  // A slice that is gone (e.g. after an undo) no longer reports that the mouse has left it.
+  const known = hovered !== null && entries.has(hovered) ? hovered : null;
+  const highlight = known ?? (chosen ? selected : null);
+
+  const groupOfHighlight =
+    highlight === null
       ? null
       : (breakdown.groups.find(
-          (g) => g.group === hovered || g.children.some((c) => c.id === hovered),
+          (g) => g.group === highlight || g.children.some((c) => c.id === highlight),
         )?.group ?? null);
 
   const tooltip = (id: string) => {
-    const e = entry(id);
-    return (
-      <div className="flex flex-col gap-1 whitespace-nowrap">
-        <div className="flex items-center justify-between gap-4 font-medium">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="size-2 shrink-0 rounded-full" style={{ background: e.color }} />
-            <span className="truncate">{e.label}</span>
-          </span>
-          <span className="shrink-0 font-mono text-muted-foreground tabular-nums">
-            {percent(e.share)}
-          </span>
-        </div>
-        <div className="flex justify-between gap-4 font-mono tabular-nums">
-          <span>{moneyFor(e.yearly)}</span>
-          {!e.timeless && (
-            <span className="text-muted-foreground">{timeFor(e.share, e.cumulativeEnd)}</span>
-          )}
-        </div>
-      </div>
-    );
+    const e = entries.get(id);
+    return e && <ChartTooltip entry={e} format={texts} />;
   };
 
   /** Arrow that opens or closes the children of a list row. */
@@ -347,7 +240,7 @@ export function BreakdownSection() {
         aria-expanded={open}
         aria-label={`${open ? t("collapse") : t("expand")}: ${entry(id).label}`}
         onClick={() => toggle(id)}
-        className="flex size-5 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+        className="relative flex size-5 items-center justify-center rounded text-muted-foreground hover:text-foreground pointer-coarse:after:absolute pointer-coarse:after:-inset-y-3 pointer-coarse:after:right-[-1.375rem] pointer-coarse:after:left-0"
       >
         <ChevronRightIcon className={cn("size-4 transition-transform", open && "rotate-90")} />
       </button>
@@ -366,8 +259,9 @@ export function BreakdownSection() {
     return (
       <LegendRow
         handle={handle}
-        lit={hovered === id || hovered === parent}
+        lit={highlight === id || highlight === parent}
         onHover={(on) => setHovered(on ? id : null)}
+        onTap={() => select(id)}
         color={e.color}
         label={e.label}
         percent={percent(e.share)}
@@ -379,13 +273,36 @@ export function BreakdownSection() {
 
   const sortItems = Object.fromEntries(SORT_MODES.map((m) => [m, t(SORT_LABEL[m])]));
 
+  const exportName = `worktime-${year}-${timeframe}-${chartBasis}`;
+  const exportFailed = () => toast.error(t("exportFailed"));
+
   function exportChart(format: "png" | "svg") {
-    downloadChart(format).catch(() => toast.error(t("exportFailed")));
+    downloadChart(format).catch(exportFailed);
   }
 
   async function downloadChart(format: "png" | "svg") {
+    const svg = await chartSvg();
+    if (format === "svg")
+      downloadBlob(new Blob([svg], { type: "image/svg+xml" }), `${exportName}.svg`);
+    else downloadBlob(await svgToPng(svg), `${exportName}.png`);
+  }
+
+  async function shareChart() {
+    const png = await svgToPng(await chartSvg());
+    const files = [new File([png], `${exportName}.png`, { type: "image/png" })];
+    if ((await nativeShare({ files })) === "blocked")
+      toast(t("shareImageReady"), {
+        action: {
+          label: t("shareLink"),
+          onClick: () => void nativeShare({ files }).catch(exportFailed),
+        },
+      });
+  }
+
+  async function chartSvg(): Promise<string> {
     const row = (e: Entry, level: 0 | 1, share: number, end: number): ExportRow => ({
-      label: e.label,
+      // Hyphenation is for the narrow list only.
+      label: e.label.replaceAll("\u00ad", ""),
       color: resolveColor(e.color),
       percent: percent(share),
       money: moneyFor(e.yearly),
@@ -410,13 +327,18 @@ export function BreakdownSection() {
         .map((e, i) => row(e, i === 0 ? 0 : 1, e.share, e.cumulativeEnd)),
       ...groupRows,
     ];
-    const svg = buildChartSvg({
+    return buildChartSvg({
       title: t("breakdown"),
-      subtitle: t("exportSubtitle", {
-        year: String(year),
-        timeframe: t(TIMEFRAME_LABEL[timeframe]),
-        basis: t(chartBasis === "net" ? "chartNet" : "chartGross"),
-      }),
+      subtitle: [
+        t("exportSubtitle", {
+          year: String(year),
+          timeframe: t(TIMEFRAME_LABEL[timeframe]),
+          basis: t(chartBasis === "net" ? "chartNet" : "chartGross"),
+        }),
+        householdMode(state, t),
+      ]
+        .filter(Boolean)
+        .join(" · "),
       footer: t("exportFooter"),
       centerTop,
       centerBottom: moneyFor(breakdown.basis),
@@ -433,58 +355,39 @@ export function BreakdownSection() {
       },
       fontCss: await embeddedFontCss(),
     });
-    const name = `worktime-${year}-${timeframe}-${chartBasis}`;
-    if (format === "svg") downloadBlob(new Blob([svg], { type: "image/svg+xml" }), `${name}.svg`);
-    else downloadBlob(await svgToPng(svg), `${name}.png`);
   }
 
   return (
     <Section
       title={t("breakdown")}
       accent={CHART_DOT}
-      actions={
-        <ToggleGroup
-          variant="outline"
-          size="sm"
-          spacing={0}
-          value={[timeframe]}
-          onValueChange={(v: string[]) => {
-            const next = v[0] as Timeframe | undefined;
-            if (next)
-              update((s) => {
-                s.view.timeframe = next;
-              });
-          }}
-        >
-          {TIMEFRAMES.map((tf) => (
-            <ToggleGroupItem
-              key={tf}
-              value={tf}
-              className="px-3 data-pressed:bg-primary data-pressed:text-primary-foreground"
-            >
-              {t(TIMEFRAME_LABEL[tf])}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      }
+      actions={<TimeframeToggle onBack={onBack} />}
     >
       <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4">
+        <HouseholdBadge state={state} className="self-center" />
         <Sunburst
           groups={chartGroups}
           income={incomeRing}
-          highlight={hovered}
+          highlight={highlight}
           onHover={setHovered}
+          onTap={select}
           tooltip={tooltip}
           label={t("breakdown")}
           center={
-            <>
-              <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums">
-                {centerTop}
-              </span>
-              <span className="font-mono text-sm text-muted-foreground tabular-nums">
-                {moneyFor(breakdown.basis)}
-              </span>
-            </>
+            <output className="contents">
+              <ChartCenter
+                name={chosen?.label ?? centerTop}
+                money={moneyFor(chosen?.yearly ?? breakdown.basis)}
+                percent={chosen ? percent(chosen.share) : null}
+                time={
+                  chosen && !chosen.timeless
+                    ? timeFor(chosen.share, chosen.cumulativeEnd)
+                    : undefined
+                }
+                longest={longestTexts([{ entries, format: texts }])}
+                wrap
+              />
+            </output>
           }
         />
 
@@ -531,7 +434,7 @@ export function BreakdownSection() {
                   });
               }}
             >
-              <SelectTrigger size="sm" aria-label={t("sortCustom")}>
+              <SelectTrigger size="sm" aria-label={t("sortOrder")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -546,11 +449,16 @@ export function BreakdownSection() {
               <DropdownMenuTrigger
                 aria-label={t("exportChart")}
                 title={t("exportChart")}
-                className="flex size-8 items-center justify-center rounded-lg border border-input bg-input/30 text-muted-foreground hover:bg-input/60 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="relative flex size-8 touch-target items-center justify-center rounded-lg border border-input bg-input/30 text-muted-foreground hover:bg-input/60 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 <ImageDownIcon className="size-4" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent align="end" className="w-auto">
+                {canShareImages() && (
+                  <DropdownMenuItem onClick={() => void shareChart().catch(exportFailed)}>
+                    {t("shareImage")}
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onClick={() => exportChart("png")}>
                   {t("exportPng")}
                 </DropdownMenuItem>
@@ -568,8 +476,9 @@ export function BreakdownSection() {
         <div className="border-b pb-2 text-sm">
           <LegendRow
             handle={null}
-            lit={hovered === INCOME_RING || income.some((s) => s.id === hovered)}
+            lit={highlight === INCOME_RING || income.some((s) => s.id === highlight)}
             onHover={(on) => setHovered(on ? INCOME_RING : null)}
+            onTap={() => select(INCOME_RING)}
             toggle={income.length > 1 ? expandButton(INCOME_RING) : <span className="size-5" />}
             color={entry(INCOME_RING).color}
             label={countedLabel(INCOME_RING, income.length > 1 ? income.length : 0)}
@@ -583,7 +492,8 @@ export function BreakdownSection() {
               sortable
               sensors={sensors}
               onDragEnd={onIncomeDragEnd}
-              dragLabel={t("dragToReorder")}
+              accessibility={dragTexts}
+              nameOf={nameOf}
               render={(c, handle) => childRow(c.id, INCOME_RING, handle)}
             />
           )}
@@ -594,6 +504,7 @@ export function BreakdownSection() {
           collisionDetection={closestCenter}
           modifiers={[restrictToVerticalAxis, restrictToParentElement]}
           onDragEnd={onGroupDragEnd}
+          accessibility={dragTexts}
         >
           <SortableContext
             items={breakdown.groups.map((g) => g.group)}
@@ -604,13 +515,14 @@ export function BreakdownSection() {
                 const open = expanded.has(g.group);
                 const e = entry(g.group);
                 return (
-                  <SortableItem key={g.group} id={g.group} dragLabel={t("dragToReorder")}>
+                  <SortableItem key={g.group} id={g.group} name={nameOf(g.group)}>
                     {(handle) => (
                       <>
                         <LegendRow
                           handle={handle}
-                          lit={hovered === g.group || groupOfHovered === g.group}
+                          lit={groupOfHighlight === g.group}
                           onHover={(on) => setHovered(on ? g.group : null)}
+                          onTap={() => select(g.group)}
                           toggle={
                             g.children.length > 0 ? (
                               expandButton(g.group)
@@ -621,7 +533,8 @@ export function BreakdownSection() {
                           color={e.color}
                           label={countedLabel(g.group, g.children.length)}
                           percent={percent(g.share)}
-                          money={moneyFor(g.yearly)}
+                          // Less than nothing in a deficit, as everywhere else.
+                          money={moneyFor(g.group === "free" ? freeOf(breakdown) : g.yearly)}
                           time={timeFor(g.share, g.cumulativeEnd)}
                           strong
                         />
@@ -632,7 +545,8 @@ export function BreakdownSection() {
                             sortable={isExpenseList(g.group)}
                             sensors={sensors}
                             onDragEnd={(ev) => onChildDragEnd(g, ev)}
-                            dragLabel={t("dragToReorder")}
+                            accessibility={dragTexts}
+                            nameOf={nameOf}
                             render={(c, childHandle) => childRow(c.id, g.group, childHandle)}
                           />
                         )}
@@ -649,19 +563,22 @@ export function BreakdownSection() {
   );
 }
 
+/** The rows of a group or of the income, which can be dragged if `sortable`. */
 function ChildList<T extends { id: string }>({
   items,
   sortable,
   sensors,
   onDragEnd,
-  dragLabel,
+  accessibility,
+  nameOf,
   render,
 }: {
   items: readonly T[];
   sortable: boolean;
   sensors: ReturnType<typeof useSensors>;
   onDragEnd: (event: DragEndEvent) => void;
-  dragLabel: string;
+  accessibility: DragTexts;
+  nameOf: (id: string) => string;
   render: (child: T, handle: ReactNode) => ReactNode;
 }) {
   return (
@@ -670,12 +587,13 @@ function ChildList<T extends { id: string }>({
       collisionDetection={closestCenter}
       modifiers={[restrictToVerticalAxis, restrictToParentElement]}
       onDragEnd={onDragEnd}
+      accessibility={accessibility}
     >
       <SortableContext items={items.map((c) => c.id)} strategy={verticalListSortingStrategy}>
         <ul className="mt-0.5 mb-1.5 ml-2.5 flex flex-col gap-0.5 border-l border-border/70 pl-4">
           {items.map((c) =>
             sortable ? (
-              <SortableItem key={c.id} id={c.id} dragLabel={dragLabel}>
+              <SortableItem key={c.id} id={c.id} name={nameOf(c.id)}>
                 {(handle) => render(c, handle)}
               </SortableItem>
             ) : (
@@ -692,13 +610,15 @@ function ChildList<T extends { id: string }>({
 
 function SortableItem({
   id,
-  dragLabel,
+  name,
   children,
 }: {
   id: string;
-  dragLabel: string;
+  /** Of the entry, to tell the grips apart. */
+  name: string;
   children: (handle: ReactNode) => ReactNode;
 }) {
+  const { t } = useI18n();
   const {
     attributes,
     listeners,
@@ -716,9 +636,10 @@ function SortableItem({
       ref={setActivatorNodeRef}
       {...attributes}
       {...listeners}
-      aria-label={dragLabel}
-      title={dragLabel}
-      className="absolute top-1.5 -left-4 flex h-5 w-4 cursor-grab touch-none items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 active:cursor-grabbing pointer-coarse:opacity-50"
+      aria-roledescription={undefined} // an English word otherwise
+      aria-label={`${t("dragToReorder")}: ${name}`}
+      title={t("dragToReorder")}
+      className="absolute top-1.5 -left-4 flex h-5 w-4 cursor-grab touch-manipulation select-none items-center [-webkit-touch-callout:none] pointer-coarse:after:absolute pointer-coarse:after:-inset-y-3 pointer-coarse:after:-left-4 pointer-coarse:after:right-0 justify-center rounded text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 active:cursor-grabbing pointer-coarse:opacity-50"
     >
       <GripVerticalIcon className="size-3.5" />
     </button>
@@ -739,6 +660,7 @@ function LegendRow({
   toggle,
   lit,
   onHover,
+  onTap,
   color,
   label,
   percent,
@@ -750,6 +672,8 @@ function LegendRow({
   toggle?: ReactNode;
   lit: boolean;
   onHover: (on: boolean) => void;
+  /** A finger tapped the row, but none of its buttons. */
+  onTap: () => void;
   color: string;
   label: ReactNode;
   percent: string;
@@ -758,9 +682,20 @@ function LegendRow({
   time?: string;
   strong?: boolean;
 }) {
+  const touch = useRef(false);
   return (
+    // The tap is a shortcut to what the row itself says, so keyboards miss nothing.
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
-      onPointerEnter={() => onHover(true)}
+      onPointerEnter={(e) => {
+        if (e.pointerType !== "touch") onHover(true);
+      }}
+      onPointerDown={(e) => {
+        touch.current = e.pointerType === "touch" || e.pointerType === "pen";
+      }}
+      onClick={(e) => {
+        if (touch.current && !(e.target as Element).closest("button")) onTap();
+      }}
       onPointerLeave={() => onHover(false)}
       className={cn(
         "grid grid-cols-[auto_1fr_auto] items-center gap-x-2 rounded-lg px-1 py-1 transition-colors",
@@ -776,8 +711,9 @@ function LegendRow({
           style={{ background: color }}
         />
         <span
+          title={typeof label === "string" ? label : undefined}
           className={cn(
-            "truncate max-sm:whitespace-normal",
+            "truncate max-sm:whitespace-normal max-sm:hyphens-auto max-sm:wrap-anywhere",
             strong ? "font-medium" : "text-foreground/85",
           )}
         >
@@ -798,8 +734,7 @@ function LegendRow({
       {time !== undefined && (
         <span
           className={cn(
-            "col-span-2 col-start-2 text-right font-mono text-xs whitespace-nowrap tabular-nums",
-            strong ? "text-muted-foreground" : "text-muted-foreground/55",
+            "col-span-2 col-start-2 text-right font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums",
           )}
         >
           {time}

@@ -1,4 +1,4 @@
-import { Settings2Icon, Trash2Icon } from "lucide-react";
+import { Settings2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -9,6 +9,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { duplicateItem } from "@/domain/duplicate";
 import { deductionMode, setTaxAuto, yearlyFromFrequency } from "@/domain/compute";
 import {
   DEDUCTION_CATEGORIES,
@@ -22,7 +23,7 @@ import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/messages";
 import { formatMoney } from "@/lib/format";
 import { useStore } from "@/state/store";
-import { ItemTable, ItemTotal } from "./ItemTable";
+import { ItemActions, ItemTable, ItemTotal } from "./ItemTable";
 import { NumberField } from "./NumberField";
 
 export const CATEGORY_LABEL: Record<DeductionCategory, MessageKey> = {
@@ -107,7 +108,7 @@ export function DeductibleTable() {
           <TableHead className="w-32 text-right">{t("amount")}</TableHead>
           <TableHead className="w-36">{t("frequency")}</TableHead>
           <TableHead className="w-28 text-right">{t("perYearShort")}</TableHead>
-          <TableHead className="w-10" />
+          <TableHead className="w-18" />
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -177,22 +178,15 @@ export function DeductibleTable() {
             >
               {money(yearlyFromFrequency(item.amount, item.frequency, year))}
             </TableCell>
-            <TableCell data-cell="remove">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t("remove")}
-                title={t("remove")}
-                onClick={() =>
-                  update((s) => {
-                    s.expenses.deductible = s.expenses.deductible.filter((e) => e.id !== item.id);
-                  })
-                }
-                className="text-muted-foreground hover:text-destructive"
-              >
-                <Trash2Icon />
-              </Button>
-            </TableCell>
+            <ItemActions
+              name={item.name}
+              onDuplicate={() => update((s) => duplicateItem(s, "deductible", item.id))}
+              onRemove={() =>
+                update((s) => {
+                  s.expenses.deductible = s.expenses.deductible.filter((e) => e.id !== item.id);
+                })
+              }
+            />
           </TableRow>
         ))}
       </TableBody>

@@ -9,15 +9,21 @@ export const nl: LocaleData = {
     import: "Importeren",
     presets: "Sjablonen",
     presetsTitle: "Kies een sjabloon",
-    sampleHint:
-      "Dit zijn voorbeeldcijfers. Vervang ze door je eigen cijfers, kies een ander sjabloon of begin leeg.",
-    sampleOk: "Begrepen",
+    presetsIntro: "Elk sjabloon vult alle cijfers in. Daarna kun je alles aanpassen.",
+    presetUse: "Sjabloon gebruiken",
+    presetsReplaceTitle: "Je cijfers vervangen?",
     presetsConfirm:
-      "Je huidige gegevens worden vervangen. Exporteer ze eerst als je ze wilt bewaren.",
+      "Het sjabloon “{name}” zou alles vervangen wat je hebt ingevuld. Je kunt dit ongedaan maken tot je de pagina sluit of opnieuw laadt, of je cijfers houden en beide vergelijken.",
+    presetsCompare: "Vergelijken met mijn cijfers",
     presetsReplace: "Gegevens vervangen",
+    presetsSideTitle: "Welke kant vervangen?",
+    presetsSideText:
+      "Het sjabloon “{name}” vervangt alleen de kant die je kiest; de andere blijft zoals die is. Je kunt dit ongedaan maken tot je de pagina sluit of opnieuw laadt.",
+    presetsSideBefore: "“Eerst” vervangen",
+    presetsSideNow: "“Nu” vervangen",
     demoBavaria: "Gezin in Beieren",
     demoBavariaText:
-      "Baan, kapitaalinkomsten, kinderbijslag en aftrekbare uitgaven met de Duitse belastingberekening, werkweek van 40\u00a0uur",
+      "Twee banen met gezamenlijke aanslag, kapitaalinkomsten, kinderbijslag en aftrekbare uitgaven, met de Duitse belastingberekening en een 40-urige werkweek",
     demoFourDays: "Vierdaagse werkweek in Berlijn",
     demoFourDaysText: "Eén baan met vier dagen van 10\u00a0uur en de Duitse belastingberekening",
     demoSwitzerland: "Zwitserland",
@@ -39,6 +45,9 @@ export const nl: LocaleData = {
     importNewer:
       "Het bestand is geëxporteerd met een nieuwere versie van WorkTime. Werk de app bij.",
     storageCorrupt: "Je opgeslagen gegevens konden niet worden gelezen en zijn gereset.",
+    saveFailed:
+      "Je wijzigingen kunnen niet in deze browser worden opgeslagen. Exporteer je gegevens om ze te bewaren.",
+    notifications: "Meldingen",
 
     // sections
     settings: "Algemeen",
@@ -66,7 +75,7 @@ export const nl: LocaleData = {
     hoursPerWeek: "Uren per week",
     vacationDays: "Vakantiedagen",
     publicHolidays: "Feestdagen",
-    weekendDays: "Weekenddagen",
+    weekendDays: "Wekelijkse vrije dagen",
     workDaysPerYear: "Werkdagen per jaar",
     workHoursPerYear: "Werkuren per jaar",
     onWorkdays: "op werkdagen",
@@ -137,15 +146,67 @@ export const nl: LocaleData = {
     unitDays: "dagen",
     editHintShort:
       "Sleep de vakjes · dubbelklik om te typen · houd Shift ingedrukt voor kleine stapjes",
+    editHintTouch: "Sleep de vakjes opzij · tik om te typen",
+    undo: "Ongedaan maken",
+    redo: "Opnieuw",
+    duplicate: "Dupliceren",
+    appearance: "Weergave",
+    themeSystem: "Automatisch",
+    themeLight: "Licht",
+    themeDark: "Donker",
+    guide: "Stapsgewijs beginnen",
+    guideTitle: "Welkom bij WorkTime",
+    guideIntro:
+      "Zie hoelang je werkt voor belasting, huur en spaargeld, en hoeveel je overhoudt. Drie korte stappen zijn genoeg.",
+    guideStartWith: "Waarmee wil je beginnen?",
+    guideKeep: "Mijn huidige cijfers",
+    guideKeepText: "Er wordt niets vervangen",
+    guideWork: "Je werk",
+    guideWorkText: "Hoeveel werk je?",
+    guidePay: "Je loon",
+    guidePayText: "Wat verdien je? Bruto betekent vóór belasting.",
+    guideTaxAuto:
+      "De Duitse belastingberekening bepaalt de belasting en sociale premies voor je: {amount}/jaar.",
+    guideSpending: "Je uitgaven",
+    guideSpendingText: "De grootste posten zijn voorlopig genoeg. De rest kun je later toevoegen.",
+    guideResultText:
+      "Hier gaat je inkomen naartoe. Alle andere cijfers staan op de volgende pagina en elke wijziging zie je meteen in de grafiek.",
+    guideStep: "Stap {step} van {count}",
+    guideSkip: "Eerst rondkijken",
+    guideNext: "Volgende",
+    guideFinish: "Alle cijfers tonen",
+    compare: "Vergelijken",
+    compareTitle: "Vergelijking",
+    compareBefore: "Eerst",
+    compareNow: "Nu",
+    compareDifference: "Verschil",
+    compareHint: "Wijzig wat je wilt: “Nu” verandert mee, “Eerst” blijft zoals het was.",
+    compareSwap: "Omwisselen",
+    compareReset: "Vanaf hier vergelijken",
+    compareEnd: "Vergelijking beëindigen",
+    compareEndTitle: "Welke cijfers wil je houden?",
+    compareEndText:
+      "De vergelijking stopt en je gaat verder met de kant die je kiest. Je kunt dit ongedaan maken tot je de pagina sluit of opnieuw laadt.",
+    compareKeepBefore: "“Eerst” houden",
+    compareKeepNow: "“Nu” houden",
+    compareNetPerHour: "Netto per uur",
+    menu: "Menu",
+    moreFigures: "Meer cijfers",
+    fewerFigures: "Minder cijfers",
+    backToInputs: "Terug",
+    close: "Sluiten",
     cancel: "Annuleren",
-    share: "Aandeel",
     localOnly: "Alle gegevens blijven in deze browser.",
     noWorkTime: "geen werktijd",
     holidayLegend: "Doorgestreept: valt op een vrije dag",
     sortCustom: "Eigen volgorde",
+    sortOrder: "Sorteervolgorde",
     sortShareDesc: "Grootste eerst",
     sortShareAsc: "Kleinste eerst",
     dragToReorder: "Sleep om de volgorde te wijzigen",
+    dragInstructions:
+      "Druk op de spatiebalk om het item op te pakken, verplaats het met de pijltoetsen en druk nog eens op de spatiebalk om het neer te zetten. Escape annuleert.",
+    dragPosition: "{name}: positie {position} van {count}",
     expand: "Uitklappen",
     collapse: "Inklappen",
     currencyPick: "Valuta kiezen",
@@ -189,7 +250,7 @@ export const nl: LocaleData = {
       "De feestdagenregio ({region}) wijkt af van de deelstaat in de belastingberekening ({state}).",
     adopt: "{name} gebruiken",
     filing: "Burgerlijke staat",
-    filingSingle: "Alleenstaand",
+    filingSingle: "Ongehuwd",
     filingSingleParent: "Alleenstaande ouder",
     filingMarried: "Getrouwd",
     taxClass: "Belastingklasse (Steuerklasse)",
@@ -201,7 +262,7 @@ export const nl: LocaleData = {
     ageYears: "{age}\u00a0jaar",
     hasChildren: "Ik heb kinderen",
     hasChildrenHint:
-      "Van elke leeftijd: ouders betalen minder voor de verpleegverzekering (Pflegeversicherung)",
+      "Ongeacht hun leeftijd: ouders betalen minder voor de verpleegverzekering (Pflegeversicherung)",
     children: "Kinderen onder de\u00a025",
     churchTax: "Kerkbelasting (Kirchensteuer)",
     disability: "Mate van handicap (Grad der Behinderung)",
@@ -237,6 +298,7 @@ export const nl: LocaleData = {
     rowGross: "Brutoloon",
     rowWorkExpenses: "Beroepskosten (Werbungskosten), minstens het forfait",
     rowAgeRelief: "Ouderenaftrek (Altersentlastungsbetrag)",
+    rowActivePension: "Belastingvrij loon na de pensioenleeftijd (Aktivrente)",
     rowSingleParent: "Aftrek voor alleenstaande ouders (Entlastungsbetrag für Alleinerziehende)",
     rowTotalIncome: "Totaal inkomen (Gesamtbetrag der Einkünfte)",
     rowPensionDeduction: "Pensioenpremies (Altersvorsorgeaufwendungen)",
@@ -260,7 +322,7 @@ export const nl: LocaleData = {
     infoWorkNote:
       "Heb je een baan, dan wordt altijd minstens het forfait (Arbeitnehmer-Pauschbetrag) van {amount} afgetrokken (§\u00a09a EStG). Hogere werkelijke kosten, zoals woon-werkverkeer of werkmiddelen, komen ervoor in de plaats.",
     infoChildNote:
-      "Wordt per kind bekeken: de aftrek (Kinderfreibetrag) van {amount}, inclusief die voor opvang en opleiding, telt alleen als die meer belasting bespaart dan de kinderbijslag (Kindergeld) oplevert. Kinderen met aftrek: {used}\u00a0van\u00a0{count}. Voor hen wordt de ontvangen kinderbijslag weer bij de belasting opgeteld. Voor de andere kinderen levert de kinderbijslag meer op, dus wordt er niets afgetrokken.",
+      "Wordt per kind bekeken: de aftrek (Kinderfreibetrag) van {amount}, inclusief die voor opvang en opleiding, telt alleen mee als die meer belasting bespaart dan de kinderbijslag (Kindergeld) oplevert. Kinderen met aftrek: {used}\u00a0van\u00a0{count}. Voor hen wordt de ontvangen kinderbijslag weer bij de belasting opgeteld. Voor de andere kinderen levert de kinderbijslag meer op, dus wordt er niets afgetrokken.",
     infoLumpSum: "Forfait (Pauschbetrag)",
     infoSpecialNote:
       "Iedereen krijgt minstens het forfait (Sonderausgaben-Pauschbetrag) van {amount} (§\u00a010c EStG). Hogere werkelijke uitgaven, zoals kerkbelasting of giften, komen ervoor in de plaats.",
@@ -277,6 +339,35 @@ export const nl: LocaleData = {
     type: "Soort",
     earningType: "Soort inkomen",
     typeJob: "Baan",
+    typePartnerJob: "Baan van partner",
+    household: "Huishouden",
+    householdIncome: "Huishoud\u00adinkomen",
+    householdJoint: "gezamenlijke aanslag",
+    householdSeparate: "apart belast",
+    householdNote:
+      "Jouw inkomen en dat van je partner worden opgeteld en alle uitgaven zijn gezamenlijk. Tijden hebben betrekking op je eigen werktijd.",
+    householdJointNote:
+      "Jullie worden samen aangeslagen met inkomenssplitsing (Ehegattensplitting). Ieder draagt het deel van de belasting dat bij het eigen belastbare inkomen hoort, plus de eigen sociale premies.",
+    householdSeparateNote:
+      "Zonder huwelijk of geregistreerd partnerschap wordt ieder apart belast.",
+    householdAssessJointly: "Getrouwd: samen laten aanslaan",
+    householdSingleParent:
+      "De aftrek voor alleenstaande ouders geldt meestal niet als je met een partner samenwoont.",
+    ownIncome: "Alleen je eigen inkomen",
+    ownIncomeNote:
+      "De gezamenlijke aanslag staat aan, maar het inkomen van je partner zit niet in de cijfers. Het beïnvloedt alleen je belastingtarief. Voeg de baan van je partner toe om het huishoudinkomen te zien.",
+    addPartnerJob: "Baan van partner toevoegen",
+    personBoth: "Geldt voor jullie allebei",
+    personYou: "Jij",
+    personPartner: "Je partner",
+    partnerOtherIncome: "Ander belastbaar inkomen van partner",
+    partnerOtherIncomeHint:
+      "Naast de baan van je partner. Het beïnvloedt het belastingtarief, maar hoort niet bij het huishoudinkomen.",
+    partnerDeductionsNote:
+      "De reisafstand wordt met jouw werkdagen berekend. De aftrekbare uitgaven vind je in je eigen belastinginstellingen; bij een gezamenlijke aanslag verlagen ze de belasting van jullie allebei.",
+    jointShareNote:
+      "Dit is {percent} van het gezamenlijke belastbare inkomen; de gezamenlijke inkomstenbelasting wordt in dezelfde verhouding verdeeld.",
+    withoutPartner: "zonder partner",
     typeMinijob: "Minijob (Duitsland)",
     typeSelfEmployed: "Zelfstandig werk",
     typeCapital: "Kapitaalinkomsten",
@@ -302,12 +393,16 @@ export const nl: LocaleData = {
     minijobNote:
       "Meestal betaalt de werkgever de forfaitaire belasting en premies. Jij betaalt hooguit een pensioenpremie.",
     minijobCharged:
-      "Voor deze minijob betaal je belasting en premies zoals bij een gewone baan, alleen geen werkloosheidsverzekering. Naast een baan is alleen de eerste minijob in je lijst vrijgesteld van belasting en sociale premies.",
+      "Voor deze minijob betaal je belasting en premies zoals bij een gewone baan, alleen geen premie voor de werkloosheidsverzekering. Naast een baan is alleen de eerste minijob in je lijst vrijgesteld van belasting en sociale premies.",
     minijobExempt: "Vrijgesteld van pensioenverzekering",
     minijobExemptHint: "Op verzoek, via je werkgever",
     minijobLimit: "Maandgrens in {year} (Minijob-Grenze)",
     minijobOverLimit:
       "Je minijobs komen boven de grens van {amount} per maand. Kies in plaats daarvan “Baan”.",
+    midijobNote:
+      "Lagere premies (Übergangsbereich): bij een loon tussen {limit} en {max} per maand betaal je alleen sociale premies over {base} per jaar. Dit geldt niet voor leerling-werknemers.",
+    belowMinijobLimit:
+      "Banen tot {amount} per maand zijn meestal minijobs. Daarom worden hier geen sociale premies berekend. Kies het type “Minijob” voor de precieze cijfers.",
     equityFund: "Aandelenfondsen / aandelen-ETF’s",
     equityFundHint: "30% van de opbrengst is belastingvrij",
     rowCapital: "Kapitaalinkomsten",
@@ -320,6 +415,15 @@ export const nl: LocaleData = {
     rowOwnShare: "Belastingen & sociale premies voor “{name}”",
     taxShareNote:
       "Al je inkomen wordt samen belast, behalve vrijgestelde minijobs en belastingvrij inkomen. De eerste baan wordt belast alsof dat je enige inkomen is; aan elk volgend inkomen wordt de extra belasting toegerekend die het veroorzaakt.",
+    taxPassedOn:
+      "De aftrekposten voor dit inkomen, zoals je reiskosten, besparen meer belasting dan het inkomen kost. Belasting wordt nooit onder nul getoond: de resterende {amount} verlaagt de belasting op je andere inkomen.",
+    taxReceived: "Hierin zit al {amount} besparing door aftrekposten voor je andere inkomen.",
+    taxLoweredHint: "{hint} · verlaagd door aftrekposten",
+    taxPassedThrough:
+      "De aftrekposten van je andere inkomen dekken al alle belasting op dit inkomen. De resterende {amount} verlaagt de belasting op het inkomen ervoor.",
+    smallJobsAddUp:
+      "Je banen en minijobs leveren samen meer dan {amount} per maand op. Daarom betaal je er samen belasting en premies over, zoals bij één gewone baan.",
+    taxZeroHint: "{hint} · niet onder 0",
     taxCapital: "Belasting op kapitaalinkomsten",
     rowFlatTax: "Belasting tegen vast tarief (Abgeltungsteuer)",
     rowEffectiveRate: "Effectief tarief",
@@ -343,6 +447,8 @@ export const nl: LocaleData = {
     exportChart: "Grafiek exporteren",
     exportPng: "PNG downloaden",
     exportSvg: "SVG downloaden",
+    shareImage: "Afbeelding delen",
+    shareImageReady: "De afbeelding is klaar.",
     exportFailed: "De grafiek kon niet worden geëxporteerd.",
     exportSubtitle: "{year} · {timeframe} · {basis}",
     exportFooter: "Gemaakt met WorkTime · alleen schattingen, niet juridisch bindend",
@@ -353,6 +459,7 @@ export const nl: LocaleData = {
     shareDescription:
       "De link bevat alles wat je hebt ingevuld, ook je persoonlijke belastinggegevens. Iedereen die de link heeft, kan dat zien. De gegevens staan achter het #-teken in de link; browsers sturen dat deel niet naar de server.",
     shareCopy: "Link kopiëren",
+    shareVia: "Delen via …",
     shareCopied: "Link gekopieerd",
     shareCopyFailed: "Kopiëren mislukt. Selecteer de link en kopieer hem handmatig.",
     shareFailed: "De link kon niet worden gemaakt.",
@@ -455,6 +562,6 @@ export const nl: LocaleData = {
     vacation: "Vakantiereis",
     transport: "Openbaar vervoer",
     laptop: "Werklaptop",
-    pillar3a: "Pijler 3a",
+    pillar3a: "Pijler\u00a03a",
   },
 };

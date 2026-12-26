@@ -9,16 +9,22 @@ export const da: LocaleData = {
     import: "Importér",
     presets: "Skabeloner",
     presetsTitle: "Vælg en skabelon",
-    sampleHint:
-      "Tallene er eksempler. Ret dem til dine egne, vælg en anden skabelon, eller start fra bunden.",
-    sampleOk: "Forstået",
+    presetsIntro: "Hver skabelon udfylder alle tal. Bagefter kan du ændre det hele.",
+    presetUse: "Brug skabelon",
+    presetsReplaceTitle: "Erstat dine tal?",
     presetsConfirm:
-      "Dine nuværende data bliver erstattet. Eksportér dem først, hvis du vil beholde dem.",
+      "Skabelonen ”{name}” vil erstatte alt, hvad du har indtastet. Du kan fortryde, indtil du lukker eller genindlæser siden, eller beholde dine tal og sammenligne de to.",
+    presetsCompare: "Sammenlign med mine tal",
     presetsReplace: "Erstat data",
+    presetsSideTitle: "Hvilken side skal erstattes?",
+    presetsSideText:
+      "Skabelonen ”{name}” erstatter kun den side, du vælger; den anden forbliver, som den er. Du kan fortryde, indtil du lukker eller genindlæser siden.",
+    presetsSideBefore: "Erstat ”Før”",
+    presetsSideNow: "Erstat ”Nu”",
     demoBavaria: "Familie i Bayern",
     demoBavariaText:
-      "Job, investeringsafkast, børnepenge og fradragsberettigede udgifter med tysk skatteberegning og 40-timers uge",
-    demoFourDays: "Firedagesuge i Berlin",
+      "To job med sambeskatning, investeringsafkast, børnepenge og fradragsberettigede udgifter med den tyske skatteberegning og en 40-timers uge",
+    demoFourDays: "Fire dages arbejdsuge i Berlin",
     demoFourDaysText: "Et job med fire dage à 10\u00a0timer og tysk skatteberegning",
     demoSwitzerland: "Schweiz",
     demoSwitzerlandText:
@@ -37,6 +43,9 @@ export const da: LocaleData = {
     importNotExport: "Filen er ikke en WorkTime-eksport.",
     importNewer: "Filen er eksporteret fra en nyere version af WorkTime. Opdatér appen.",
     storageCorrupt: "Dine gemte data kunne ikke læses og er blevet nulstillet.",
+    saveFailed:
+      "Dine ændringer kan ikke gemmes i denne browser. Eksportér dine data for at beholde dem.",
+    notifications: "Meddelelser",
 
     // sections
     settings: "Generelt",
@@ -64,7 +73,7 @@ export const da: LocaleData = {
     hoursPerWeek: "Timer pr. uge",
     vacationDays: "Feriedage",
     publicHolidays: "Helligdage",
-    weekendDays: "Weekenddage",
+    weekendDays: "Ugentlige fridage",
     workDaysPerYear: "Arbejdsdage pr. år",
     workHoursPerYear: "Arbejdstimer pr. år",
     onWorkdays: "på arbejdsdage",
@@ -99,7 +108,7 @@ export const da: LocaleData = {
     deductibleNoteAuto:
       "Den tyske skatteberegning trækker dem også fra, så du betaler mindre i skat.",
     deductibleNotePercent:
-      "Skatten er angivet som en sats, der beregnes af din bruttoindkomst minus disse udgifter. Det er kun et groft skøn: satsen omfatter som regel også sociale bidrag, som ikke bliver lavere af fradrag.",
+      "Skatten er angivet som en sats, der anvendes på din bruttoindkomst minus disse udgifter. Det er kun et groft skøn: satsen omfatter som regel også sociale bidrag, som ikke bliver lavere af fradrag.",
     deductibleNoteAmount:
       "Skatten er angivet som et fast beløb, så disse udgifter ændrer ikke på den.",
     deductibleEnableGerman: "Brug tysk skatteberegning",
@@ -134,15 +143,66 @@ export const da: LocaleData = {
     unitHours: "t",
     unitDays: "dage",
     editHintShort: "Træk i boksene · dobbeltklik for at skrive · hold Shift nede for at finjustere",
+    editHintTouch: "Træk boksene til siden · tryk for at skrive",
+    undo: "Fortryd",
+    redo: "Gendan",
+    duplicate: "Duplikér",
+    appearance: "Udseende",
+    themeSystem: "Automatisk",
+    themeLight: "Lyst",
+    themeDark: "Mørkt",
+    guide: "Guidet start",
+    guideTitle: "Velkommen til WorkTime",
+    guideIntro:
+      "Se, hvor længe du arbejder for skat, husleje og opsparing, og hvor meget der er tilbage til dig. Tre korte trin er nok.",
+    guideStartWith: "Hvad vil du begynde med?",
+    guideKeep: "Mine nuværende tal",
+    guideKeepText: "Intet bliver erstattet",
+    guideWork: "Dit arbejde",
+    guideWorkText: "Hvor meget arbejder du?",
+    guidePay: "Din løn",
+    guidePayText: "Hvad tjener du? Brutto betyder før skat.",
+    guideTaxAuto: "Den tyske skatteberegning finder skat og sociale bidrag for dig: {amount}/år.",
+    guideSpending: "Dine udgifter",
+    guideSpendingText: "De største poster er nok til at begynde med. Resten kan du tilføje senere.",
+    guideResultText:
+      "Her går din indkomst hen. Alle andre tal er på næste side, og hver ændring ses straks i diagrammet.",
+    guideStep: "Trin {step} af {count}",
+    guideSkip: "Se dig omkring først",
+    guideNext: "Næste",
+    guideFinish: "Vis alle tal",
+    compare: "Sammenlign",
+    compareTitle: "Sammenligning",
+    compareBefore: "Før",
+    compareNow: "Nu",
+    compareDifference: "Forskel",
+    compareHint: "Ret, hvad du vil: ”Nu” følger med, ”Før” forbliver, som det var.",
+    compareSwap: "Byt om",
+    compareReset: "Sammenlign herfra",
+    compareEnd: "Afslut sammenligning",
+    compareEndTitle: "Hvilke tal vil du beholde?",
+    compareEndText:
+      "Sammenligningen slutter, og du fortsætter med den side, du vælger. Du kan fortryde, indtil du lukker eller genindlæser siden.",
+    compareKeepBefore: "Behold ”Før”",
+    compareKeepNow: "Behold ”Nu”",
+    compareNetPerHour: "Netto pr. time",
+    menu: "Menu",
+    moreFigures: "Flere tal",
+    fewerFigures: "Færre tal",
+    backToInputs: "Tilbage",
+    close: "Luk",
     cancel: "Annullér",
-    share: "Andel",
     localOnly: "Alle data bliver i denne browser.",
     noWorkTime: "ingen arbejdstid",
     holidayLegend: "Overstreget: falder på en fridag",
     sortCustom: "Egen rækkefølge",
+    sortOrder: "Sortering",
     sortShareDesc: "Største først",
     sortShareAsc: "Mindste først",
     dragToReorder: "Træk for at ændre rækkefølgen",
+    dragInstructions:
+      "Tryk på mellemrum for at tage posten, flyt den med piletasterne, og tryk på mellemrum igen for at slippe den. Escape annullerer.",
+    dragPosition: "{name}: plads {position} af {count}",
     expand: "Fold ud",
     collapse: "Fold sammen",
     currencyPick: "Vælg valuta",
@@ -176,7 +236,7 @@ export const da: LocaleData = {
     taxAutomaticHint:
       "Kun hvis du betaler skat i Tyskland. For andre lande skal du slå det fra og angive din egen sats under ”{field}”.",
     taxEstimateNote:
-      "Dette er kun et skøn, ikke skatterådgivning. Den lønskat (Lohnsteuer), der trækkes hver måned, kan afvige; den årlige skatteansættelse udligner forskellen.",
+      "Dette er kun et skøn, ikke skatterådgivning. Den lønskat (Lohnsteuer), der trækkes hver måned, kan afvige; årsopgørelsen udligner forskellen.",
     personal: "Personlige forhold",
     federalState: "Delstat",
     federalStateHint: "Afgør kirkeskattesatsen og de regionale regler for sociale bidrag",
@@ -232,6 +292,7 @@ export const da: LocaleData = {
     rowGross: "Bruttoløn",
     rowWorkExpenses: "Lønmodtagerudgifter (Werbungskosten), mindst standardfradraget",
     rowAgeRelief: "Aldersfradrag (Altersentlastungsbetrag)",
+    rowActivePension: "Skattefri løn efter pensionsalderen (Aktivrente)",
     rowSingleParent: "Fradrag for enlige forsørgere (Entlastungsbetrag für Alleinerziehende)",
     rowTotalIncome: "Samlet indkomst (Gesamtbetrag der Einkünfte)",
     rowPensionDeduction: "Pensionsbidrag (Altersvorsorgeaufwendungen)",
@@ -273,6 +334,34 @@ export const da: LocaleData = {
     type: "Type",
     earningType: "Indkomsttype",
     typeJob: "Job",
+    typePartnerJob: "Partnerens job",
+    household: "Husstand",
+    householdIncome: "Husstands\u00adindkomst",
+    householdJoint: "sambeskatning",
+    householdSeparate: "beskattes hver for sig",
+    householdNote:
+      "Din og din partners indkomst lægges sammen, og alle udgifter er fælles. Tiderne gælder din egen arbejdstid.",
+    householdJointNote:
+      "I beskattes sammen med indkomstdeling (Ehegattensplitting). Hver af jer betaler den del af skatten, der svarer til jeres egen skattepligtige indkomst, plus egne sociale bidrag.",
+    householdSeparateNote: "Uden ægteskab eller registreret partnerskab beskattes I hver for sig.",
+    householdAssessJointly: "Gift: beskat sammen",
+    householdSingleParent:
+      "Fradraget for enlige forsørgere gælder normalt ikke, hvis du bor sammen med en partner.",
+    ownIncome: "Kun din egen indkomst",
+    ownIncomeNote:
+      "Sambeskatning er slået til, men din partners indkomst er ikke med i tallene. Den påvirker kun din skatteprocent. Tilføj din partners job for at se husstandsindkomsten.",
+    addPartnerJob: "Tilføj partnerens job",
+    personBoth: "Gælder for jer begge",
+    personYou: "Dig",
+    personPartner: "Din partner",
+    partnerOtherIncome: "Partnerens øvrige skattepligtige indkomst",
+    partnerOtherIncomeHint:
+      "Ud over din partners job. Den påvirker skatteprocenten, men er ikke en del af husstandsindkomsten.",
+    partnerDeductionsNote:
+      "Afstanden til arbejde beregnes med dine arbejdsdage. De fradragsberettigede udgifter finder du i dine egne skatteindstillinger; ved sambeskatning sænker de skatten for jer begge.",
+    jointShareNote:
+      "Det er {percent} af den fælles skattepligtige indkomst, og den fælles indkomstskat fordeles i samme forhold.",
+    withoutPartner: "uden partner",
     typeMinijob: "Minijob (Tyskland)",
     typeSelfEmployed: "Selvstændig virksomhed",
     typeCapital: "Investeringsafkast",
@@ -304,6 +393,10 @@ export const da: LocaleData = {
     minijobLimit: "Månedsgrænse i {year} (Minijob-Grenze)",
     minijobOverLimit:
       "Dine minijob overstiger grænsen på {amount} pr.\u00a0måned. Vælg ”Job” i stedet.",
+    midijobNote:
+      "Nedsatte bidrag (Übergangsbereich): Med en løn mellem {limit} og {max} pr.\u00a0måned betaler du kun sociale bidrag af {base} pr.\u00a0år. Det gælder ikke for lærlinge.",
+    belowMinijobLimit:
+      "Job med op til {amount} pr.\u00a0måned er normalt minijob, så her beregnes ingen sociale bidrag. Vælg typen ”Minijob” for at få de nøjagtige tal.",
     equityFund: "Aktiefonde/aktie-ETF’er",
     equityFundHint: "30\u00a0% af afkastet er skattefrit",
     rowCapital: "Investeringsafkast",
@@ -316,6 +409,16 @@ export const da: LocaleData = {
     rowOwnShare: "Skat & sociale bidrag for ”{name}”",
     taxShareNote:
       "Alle indkomster beskattes samlet, undtagen fritagne minijob og skattefri indkomst. Det første job beskattes, som om det var din eneste indkomst; for hver yderligere indkomst beregnes den ekstra skat, den medfører.",
+    taxPassedOn:
+      "Fradragene for denne indkomst, fx for transport til arbejde, sparer mere skat, end indkomsten koster. Skat vises aldrig under nul; de resterende {amount} nedsætter i stedet skatten af dine andre indkomster.",
+    taxReceived:
+      "Indeholder allerede en besparelse på {amount} fra fradrag for dine andre indkomster.",
+    taxLoweredHint: "{hint} · sænket af fradrag",
+    taxPassedThrough:
+      "Fradragene for dine andre indkomster dækker allerede al skat af denne indkomst. De resterende {amount} nedsætter skatten af indkomsten før den.",
+    smallJobsAddUp:
+      "Dine job og minijob giver tilsammen mere end {amount} om måneden. Derfor betales der bidrag af dem alle som af ét almindeligt job.",
+    taxZeroHint: "{hint} · ikke under 0",
     taxCapital: "Skat af investeringsafkast",
     rowFlatTax: "Flad skat (Abgeltungsteuer)",
     rowEffectiveRate: "Effektiv sats",
@@ -339,6 +442,8 @@ export const da: LocaleData = {
     exportChart: "Eksportér diagram",
     exportPng: "Download PNG",
     exportSvg: "Download SVG",
+    shareImage: "Del billede",
+    shareImageReady: "Billedet er klar.",
     exportFailed: "Diagrammet kunne ikke eksporteres.",
     exportSubtitle: "{year} · {timeframe} · {basis}",
     exportFooter: "Lavet med WorkTime · kun skøn, ikke juridisk bindende",
@@ -349,6 +454,7 @@ export const da: LocaleData = {
     shareDescription:
       "Linket indeholder alt, hvad du har indtastet, også dine personlige skatteoplysninger. Alle, der har linket, kan se det. Dataene står efter # i linket; browsere sender ikke den del til serveren.",
     shareCopy: "Kopiér link",
+    shareVia: "Del via …",
     shareCopied: "Link kopieret",
     shareCopyFailed: "Kunne ikke kopiere. Markér linket, og kopiér det manuelt.",
     shareFailed: "Linket kunne ikke oprettes.",

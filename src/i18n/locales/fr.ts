@@ -9,15 +9,21 @@ export const fr: LocaleData = {
     import: "Importer",
     presets: "Modèles",
     presetsTitle: "Choisir un modèle",
-    sampleHint:
-      "Ces chiffres sont des exemples. Remplace-les par les tiens, choisis un autre modèle ou pars de zéro.",
-    sampleOk: "Compris",
+    presetsIntro: "Chaque modèle remplit tous les chiffres. Tu peux tout modifier ensuite.",
+    presetUse: "Utiliser ce modèle",
+    presetsReplaceTitle: "Remplacer tes chiffres\u202f?",
     presetsConfirm:
-      "Tes données actuelles seront remplacées. Exporte-les d’abord si tu veux les garder.",
+      "Le modèle «\u00a0{name}\u00a0» remplacerait tout ce que tu as saisi. Tu peux annuler tant que tu n’as pas fermé ou rechargé la page, ou garder tes chiffres et comparer les deux.",
+    presetsCompare: "Comparer avec mes chiffres",
     presetsReplace: "Remplacer les données",
+    presetsSideTitle: "Remplacer quel côté\u202f?",
+    presetsSideText:
+      "Le modèle «\u00a0{name}\u00a0» ne remplace que le côté que tu choisis\u202f; l’autre reste tel quel. Tu peux annuler tant que tu n’as pas fermé ou rechargé la page.",
+    presetsSideBefore: "Remplacer «\u00a0Avant\u00a0»",
+    presetsSideNow: "Remplacer «\u00a0Maintenant\u00a0»",
     demoBavaria: "Famille en Bavière",
     demoBavariaText:
-      "Emploi, revenus du capital, allocations familiales et dépenses déductibles, avec le calcul de l’impôt allemand et une semaine de 40\u00a0heures",
+      "Deux emplois avec imposition commune, revenus du capital, allocations familiales et dépenses déductibles, avec le calcul de l’impôt allemand et une semaine de 40\u00a0heures",
     demoFourDays: "Semaine de quatre jours à Berlin",
     demoFourDaysText:
       "Un emploi avec quatre jours de 10\u00a0heures et le calcul de l’impôt allemand",
@@ -40,6 +46,9 @@ export const fr: LocaleData = {
     importNewer:
       "Le fichier provient d’une version plus récente de WorkTime. Mets l’application à jour.",
     storageCorrupt: "Tes données enregistrées étaient illisibles et ont été réinitialisées.",
+    saveFailed:
+      "Tes modifications ne peuvent pas être enregistrées dans ce navigateur. Exporte tes données pour les conserver.",
+    notifications: "Notifications",
 
     // sections
     settings: "Général",
@@ -67,7 +76,7 @@ export const fr: LocaleData = {
     hoursPerWeek: "Heures par semaine",
     vacationDays: "Jours de congé",
     publicHolidays: "Jours fériés",
-    weekendDays: "Jours de week-end",
+    weekendDays: "Jours de repos hebdomadaires",
     workDaysPerYear: "Jours travaillés par an",
     workHoursPerYear: "Heures travaillées par an",
     onWorkdays: "tombant un jour travaillé",
@@ -136,15 +145,69 @@ export const fr: LocaleData = {
     unitHours: "h",
     unitDays: "jours",
     editHintShort: "Fais glisser les cases · double-clic pour saisir · Maj = réglage fin",
+    editHintTouch: "Fais glisser les cases sur le côté · touche pour saisir",
+    undo: "Annuler la modification",
+    redo: "Rétablir",
+    duplicate: "Dupliquer",
+    appearance: "Apparence",
+    themeSystem: "Automatique",
+    themeLight: "Clair",
+    themeDark: "Sombre",
+    guide: "Démarrage guidé",
+    guideTitle: "Bienvenue dans WorkTime",
+    guideIntro:
+      "Découvre combien de temps tu travailles pour les impôts, le loyer et l’épargne, et ce qu’il te reste. Trois petites étapes suffisent.",
+    guideStartWith: "Par quoi veux-tu commencer\u202f?",
+    guideKeep: "Mes chiffres actuels",
+    guideKeepText: "Rien n’est remplacé",
+    guideWork: "Ton travail",
+    guideWorkText: "Combien travailles-tu\u202f?",
+    guidePay: "Ton salaire",
+    guidePayText: "Combien gagnes-tu\u202f? Brut signifie avant impôts.",
+    guideTaxAuto:
+      "Le calcul de l’impôt allemand détermine pour toi les impôts et les cotisations sociales\u00a0: {amount}/an.",
+    guideSpending: "Tes dépenses",
+    guideSpendingText:
+      "Les plus gros postes suffisent pour l’instant. Tu pourras ajouter le reste plus tard.",
+    guideResultText:
+      "Voici où vont tes revenus. Tous les autres chiffres sont sur la page suivante, et chaque modification apparaît aussitôt dans le graphique.",
+    guideStep: "Étape {step} sur {count}",
+    guideSkip: "Jeter d’abord un œil",
+    guideNext: "Suivant",
+    guideFinish: "Afficher tous les chiffres",
+    compare: "Comparer",
+    compareTitle: "Comparaison",
+    compareBefore: "Avant",
+    compareNow: "Maintenant",
+    compareDifference: "Différence",
+    compareHint:
+      "Change ce que tu veux\u00a0: «\u00a0Maintenant\u00a0» suit, «\u00a0Avant\u00a0» reste tel quel.",
+    compareSwap: "Échanger",
+    compareReset: "Comparer à partir d’ici",
+    compareEnd: "Terminer la comparaison",
+    compareEndTitle: "Quels chiffres veux-tu garder\u202f?",
+    compareEndText:
+      "La comparaison se termine et tu continues avec le côté que tu choisis. Tu peux annuler tant que tu n’as pas fermé ou rechargé la page.",
+    compareKeepBefore: "Garder «\u00a0Avant\u00a0»",
+    compareKeepNow: "Garder «\u00a0Maintenant\u00a0»",
+    compareNetPerHour: "Net par heure",
+    menu: "Menu",
+    moreFigures: "Plus de valeurs",
+    fewerFigures: "Moins de valeurs",
+    backToInputs: "Retour",
+    close: "Fermer",
     cancel: "Annuler",
-    share: "Part",
     localOnly: "Toutes les données restent dans ce navigateur.",
     noWorkTime: "aucun temps de travail",
     holidayLegend: "Barré\u00a0: tombe un jour de repos",
     sortCustom: "Ordre personnalisé",
+    sortOrder: "Ordre de tri",
     sortShareDesc: "Ordre décroissant",
     sortShareAsc: "Ordre croissant",
     dragToReorder: "Glisser pour réorganiser",
+    dragInstructions:
+      "Appuie sur Espace pour saisir l’élément, déplace-le avec les flèches, puis appuie de nouveau sur Espace pour le déposer. Échap annule.",
+    dragPosition: "{name}\u00a0: position {position} sur {count}",
     expand: "Déplier",
     collapse: "Replier",
     currencyPick: "Choisir la devise",
@@ -195,7 +258,7 @@ export const fr: LocaleData = {
     taxClass: "Classe d’imposition (Steuerklasse)",
     taxClassHint:
       "N’affecte que l’impôt sur le salaire retenu chaque mois (Lohnsteuer), pas l’impôt annuel.",
-    partnerIncome: "Revenu imposable du conjoint",
+    partnerIncome: "Revenu imposable du/de la partenaire",
     partnerIncomeHint: "Imposition commune avec quotient conjugal (Ehegattensplitting)",
     birthYear: "Année de naissance",
     ageYears: "{age}\u00a0ans",
@@ -238,6 +301,7 @@ export const fr: LocaleData = {
     rowGross: "Salaire brut",
     rowWorkExpenses: "Frais professionnels (Werbungskosten), au moins le forfait",
     rowAgeRelief: "Abattement lié à l’âge (Altersentlastungsbetrag)",
+    rowActivePension: "Salaire exonéré après l’âge de la retraite (Aktivrente)",
     rowSingleParent: "Abattement pour parent isolé (Entlastungsbetrag für Alleinerziehende)",
     rowTotalIncome: "Revenu total (Gesamtbetrag der Einkünfte)",
     rowPensionDeduction: "Cotisations retraite (Altersvorsorgeaufwendungen)",
@@ -279,6 +343,34 @@ export const fr: LocaleData = {
     type: "Type",
     earningType: "Type de revenu",
     typeJob: "Emploi",
+    typePartnerJob: "Emploi du/de la partenaire",
+    household: "Foyer",
+    householdIncome: "Revenu du foyer",
+    householdJoint: "imposition commune",
+    householdSeparate: "imposition séparée",
+    householdNote:
+      "Ton revenu et celui de ton ou ta partenaire sont additionnés, et toutes les dépenses sont communes. Les durées se rapportent à ton propre temps de travail.",
+    householdJointNote:
+      "Vous êtes imposés ensemble avec le quotient conjugal (Ehegattensplitting). Chacun paie la part d’impôt qui correspond à son propre revenu imposable, ainsi que ses propres cotisations sociales.",
+    householdSeparateNote: "Sans mariage ni partenariat enregistré, chacun est imposé séparément.",
+    householdAssessJointly: "Couple marié\u00a0: imposer ensemble",
+    householdSingleParent:
+      "En général, l’abattement pour parent isolé ne s’applique pas si tu vis avec un ou une partenaire.",
+    ownIncome: "Seulement ton propre revenu",
+    ownIncomeNote:
+      "L’imposition commune est activée, mais le revenu de ton ou ta partenaire n’est pas compris dans les chiffres. Il n’influence que ton taux d’imposition. Ajoute son emploi pour voir le revenu du foyer.",
+    addPartnerJob: "Ajouter l’emploi du/de la partenaire",
+    personBoth: "Valable pour vous deux",
+    personYou: "Toi",
+    personPartner: "Partenaire",
+    partnerOtherIncome: "Autre revenu imposable du/de la partenaire",
+    partnerOtherIncomeHint:
+      "En plus de son emploi. Il influence le taux d’imposition, mais ne fait pas partie du revenu du foyer.",
+    partnerDeductionsNote:
+      "Le trajet est calculé avec tes jours de travail. Les dépenses déductibles se trouvent dans tes propres réglages fiscaux\u202f; en cas d’imposition commune, elles réduisent votre impôt commun.",
+    jointShareNote:
+      "Cela représente {percent} du revenu imposable commun\u202f; l’impôt commun est réparti dans la même proportion.",
+    withoutPartner: "sans partenaire",
     typeMinijob: "Mini-job (Allemagne)",
     typeSelfEmployed: "Activité indépendante",
     typeCapital: "Revenus du capital",
@@ -310,6 +402,10 @@ export const fr: LocaleData = {
     minijobLimit: "Plafond mensuel en {year} (Minijob-Grenze)",
     minijobOverLimit:
       "Tes mini-jobs dépassent le plafond de {amount} par mois. Choisis plutôt «\u00a0Emploi\u00a0».",
+    midijobNote:
+      "Cotisations réduites (Übergangsbereich)\u00a0: entre {limit} et {max} par mois, tes cotisations sociales ne sont calculées que sur {base} par an. Cela ne s’applique pas aux apprentis.",
+    belowMinijobLimit:
+      "Un emploi payé jusqu’à {amount} par mois est en général un mini-job\u202f; aucune cotisation sociale n’est donc calculée ici. Choisis le type «\u00a0Mini-job\u00a0» pour obtenir les chiffres exacts.",
     equityFund: "Fonds actions\u00a0/ ETF actions",
     equityFundHint: "30\u202f% des revenus sont exonérés",
     rowCapital: "Revenus du capital",
@@ -322,6 +418,16 @@ export const fr: LocaleData = {
     rowOwnShare: "Impôts et cotisations pour «\u00a0{name}\u00a0»",
     taxShareNote:
       "Tous les revenus sont imposés ensemble, sauf les mini-jobs exonérés et les revenus non imposables. Le premier emploi est imposé comme s’il était ton seul revenu\u202f; chaque revenu suivant supporte l’impôt supplémentaire qu’il entraîne.",
+    taxPassedOn:
+      "Les déductions liées à ce revenu, par exemple pour les trajets, font économiser plus d’impôts que ce revenu n’en coûte. Les impôts ne sont jamais affichés en négatif\u00a0: les {amount} restants réduisent ceux de tes autres revenus.",
+    taxReceived:
+      "Comprend déjà {amount} d’économies grâce aux déductions liées à tes autres revenus.",
+    taxLoweredHint: "{hint} · réduit par des déductions",
+    taxPassedThrough:
+      "Les déductions de tes autres revenus couvrent déjà tous les impôts de ce revenu. Les {amount} restants réduisent ceux du revenu précédent.",
+    smallJobsAddUp:
+      "Tes emplois et mini-jobs rapportent ensemble plus de {amount} par mois. Ils sont donc tous soumis aux cotisations comme un seul emploi normal.",
+    taxZeroHint: "{hint} · pas en dessous de 0",
     taxCapital: "Impôt sur les revenus du capital",
     rowFlatTax: "Impôt forfaitaire (Abgeltungsteuer)",
     rowEffectiveRate: "Taux effectif",
@@ -345,6 +451,8 @@ export const fr: LocaleData = {
     exportChart: "Exporter le graphique",
     exportPng: "Télécharger en PNG",
     exportSvg: "Télécharger en SVG",
+    shareImage: "Partager l’image",
+    shareImageReady: "L’image est prête.",
     exportFailed: "Le graphique n’a pas pu être exporté.",
     exportSubtitle: "{year} · {timeframe} · {basis}",
     exportFooter: "Créé avec WorkTime · simples estimations, sans valeur juridique",
@@ -355,6 +463,7 @@ export const fr: LocaleData = {
     shareDescription:
       "Le lien contient tout ce que tu as saisi, y compris tes données fiscales personnelles. Toute personne qui a le lien peut voir ces informations. Les données se trouvent après le # du lien\u202f; les navigateurs n’envoient pas cette partie au serveur.",
     shareCopy: "Copier le lien",
+    shareVia: "Partager via…",
     shareCopied: "Lien copié",
     shareCopyFailed: "Copie impossible. Sélectionne le lien et copie-le manuellement.",
     shareFailed: "Impossible de créer le lien.",

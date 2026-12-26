@@ -51,7 +51,19 @@ export function withWeeklyHours(week: WeekHours, total: number): (number | null)
   const days = workdaysOf(week).size;
   if (days === 0) return [...week];
   if (current <= 0) return week.map((h) => (h === null ? null : clampDay(total / days)));
-  return week.map((h) => (h === null ? null : clampDay((h * total) / current)));
+  // Hours that do not fit into a long day go to the others.
+  let next = [...week];
+  for (let i = 0; i < days; i++) {
+    const missing = total - weeklyHours(next);
+    if (Math.abs(missing) < 1e-3 * days && i > 0) break;
+    const open = missing > 0 ? next.filter((h) => h !== null && h < MAX_DAY_HOURS) : next;
+    const sum = weeklyHours(open);
+    if (sum <= 0) break;
+    next = next.map((h) =>
+      h === null || !open.includes(h) ? h : clampDay(h + (h * missing) / sum),
+    );
+  }
+  return next;
 }
 
 /**

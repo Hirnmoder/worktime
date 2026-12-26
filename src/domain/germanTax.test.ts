@@ -4,6 +4,7 @@ import {
   ageRelief,
   capitalTaxRates,
   computeGermanTax,
+  contributionBases,
   disabilityAllowance,
   incomeTaxTariff,
   minijobContributions,
@@ -126,6 +127,21 @@ describe("German taxes and social security", () => {
     const r = computeGermanTax(input(60_000, {}, { commuteKms: [30] }));
     expect(r.commute).toBeCloseTo(220 * 30 * 0.38, 6);
     expect(r.workExpenses).toBeCloseTo(r.commute, 6);
+  });
+
+  it("sets work expenses above the wage off against other income", () => {
+    const with60 = computeGermanTax(input(3_000, {}, { otherIncome: 60_000, commuteKms: [60] }));
+    const with90 = computeGermanTax(input(3_000, {}, { otherIncome: 60_000, commuteKms: [90] }));
+    expect(with60.workExpenses).toBeGreaterThan(3_000);
+    expect(with90.total).toBeLessThan(with60.total);
+    // The lump sum alone never makes a loss.
+    expect(computeGermanTax(input(500)).workExpenses).toBe(500);
+  });
+
+  it("knows no employer subsidy within the mini-job limit", () => {
+    const own = { health: "private", privatePremium: 400 } as const;
+    expect(computeGermanTax(input(7_200, own)).privateSubsidy).toBe(0);
+    expect(computeGermanTax(input(7_300, own)).privateSubsidy).toBeGreaterThan(0);
   });
 
   it("lowers the tax with deductions and joint assessment", () => {
@@ -286,6 +302,46 @@ describe("German taxes and social security", () => {
     expect(low.healthDeduction).toBe(1_900);
   });
 
+  describe("low wages (Übergangsbereich)", () => {
+    it("reduces the contribution bases like the official examples", () => {
+      const monthly = (gross: number, year: number) => {
+        const { own, total } = contributionBases(gross * 12, TAX_YEARS[year]);
+        return [own / 12, total / 12];
+      };
+      // GKV-Spitzenverband, Grundsätzliche Hinweise of 31 March 2025.
+      const [own, total] = monthly(950, 2025);
+      expect(own).toBeCloseTo(545.71, 2);
+      expect(total).toBeCloseTo(815.9, 1);
+      const [own26, total26] = monthly(1_200, 2026);
+      expect(own26).toBeCloseTo(854.69, 2);
+      expect(total26).toBeCloseTo(1_083.25, 1);
+    });
+
+    it("starts at zero above the mini-job limit and ends at the full wage", () => {
+      for (const p of Object.values(TAX_YEARS)) {
+        expect(contributionBases(p.minijobLimit * 12, p).own).toBe(0);
+        expect(contributionBases(p.minijobLimit * 12 + 0.12, p).own).toBeLessThan(1);
+        const top = contributionBases(24_000, p);
+        expect(top.own).toBeCloseTo(24_000, 6);
+        expect(top.total).toBeCloseTo(24_000, 6);
+        expect(contributionBases(24_012, p)).toEqual({ own: 24_012, total: 24_012 });
+      }
+    });
+
+    it("charges contributions of a wage of 1,500 € and says so", () => {
+      const r = computeGermanTax(input(18_000));
+      const { health, care, pension, unemployment } = r.amounts;
+      expect((health + care + pension + unemployment) / 12).toBeCloseTo(280.17, 1);
+      expect(r.midijobBase! / 12).toBeCloseTo(1_284.18, 2);
+      expect(r.withinMinijobLimit).toBe(false);
+      expect(computeGermanTax(input(60_000)).midijobBase).toBeNull();
+      expect(computeGermanTax(input(6_000))).toMatchObject({
+        withinMinijobLimit: true,
+        total: 0,
+      });
+    });
+  });
+
   it("charges mini-jobs only the pension contribution", () => {
     expect(minijobContributions(7_236, 2026, false).pension).toBeCloseTo(7_236 * 0.036, 6);
     expect(minijobContributions(7_236, 2026, true).pension).toBe(0);
@@ -325,5 +381,85 @@ describe("German taxes and social security", () => {
     expect(r.total).toBeCloseTo(sum, 6);
     expect(r.total / 60_000).toBeGreaterThan(0.3);
     expect(r.total / 60_000).toBeLessThan(0.45);
+  });
+});
+
+describe("income entered for the partner", () => {
+  const married = (partnerIncome: number) => ({ filing: "married", partnerIncome }) as const;
+
+  it("counts when the flat tax is compared with the personal rate", () => {
+    const capital = [{ yearly: 12_000, equityFund: false }];
+    const none = { employed: false, capital };
+    const rich = computeGermanTax(input(0, married(100_000), none));
+    expect(rich.capital.favourable).toBe(false);
+    expect(rich.amounts.capitalTax).toBeCloseTo(10_000 * 0.26375, 0);
+    expect(computeGermanTax(input(0, married(0), none)).capital.favourable).toBe(true);
+  });
+
+  it("raises the burden that is reasonable for extraordinary expenses", () => {
+    const deductions = [{ category: "extraordinary", yearly: 6_000 }] as const;
+    const of = (partnerIncome: number) =>
+      computeGermanTax(input(30_000, married(partnerIncome), { deductions })).extraordinary;
+    expect(of(0)).toBeGreaterThan(4_000);
+    expect(of(100_000)).toBe(0);
+  });
+
+  it("leaves both caps of the pension contributions to a single earner", () => {
+    const deductions = [{ category: "basePension", yearly: 30_000 }] as const;
+    const of = (partnerIncome: number) =>
+      computeGermanTax(input(120_000, married(partnerIncome), { deductions })).pensionDeduction;
+    expect(of(0)).toBeGreaterThan(39_000);
+    expect(of(50_000)).toBeLessThan(22_000);
+  });
+});
+
+describe("private health insurance", () => {
+  const net = (gross: number) =>
+    gross - computeGermanTax(input(gross, { health: "private", privatePremium: 700 })).total;
+
+  it("is subsidised by no more than the contributions to the statutory one", () => {
+    const of = (gross: number) =>
+      computeGermanTax(input(gross, { health: "private", privatePremium: 700 })).privateSubsidy;
+    expect(of(90_000)).toBe(4_200);
+    expect(of(24_000)).toBeCloseTo(24_000 * (0.073 + 0.0145 + 0.018), 0);
+  });
+
+  it("does not make the net pay jump at the mini-job limit", () => {
+    expect(net(7_300) - net(7_230)).toBeLessThan(1_000);
+  });
+});
+
+describe("work after the retirement age", () => {
+  const of = (birthYear: number, year: number, gross = 40_000, more = {}) =>
+    computeGermanTax({
+      ...input(gross, { birthYear }, more),
+      year,
+    });
+
+  it("leaves 24,000 a year free of income tax since 2026 (Aktivrente)", () => {
+    const r = of(1958, 2026);
+    expect(r.activePension).toBe(24_000);
+    expect(r.amounts.incomeTax).toBeLessThan(300);
+    expect(of(1958, 2025).activePension).toBe(0);
+    expect(of(1960, 2026).activePension).toBe(0);
+    expect(of(1958, 2026, 10_000).activePension).toBe(10_000);
+    // Pension and health insurance are still due, unemployment insurance is not.
+    expect(r.amounts.pension).toBeGreaterThan(3_000);
+    expect(r.amounts.health).toBeGreaterThan(3_000);
+    expect(r.amounts.unemployment).toBe(0);
+  });
+
+  it("does not apply to mini-jobs and other income", () => {
+    const mini = of(1958, 2026, 7_000, { minijobGross: 7_000 });
+    expect(mini.activePension).toBe(0);
+    const other = of(1958, 2026, 0, { employed: false, otherIncome: 40_000 });
+    expect(other.activePension).toBe(0);
+    expect(other.amounts.incomeTax).toBeGreaterThan(5_000);
+  });
+
+  it("deducts only the expenses that go with the taxable part of the pay", () => {
+    const km = { commuteKms: [50] };
+    const [young, old] = [of(1980, 2026, 48_000, km), of(1958, 2026, 48_000, km)];
+    expect(old.workExpenses).toBeCloseTo(young.workExpenses / 2, 5);
   });
 });

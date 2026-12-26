@@ -12,12 +12,16 @@ import {
   computeBreakdown,
   computeTime,
   earningTaxes,
+  germanShares,
   germanAssessment,
   isChargedMinijob,
   minijobMonthlyPay,
   normalizeGroupOrder,
   payPer,
   setTaxAuto,
+  setTaxFigure,
+  setTaxUnit,
+  smallJobsAddUp,
   withChildBenefit,
   yearlyFromFrequency,
   yearlyGrossFor,
@@ -201,6 +205,30 @@ describe("time figures", () => {
     expect(t.holidays).toHaveLength(11);
     expect(t.holidays.filter((h) => h.onWorkday)).toHaveLength(8);
     expect(t.holidays.find((h) => isoDay(h.date) === "2026-10-03")?.onWorkday).toBe(false);
+  });
+
+  it("keeps the exact hours when figures are merely unlinked", () => {
+    for (const region of ["DE-NW", "DE-BY"] as const) {
+      const s = state((x) => {
+        x.time.region = region;
+        x.time.weekHours = [null, 8.5, 8.5, 8.5, 8.5, 6, null];
+      });
+      const linked = computeTime(s);
+      s.time.overrides = {
+        publicHolidays: linked.publicHolidays.value,
+        weekendDays: linked.weekendDays.value,
+        workDaysPerYear: linked.workDaysPerYear.value,
+      };
+      expect(computeTime(s).workHoursPerYear).toBeCloseTo(linked.workHoursPerYear, 9);
+      // Further days are of average length, however much vacation there is.
+      s.time.overrides.workDaysPerYear = linked.workDaysPerYear.value - 10;
+      const fewer = linked.workHoursPerYear - 10 * linked.hoursPerDay;
+      expect(computeTime(s).workHoursPerYear).toBeCloseTo(fewer, 9);
+      s.time.vacationDays = 250;
+      expect(computeTime(s).workHoursPerYear).toBeCloseTo(fewer, 9);
+      s.time.overrides.workDaysPerYear = 0;
+      expect(computeTime(s).workHoursPerYear).toBe(0);
+    }
   });
 
   it("uses the manual holiday count for OTHER", () => {
@@ -644,6 +672,149 @@ describe("several earnings", () => {
     s.earnings = s.earnings.filter((e) => e.type === "minijob");
     expect(s.earnings.some((e) => isChargedMinijob(s, e))).toBe(false);
     expect(minijobMonthlyPay(s)).toBe(900);
+  });
+
+  it("splits the taxes into parts that add up with several mini-jobs next to a job", () => {
+    const s = auto(
+      withMore({ type: "minijob", yearlyGross: 6_000 }, { type: "minijob", yearlyGross: 4_800 }),
+    );
+    const taxes = breakdownOf(s).groups.find((g) => g.group === "taxes");
+    const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+    expect(sum(taxes!.children.map((c) => c.yearly))).toBeCloseTo(taxes!.yearly, 6);
+    expect(sum(taxesOf(s))).toBeCloseTo(taxes!.yearly, 6);
+    // Pension: the job and the charged mini-job at 9.3 %, the exempt one at 3.6 %.
+    const pension = taxes!.children.find((c) => c.id === "tax:pension");
+    expect(pension?.yearly).toBeCloseTo((64_000 + 4_800) * 0.093 + 6_000 * 0.036, 6);
+  });
+
+  it("never shows negative taxes, but passes the saving to the source before", () => {
+    const s = auto(withMore({ type: "job", yearlyGross: 0, commuteKm: 50 }));
+    const time = computeTime(s);
+    const [alone] = taxesOf(auto(state()));
+    const shares = germanShares(s, time);
+    const [first, second] = s.earnings.map((e) => shares.get(e.id)!);
+    expect(second.tax).toBe(0);
+    expect(second.passedOn).toBeGreaterThan(500);
+    expect(first.received).toBe(second.passedOn);
+    expect(first.tax).toBeCloseTo(alone - second.passedOn, 6);
+    expect(taxesOf(s)).toEqual([first.tax, 0]);
+    expect(first.tax).toBeCloseTo(germanAssessment(s, time).total, 6);
+  });
+
+  it("adds up small jobs and mini-jobs (§8 Abs. 2 SGB IV)", () => {
+    const small = (job: number, ...minis: number[]) => {
+      const s = auto(
+        withMore(...minis.map((m) => ({ type: "minijob", yearlyGross: m * 12 }) as const)),
+      );
+      Object.assign(s.earnings[0], { yearlyGross: job * 12, bonus: 0 });
+      return s;
+    };
+    const total = (s: AppState) => taxesOf(s).reduce((a, b) => a + b, 0);
+    const oneJob = total(small(1_000));
+    // Together above the limit: all are charged like one job, with unemployment insurance.
+    const s = small(500, 500);
+    expect(smallJobsAddUp(s)).toBe(true);
+    expect(isChargedMinijob(s, s.earnings[1])).toBe(true);
+    expect(total(s)).toBeCloseTo(oneJob, 6);
+    expect(total(small(300, 400, 300))).toBeCloseTo(oneJob, 6);
+    // Together within the limit, or next to a real job: exempt as before.
+    expect(total(small(300, 200))).toBeCloseTo(200 * 12 * 0.036, 6);
+    const main = small(1_000, 500);
+    expect(smallJobsAddUp(main)).toBe(false);
+    expect(total(main)).toBeCloseTo(oneJob + 500 * 12 * 0.036, 6);
+  });
+
+  it("keeps figures that no rate can express when switching the calculation off", () => {
+    const cases: [Partial<Earning>[], (s: AppState) => void][] = [
+      // Deductions as high as the gross.
+      [[], (s) => (s.expenses.deductible[0].amount = 64_000)],
+      // The first job's deductions exceed it; the rest belongs to the second one.
+      [
+        [{ yearlyGross: 40_000 }],
+        (s) => Object.assign(s.earnings[0], { yearlyGross: 10_000, bonus: 0 }),
+      ],
+      // A premium above the pay.
+      [
+        [{ type: "selfEmployed", yearlyGross: 60_000 }],
+        (s) => {
+          Object.assign(s.earnings[0], { yearlyGross: 0, bonus: 0 });
+          Object.assign(s.germanTax!, { health: "private", privatePremium: 900 });
+        },
+      ],
+    ];
+    for (const [more, patch] of cases) {
+      const s = auto(withMore(...more));
+      s.germanTax = defaultGermanTax(2026);
+      s.expenses.deductible = [
+        { id: "d", name: "", amount: 12_000, frequency: "yearly", category: "workExpenses" },
+      ];
+      patch(s);
+      const before = taxesOf(s);
+      setTaxAuto(s, false);
+      taxesOf(s).forEach((v, i) => expect(v).toBeCloseTo(before[i], 2));
+    }
+  });
+
+  it("raises the taxes with a higher manual share, also with deductions", () => {
+    const s = auto(state());
+    s.expenses.deductible = [
+      { id: "d", name: "", amount: 10_000, frequency: "yearly", category: "workExpenses" },
+    ];
+    const [before] = taxesOf(s);
+    const share = (before / 64_000) * 100;
+    setTaxFigure(s, s.earnings[0], "percent", share + 0.5);
+    expect(s.taxAuto).toBe(false);
+    expect(taxesOf(s)[0]).toBeCloseTo(before + 0.005 * 64_000, 6);
+  });
+
+  it("keeps the taxes of the other sources when one gets a manual figure or another unit", () => {
+    const s = auto(withMore({ type: "selfEmployed", yearlyGross: 40_000 }));
+    Object.assign(s.earnings[0], { yearlyGross: 20_000, bonus: 0 });
+    s.expenses.deductible = [
+      { id: "d", name: "", amount: 1_500, frequency: "monthly", category: "basePension" },
+    ];
+    const other = taxesOf(s)[1];
+    setTaxFigure(s, s.earnings[0], "percent", 9);
+    expect(taxesOf(s)[0]).toBeCloseTo(1_800, 6);
+    expect(taxesOf(s)[1]).toBeCloseTo(other, 6);
+
+    const manual = withMore({ type: "selfEmployed", yearlyGross: 40_000 });
+    manual.expenses.deductible = s.expenses.deductible;
+    for (const e of manual.earnings) e.taxRate = 30;
+    const before = taxesOf(manual);
+    for (const unit of ["amount", "percent"] as const) {
+      setTaxUnit(manual, manual.earnings[0], unit);
+      expect(manual.earnings[0].taxUnit).toBe(unit);
+      taxesOf(manual).forEach((v, i) => expect(v).toBeCloseTo(before[i], 6));
+    }
+  });
+
+  it("forgets an old fixed amount of a source without income", () => {
+    const s = auto(
+      withMore({ type: "other", yearlyGross: 0, taxUnit: "amount", taxAmount: 3_000 }),
+    );
+    setTaxAuto(s, false);
+    expect(taxesOf(s)[1]).toBe(0);
+  });
+
+  it("finds the gross for a net that turns an exempt mini-job into a charged one", () => {
+    const s = auto(withMore({ type: "minijob", yearlyGross: 3_000, showNet: true }));
+    Object.assign(s.earnings[0], { yearlyGross: 3_600, bonus: 0 });
+    const time = computeTime(s);
+    const e = s.earnings[1];
+    e.yearlyGross = yearlyGrossFor("month", 500, s, time, e)!;
+    expect(payPer("month", s, time, e)).toBeCloseTo(500, 2);
+  });
+
+  it("splits a fixed tax amount between pay and hidden bonus", () => {
+    const s = state((x) => {
+      Object.assign(x.earnings[0], { taxUnit: "amount", taxAmount: 16_000, showNet: true });
+      x.earnings[0].withBonus = false; // 60,000 of 64,000
+    });
+    const [e] = s.earnings;
+    const time = computeTime(s);
+    expect(payPer("year", s, time, e)).toBeCloseTo(60_000 - 15_000, 6);
+    expect(yearlyGrossFor("year", 45_000, s, time, e)).toBeCloseTo(60_000, 6);
   });
 
   it("ignores a bonus kept from a job after changing the type", () => {

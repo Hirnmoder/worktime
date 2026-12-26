@@ -75,6 +75,7 @@ export function createDemo(
       s.time.region = "DE-BY";
       s.earnings = [
         earning({ yearlyGross: 68_000, bonus: 5_000, commuteKm: 18 }),
+        earning({ type: "partnerJob", yearlyGross: 34_000, commuteKm: 9 }),
         earning({ type: "capital", yearlyGross: 4_000, equityFund: true }),
         earning({ type: "childBenefit" }),
       ];
@@ -83,14 +84,13 @@ export function createDemo(
         ...defaultGermanTax(year, "BY"),
         filing: "married",
         taxClass: 4,
-        partnerIncome: 24_000,
         hasChildren: true,
         children: 2,
         churchTax: true,
       };
       s.expenses = {
         recurring: [
-          item(n.rent, 1_450),
+          item(n.rent, 1_600),
           item(n.groceries, 750),
           item(n.insurance, 1_100, "yearly"),
           item(n.subscriptions, 45),

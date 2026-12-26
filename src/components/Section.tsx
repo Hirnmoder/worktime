@@ -1,6 +1,8 @@
 import { ChevronDownIcon } from "lucide-react";
-import { useId, type CSSProperties, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
+import { useI18n } from "@/i18n/i18n";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/state/store";
 
@@ -36,14 +38,13 @@ export const CHART_COLOR = {
 
 /**
  * Shade i of n for a group's children: progressively lighter and slightly less
- * saturated tints of the base colour (no transparency, so they never turn muddy
- * on the dark background). Uses CSS relative colour syntax.
+ * saturated tints of the base colour (no transparency, so they never turn muddy). Uses CSS relative colour syntax.
  */
 export function childShade(base: string, i: number, n: number): string {
   const t = n <= 1 ? 0 : i / (n - 1);
   const dl = (0.05 + t * 0.15).toFixed(3);
   const k = (0.92 - t * 0.32).toFixed(3);
-  return `oklch(from ${base} min(calc(l + ${dl}), 0.95) calc(c * ${k}) h)`;
+  return `oklch(from ${base} min(calc(l + ${dl}), var(--shade-max)) calc(c * ${k}) h)`;
 }
 
 /** Golds as [lightness, chroma factor], alternating light and dark so neighbours stand apart. */
@@ -61,7 +62,7 @@ const INCOME_SHADES = [
 export function incomeColor(i: number): string {
   if (i === 0) return ACCENT.earnings;
   const [l, c] = INCOME_SHADES[(i - 1) % INCOME_SHADES.length];
-  return `oklch(from ${ACCENT.earnings} ${l} calc(c * ${c}) h)`;
+  return `oklch(from ${ACCENT.earnings} min(${l}, var(--shade-max)) calc(c * ${c}) h)`;
 }
 
 /** A conic "mini donut" of the chart colours, used as the breakdown section's dot. */
@@ -128,7 +129,8 @@ export function Section({
   return (
     <section
       className={cn("flex flex-col", className)}
-      style={{ "--accent": accent } as CSSProperties}
+      // A gradient is no colour: it would make every `bg-accent` inside invalid.
+      style={isGradient ? undefined : ({ "--accent": accent } as CSSProperties)}
     >
       <header className="flex min-h-9 flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
@@ -145,7 +147,7 @@ export function Section({
                   aria-expanded={!collapsed}
                   aria-controls={contentId}
                   onClick={collapse.onToggle}
-                  className="-mx-1.5 flex items-center gap-2.5 rounded-lg px-1.5 py-0.5 text-left outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="relative -mx-1.5 flex touch-target items-center gap-2.5 rounded-lg px-1.5 py-0.5 text-left outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   {dot}
                   <span className="min-w-0 wrap-anywhere">{title}</span>
@@ -233,11 +235,31 @@ export function SummaryBadge({
   );
 }
 
-export function SliderGrid({ children }: { children: ReactNode }) {
+/**
+ * Grid of SliderBoxes. With `more`, phones first show only the important ones and a
+ * button for the `secondary` ones.
+ */
+export function SliderGrid({ more = false, children }: { more?: boolean; children: ReactNode }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
   return (
-    // Two columns on phones: a last single box takes the full width.
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 max-md:[&>:last-child:nth-child(odd)]:col-span-2 2xl:grid-cols-4">
-      {children}
+    <div className="flex flex-col gap-2" data-more={more && !open ? "closed" : undefined}>
+      {/* One column on phones, then two: there, a last single box takes the full width. */}
+      <div className="grid gap-2 sm:grid-cols-2 sm:gap-3 md:grid-cols-3 sm:max-md:[&>:last-child:nth-child(odd)]:col-span-2 2xl:grid-cols-4">
+        {children}
+      </div>
+      {more && (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="self-center text-muted-foreground sm:hidden"
+        >
+          {t(open ? "fewerFigures" : "moreFigures")}
+          <ChevronDownIcon className={cn("transition-transform", open && "rotate-180")} />
+        </Button>
+      )}
     </div>
   );
 }

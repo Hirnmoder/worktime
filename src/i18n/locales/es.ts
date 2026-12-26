@@ -9,14 +9,21 @@ export const es: LocaleData = {
     import: "Importar",
     presets: "Plantillas",
     presetsTitle: "Elegir una plantilla",
-    sampleHint:
-      "Estas cifras son un ejemplo. Cámbialas por las tuyas, elige otra plantilla o empieza en blanco.",
-    sampleOk: "Entendido",
-    presetsConfirm: "Tus datos actuales se sustituirán. Expórtalos antes si quieres conservarlos.",
+    presetsIntro: "Cada plantilla rellena todas las cifras. Después puedes cambiarlo todo.",
+    presetUse: "Usar plantilla",
+    presetsReplaceTitle: "¿Sustituir tus cifras?",
+    presetsConfirm:
+      "La plantilla «{name}» sustituiría todo lo que has introducido. Puedes deshacerlo hasta que cierres o recargues la página, o conservar tus cifras y comparar ambas.",
+    presetsCompare: "Comparar con mis cifras",
     presetsReplace: "Sustituir los datos",
+    presetsSideTitle: "¿Qué lado sustituir?",
+    presetsSideText:
+      "La plantilla «{name}» sustituye solo el lado que elijas; el otro se queda como está. Puedes deshacerlo hasta que cierres o recargues la página.",
+    presetsSideBefore: "Sustituir «Antes»",
+    presetsSideNow: "Sustituir «Ahora»",
     demoBavaria: "Familia en Baviera",
     demoBavariaText:
-      "Empleo, rendimientos del capital, prestación por hijos y gastos deducibles, con el cálculo de impuestos alemán y una semana de 40\u00a0horas",
+      "Dos empleos con tributación conjunta, rendimientos del capital, prestación por hijos y gastos deducibles, con el cálculo de impuestos alemán y una semana de 40\u00a0horas",
     demoFourDays: "Semana de cuatro días en Berlín",
     demoFourDaysText: "Un empleo con cuatro días de 10\u00a0horas y el cálculo de impuestos alemán",
     demoSwitzerland: "Suiza",
@@ -38,6 +45,9 @@ export const es: LocaleData = {
     importNewer:
       "El archivo procede de una versión más reciente de WorkTime. Actualiza la aplicación.",
     storageCorrupt: "No se pudieron leer los datos guardados y se han restablecido.",
+    saveFailed:
+      "Tus cambios no se pueden guardar en este navegador. Exporta tus datos para conservarlos.",
+    notifications: "Notificaciones",
 
     // sections
     settings: "General",
@@ -65,7 +75,7 @@ export const es: LocaleData = {
     hoursPerWeek: "Horas a la semana",
     vacationDays: "Días de vacaciones",
     publicHolidays: "Festivos",
-    weekendDays: "Días de fin de semana",
+    weekendDays: "Días libres semanales",
     workDaysPerYear: "Días laborables al año",
     workHoursPerYear: "Horas de trabajo al año",
     onWorkdays: "en días laborables",
@@ -136,15 +146,67 @@ export const es: LocaleData = {
     unitDays: "días",
     editHintShort:
       "Arrastra las casillas · doble clic para escribir · mantén Mayús para un ajuste fino",
+    editHintTouch: "Arrastra las casillas hacia los lados · toca para escribir",
+    undo: "Deshacer",
+    redo: "Rehacer",
+    duplicate: "Duplicar",
+    appearance: "Apariencia",
+    themeSystem: "Automática",
+    themeLight: "Clara",
+    themeDark: "Oscura",
+    guide: "Inicio guiado",
+    guideTitle: "Te damos la bienvenida a WorkTime",
+    guideIntro:
+      "Descubre cuánto tiempo trabajas para los impuestos, el alquiler y el ahorro, y cuánto te queda. Bastan tres pasos breves.",
+    guideStartWith: "¿Con qué quieres empezar?",
+    guideKeep: "Mis cifras actuales",
+    guideKeepText: "No se sustituye nada",
+    guideWork: "Tu trabajo",
+    guideWorkText: "¿Cuánto trabajas?",
+    guidePay: "Tu sueldo",
+    guidePayText: "¿Cuánto ganas? Bruto significa antes de impuestos.",
+    guideTaxAuto:
+      "El cálculo de impuestos alemán determina por ti los impuestos y las cotizaciones sociales: {amount}/año.",
+    guideSpending: "Tus gastos",
+    guideSpendingText: "De momento bastan los más importantes. Puedes añadir el resto más tarde.",
+    guideResultText:
+      "Aquí van a parar tus ingresos. Las demás cifras están en la página siguiente, y cada cambio se ve al instante en el gráfico.",
+    guideStep: "Paso {step} de {count}",
+    guideSkip: "Primero echar un vistazo",
+    guideNext: "Siguiente",
+    guideFinish: "Mostrar todas las cifras",
+    compare: "Comparar",
+    compareTitle: "Comparación",
+    compareBefore: "Antes",
+    compareNow: "Ahora",
+    compareDifference: "Diferencia",
+    compareHint: "Cambia lo que quieras: «Ahora» se actualiza, «Antes» se queda como estaba.",
+    compareSwap: "Intercambiar",
+    compareReset: "Comparar desde aquí",
+    compareEnd: "Terminar la comparación",
+    compareEndTitle: "¿Qué cifras quieres conservar?",
+    compareEndText:
+      "La comparación termina y sigues con el lado que elijas. Puedes deshacerlo hasta que cierres o recargues la página.",
+    compareKeepBefore: "Conservar «Antes»",
+    compareKeepNow: "Conservar «Ahora»",
+    compareNetPerHour: "Neto por hora",
+    menu: "Menú",
+    moreFigures: "Más valores",
+    fewerFigures: "Menos valores",
+    backToInputs: "Volver",
+    close: "Cerrar",
     cancel: "Cancelar",
-    share: "Proporción",
     localOnly: "Todos los datos se quedan en este navegador.",
     noWorkTime: "sin tiempo de trabajo",
     holidayLegend: "Tachado: cae en un día libre",
     sortCustom: "Orden personalizado",
+    sortOrder: "Orden",
     sortShareDesc: "Mayores primero",
     sortShareAsc: "Menores primero",
     dragToReorder: "Arrastra para reordenar",
+    dragInstructions:
+      "Pulsa Espacio para coger el elemento, muévelo con las flechas y pulsa Espacio otra vez para soltarlo. Escape cancela.",
+    dragPosition: "{name}: posición {position} de {count}",
     expand: "Desplegar",
     collapse: "Contraer",
     currencyPick: "Elegir moneda",
@@ -236,6 +298,7 @@ export const es: LocaleData = {
     rowGross: "Salario bruto",
     rowWorkExpenses: "Gastos profesionales (Werbungskosten), al menos la cuantía fija",
     rowAgeRelief: "Desgravación por edad (Altersentlastungsbetrag)",
+    rowActivePension: "Sueldo exento tras la edad de jubilación (Aktivrente)",
     rowSingleParent:
       "Desgravación por familia monoparental (Entlastungsbetrag für Alleinerziehende)",
     rowTotalIncome: "Renta total (Gesamtbetrag der Einkünfte)",
@@ -278,6 +341,34 @@ export const es: LocaleData = {
     type: "Tipo",
     earningType: "Tipo de ingreso",
     typeJob: "Empleo",
+    typePartnerJob: "Empleo de tu pareja",
+    household: "Hogar",
+    householdIncome: "Ingresos del hogar",
+    householdJoint: "tributación conjunta",
+    householdSeparate: "tributación por separado",
+    householdNote:
+      "Se suman tus ingresos y los de tu pareja, y todos los gastos son compartidos. Los tiempos se refieren a tu propio tiempo de trabajo.",
+    householdJointNote:
+      "Tributáis conjuntamente con división de rentas (Ehegattensplitting). Cada persona asume la parte del impuesto que corresponde a su propia renta imponible, además de sus propias cotizaciones sociales.",
+    householdSeparateNote: "Sin matrimonio ni unión registrada, cada persona tributa por separado.",
+    householdAssessJointly: "Matrimonio: tributar conjuntamente",
+    householdSingleParent:
+      "Por lo general, la desgravación para familias monoparentales no se aplica si vives con tu pareja.",
+    ownIncome: "Solo tus propios ingresos",
+    ownIncomeNote:
+      "La tributación conjunta está activada, pero los ingresos de tu pareja no forman parte de las cifras. Solo influyen en tu tipo impositivo. Añade su empleo para ver los ingresos del hogar.",
+    addPartnerJob: "Añadir el empleo de tu pareja",
+    personBoth: "Se aplica a ambos",
+    personYou: "Tú",
+    personPartner: "Tu pareja",
+    partnerOtherIncome: "Otras rentas imponibles de tu pareja",
+    partnerOtherIncomeHint:
+      "Además de su empleo. Influye en el tipo impositivo, pero no forma parte de los ingresos del hogar.",
+    partnerDeductionsNote:
+      "El trayecto se calcula con tus días de trabajo. Los gastos deducibles están en tus propios ajustes fiscales; con la tributación conjunta reducen el impuesto de ambos.",
+    jointShareNote:
+      "Es el {percent} de la renta imponible conjunta; el impuesto conjunto se reparte en la misma proporción.",
+    withoutPartner: "sin tu pareja",
     typeMinijob: "Minijob (Alemania)",
     typeSelfEmployed: "Trabajo autónomo",
     typeCapital: "Rendimientos del capital",
@@ -309,6 +400,10 @@ export const es: LocaleData = {
     minijobLimit: "Límite mensual en {year} (Minijob-Grenze)",
     minijobOverLimit:
       "Tus minijobs superan el límite de {amount} al mes. Elige «Empleo» en su lugar.",
+    midijobNote:
+      "Cotizaciones reducidas (Übergangsbereich): con un sueldo de entre {limit} y {max} al mes, solo cotizas a la Seguridad Social por {base} al año. No se aplica a los aprendices.",
+    belowMinijobLimit:
+      "Los empleos de hasta {amount} al mes suelen ser minijobs, por lo que aquí no se calculan cotizaciones sociales. Elige el tipo «Minijob» para obtener las cifras exactas.",
     equityFund: "Fondos y ETF de renta variable",
     equityFundHint: "El 30\u202f% de los rendimientos está exento",
     rowCapital: "Rendimientos del capital",
@@ -321,6 +416,15 @@ export const es: LocaleData = {
     rowOwnShare: "Impuestos y Seguridad Social de «{name}»",
     taxShareNote:
       "Todos los ingresos tributan juntos, salvo los minijobs exentos y los ingresos libres de impuestos. El primer empleo tributa como si fuera tu único ingreso; a cada ingreso adicional se le asignan los impuestos que añade.",
+    taxPassedOn:
+      "Las deducciones de estos ingresos, como el trayecto al trabajo, ahorran más impuestos de los que cuestan los ingresos. Los impuestos nunca se muestran por debajo de cero: los {amount} restantes reducen los de tus otros ingresos.",
+    taxReceived: "Ya incluye {amount} de ahorro gracias a las deducciones de tus otros ingresos.",
+    taxLoweredHint: "{hint} · reducido por deducciones",
+    taxPassedThrough:
+      "Las deducciones de tus otros ingresos ya cubren todos los impuestos de estos. Los {amount} restantes reducen los del ingreso anterior.",
+    smallJobsAddUp:
+      "Tus empleos y minijobs suman más de {amount} al mes. Por eso todos cotizan como un solo empleo normal.",
+    taxZeroHint: "{hint} · no menos de 0",
     taxCapital: "Impuestos sobre los rendimientos del capital",
     rowFlatTax: "Impuesto a tipo fijo (Abgeltungsteuer)",
     rowEffectiveRate: "Tipo efectivo",
@@ -344,6 +448,8 @@ export const es: LocaleData = {
     exportChart: "Exportar gráfico",
     exportPng: "Descargar PNG",
     exportSvg: "Descargar SVG",
+    shareImage: "Compartir imagen",
+    shareImageReady: "La imagen está lista.",
     exportFailed: "No se pudo exportar el gráfico.",
     exportSubtitle: "{year} · {timeframe} · {basis}",
     exportFooter: "Creado con WorkTime · solo estimaciones, sin validez legal",
@@ -354,6 +460,7 @@ export const es: LocaleData = {
     shareDescription:
       "El enlace contiene todo lo que has introducido, incluidos tus datos fiscales personales. Cualquiera que tenga el enlace puede verlo. Los datos van detrás del # del enlace; los navegadores no envían esa parte al servidor.",
     shareCopy: "Copiar enlace",
+    shareVia: "Compartir con…",
     shareCopied: "Enlace copiado",
     shareCopyFailed: "No se pudo copiar. Selecciona el enlace y cópialo manualmente.",
     shareFailed: "No se pudo crear el enlace.",
@@ -446,7 +553,7 @@ export const es: LocaleData = {
   },
   samples: {
     rent: "Alquiler",
-    groceries: "Compra",
+    groceries: "Supermercado",
     insurance: "Seguros",
     subscriptions: "Suscripciones",
     phone: "Móvil",

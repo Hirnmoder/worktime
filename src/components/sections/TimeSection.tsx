@@ -75,7 +75,7 @@ export function TimeSection() {
 
   const holidayList =
     time.holidays.length > 0 ? (
-      <ul className="flex min-w-56 flex-col gap-0.5">
+      <ul className="flex flex-col gap-0.5">
         {time.holidays.map((h) => (
           <li
             key={h.date.toISOString()}
@@ -89,7 +89,9 @@ export function TimeSection() {
             <span className="tabular-nums opacity-70">{formatWeekday(h.date, locale)}</span>
           </li>
         ))}
-        <li className="mt-1 border-t border-background/20 pt-1 opacity-70">{t("holidayLegend")}</li>
+        {time.holidays.some((h) => !h.onWorkday) && (
+          <li className="mt-1 border-t pt-1 opacity-70">{t("holidayLegend")}</li>
+        )}
       </ul>
     ) : (
       t("noHolidays")
@@ -128,7 +130,7 @@ export function TimeSection() {
                 });
             }}
           >
-            <SelectTrigger className="min-w-0 text-foreground sm:min-w-56">
+            <SelectTrigger aria-label={t("region")} className="min-w-0 text-foreground sm:min-w-56">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -152,7 +154,7 @@ export function TimeSection() {
       }
     >
       <RegionMismatchAlert fix="region" />
-      <SliderGrid>
+      <SliderGrid more>
         <SliderBox
           label={t("hoursPerDay")}
           value={time.hoursPerDay}
@@ -183,6 +185,7 @@ export function TimeSection() {
         />
         <SliderBox
           label={t("hoursPerWeek")}
+          secondary
           value={time.hoursPerWeek}
           max={60}
           hardMax={168}
@@ -239,6 +242,7 @@ export function TimeSection() {
         )}
         <SliderBox
           label={t("weekendDays")}
+          secondary={time.weekendDays.linked}
           max={160}
           hardMax={time.daysInYear}
           step={1}
@@ -257,6 +261,7 @@ export function TimeSection() {
         />
         <SliderBox
           label={t("workHoursPerYear")}
+          secondary
           value={time.workHoursPerYear}
           max={2500}
           hardMax={8784}

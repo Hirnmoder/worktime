@@ -12,7 +12,7 @@ z.config({ jitless: true });
  * Version of the persisted/exported/shared data shape. Bump it on every change
  * and register a migration in MIGRATIONS, so nobody loses their data.
  */
-export const DATA_VERSION = 6;
+export const DATA_VERSION = 7;
 
 /**
  * Migrations by the version they upgrade *from* (data of version v → v + 1).
@@ -24,6 +24,7 @@ const MIGRATIONS: Record<number, (data: unknown) => unknown> = {
   3: shareTaxAuto,
   4: separateHasChildren,
   5: addCalculated,
+  6: addPartner,
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -86,6 +87,21 @@ function addCalculated(data: unknown): unknown {
   return { ...data, earnings };
 }
 
+/** Version 7: the partner has personal data, too; so far that of the user is the best guess. */
+function addPartner(data: unknown): unknown {
+  if (!isRecord(data) || !isRecord(data.germanTax)) return data;
+  const { germanTax } = data;
+  const partner = {
+    birthYear: germanTax.birthYear,
+    churchTax: germanTax.churchTax,
+    health: "public",
+    healthExtraRate: null,
+    privatePremium: 0,
+    disability: 0,
+  };
+  return { ...data, germanTax: { partner, ...germanTax } };
+}
+
 /** Upgrades data of an older version step by step to DATA_VERSION. */
 export function migrateAppState(data: unknown, fromVersion: number): unknown {
   let current = data;
@@ -130,6 +146,8 @@ export const COLLAPSIBLE_SECTIONS = ["settings", "time", "expenses"] as const;
 /**
  * Kinds of earnings, each with its own taxation:
  * - job: wage with social security and income tax
+ * - partnerJob: the same for the partner, with contributions and personal data of their own;
+ *   it turns all figures into those of the household. All other types are the user's.
  * - minijob: German marginal employment (flat-taxed by the employer); next to a job,
  *   only the first one is
  * - selfEmployed, other (e.g. rent): income tax only
@@ -139,6 +157,7 @@ export const COLLAPSIBLE_SECTIONS = ["settings", "time", "expenses"] as const;
  */
 export const EARNING_TYPES = [
   "job",
+  "partnerJob",
   "minijob",
   "selfEmployed",
   "capital",
@@ -194,7 +213,11 @@ const oneOffItemSchema = z.object({
   spread: z.boolean(),
   years: z.number().min(1),
   /** Purchase date (YYYY-MM-DD); null = undated, counts in every selected year. */
-  purchased: z.iso.date().nullable(),
+  purchased: z.iso
+    .date()
+    .nullable()
+    // A mistyped date must never make everything else unreadable.
+    .catch(null),
 });
 
 /** A tax-deductible expense: counts as spending and, with the German calculation, lowers taxes. */
@@ -202,20 +225,9 @@ const deductibleItemSchema = recurringItemSchema.extend({
   category: z.enum(DEDUCTION_CATEGORIES),
 });
 
-/** Inputs for the German annual income tax assessment and employee social security. */
-const germanTaxSchema = z.object({
-  /** Federal state: church tax rate, Saxony care insurance rule, 2024 east pension ceiling. */
-  state: z.enum(GERMAN_STATES),
-  filing: z.enum(FILING_STATUSES),
-  /** Wage tax class; only affects monthly withholding, not the annual assessment. */
-  taxClass: z.number().int().min(1).max(5),
-  /** Partner's taxable income (zvE) for joint assessment; married only. */
-  partnerIncome: amount,
+/** What the German calculation needs to know about each person. */
+const taxPersonSchema = z.object({
   birthYear: z.number().int().min(1900).max(2200),
-  /** Parent of a child of any age: no childless surcharge on care insurance. */
-  hasChildren: z.boolean(),
-  /** Children under 25 (Kinderfreibetrag, care insurance discounts); needs `hasChildren`. */
-  children: z.number().int().min(0).max(20),
   churchTax: z.boolean(),
   health: z.enum(HEALTH_INSURANCES),
   /** Zusatzbeitrag of the health fund in %; null = average for the year. */
@@ -224,6 +236,26 @@ const germanTaxSchema = z.object({
   privatePremium: amount,
   /** Degree of disability (GdB); 0 = none. */
   disability: z.number().int().min(0).max(100),
+});
+
+/** Inputs for the German annual income tax assessment and employee social security. */
+const germanTaxSchema = taxPersonSchema.extend({
+  /** Federal state: church tax rate, Saxony care insurance rule, 2024 east pension ceiling. */
+  state: z.enum(GERMAN_STATES),
+  filing: z.enum(FILING_STATUSES),
+  /** Wage tax class; only affects monthly withholding, not the annual assessment. */
+  taxClass: z.number().int().min(1).max(5),
+  /**
+   * Partner's taxable income (zvE) for joint assessment, apart from their jobs among the
+   * earnings; married only. It only affects the tax rate and is not part of the household.
+   */
+  partnerIncome: amount,
+  /** The partner, for their jobs; state and children are those of the user. */
+  partner: taxPersonSchema,
+  /** Parent of a child of any age: no childless surcharge on care insurance. */
+  hasChildren: z.boolean(),
+  /** Children under 25 (Kinderfreibetrag, care insurance discounts); needs `hasChildren`. */
+  children: z.number().int().min(0).max(20),
 });
 
 /** One source of income with its own pay figures and taxation. */
@@ -255,19 +287,23 @@ const earningSchema = z.object({
 });
 
 export function defaultGermanTax(year: number, state: GermanState = "NW"): GermanTaxSettings {
-  return {
-    state,
-    filing: "single",
-    taxClass: 1,
-    partnerIncome: 0,
+  const person: TaxPerson = {
     birthYear: year - 35,
-    hasChildren: false,
-    children: 0,
     churchTax: false,
     health: "public",
     healthExtraRate: null,
     privatePremium: 0,
     disability: 0,
+  };
+  return {
+    ...person,
+    state,
+    filing: "single",
+    taxClass: 1,
+    partnerIncome: 0,
+    partner: person,
+    hasChildren: false,
+    children: 0,
   };
 }
 
@@ -325,6 +361,7 @@ export type Earning = z.infer<typeof earningSchema>;
 export type RecurringItem = z.infer<typeof recurringItemSchema>;
 export type OneOffItem = z.infer<typeof oneOffItemSchema>;
 export type GermanTaxSettings = z.infer<typeof germanTaxSchema>;
+export type TaxPerson = z.infer<typeof taxPersonSchema>;
 export type DeductibleItem = z.infer<typeof deductibleItemSchema>;
 export type OverrideKey = keyof AppState["time"]["overrides"];
 
@@ -335,6 +372,7 @@ export function newId(): string {
 /** Typical manual tax rates in % to start with. */
 const DEFAULT_TAX_RATE: Record<EarningType, number> = {
   job: 38,
+  partnerJob: 38,
   minijob: 0,
   selfEmployed: 30,
   capital: 26.375, // 25 % flat tax plus 5.5 % solidarity surcharge on it

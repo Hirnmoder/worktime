@@ -69,8 +69,8 @@ export function SettingsSection() {
         ),
       }}
     >
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        <div className="flex h-28 flex-col items-center justify-between rounded-2xl border bg-card px-3 pt-3 pb-4">
+      <div className="grid gap-2 sm:grid-cols-2 sm:gap-3 md:grid-cols-3">
+        <div className="flex h-28 flex-col items-center justify-between rounded-2xl border bg-card px-3 pt-3 pb-4 max-sm:h-15 max-sm:flex-row max-sm:py-2">
           <Label
             htmlFor="currency"
             className="text-xs tracking-wide text-muted-foreground uppercase"
@@ -105,7 +105,7 @@ export function SettingsSection() {
           }
         />
 
-        <div className="col-span-2 flex h-28 flex-col items-center justify-between rounded-2xl border bg-card px-3 pt-3 pb-4 md:col-span-1">
+        <div className="flex h-28 flex-col items-center justify-between rounded-2xl border bg-card px-3 pt-3 pb-4 max-sm:h-15 max-sm:flex-row max-sm:py-2 sm:max-md:col-span-2">
           <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             {t("language")}
           </span>

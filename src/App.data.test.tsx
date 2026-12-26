@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -98,7 +98,8 @@ describe("user data", () => {
       const user = userEvent.setup();
       await user.click(screen.getByRole("button", { name: "Presets" }));
       const dialog = await screen.findByRole("dialog");
-      await user.click(within(dialog).getByRole("button", { name: "Replace data" }));
+      await user.click(within(dialog).getByRole("button", { name: "Use preset" }));
+      await user.click(await screen.findByRole("button", { name: "Replace data" }));
       expect(now("Base salary (gross)")).toBe(60_000);
       await autosave();
       expect(stored().earnings[0].yearlyGross).toBe(77_000);
@@ -126,60 +127,107 @@ describe("user data", () => {
     });
   });
 
-  describe("the hint about example data", () => {
+  describe("the guided start", () => {
     const open = () => {
       const { state, corrupt, sample } = loadInitialState();
       return render(<App initial={state} corrupt={corrupt} sample={sample} />);
     };
-    const hint = () => screen.queryByText(/These are example figures/);
+    const guide = () => screen.queryByRole("dialog", { name: "Welcome to WorkTime" });
+    const press = (name: string) =>
+      userEvent.setup().click(within(screen.getByRole("dialog")).getByRole("button", { name }));
 
-    it("shows on the first visit and after a reload, until it is dismissed", async () => {
+    it("opens on the first visit and after a reload, until it is skipped", async () => {
       const first = open();
-      expect(hint()).toBeInTheDocument();
+      expect(guide()).toBeInTheDocument();
       await autosave();
       first.unmount();
 
       const second = open();
-      await userEvent.setup().click(screen.getByRole("button", { name: "Got it" }));
-      expect(hint()).not.toBeInTheDocument();
+      await press("Look around first");
+      await waitFor(() => expect(guide()).toBeNull());
       second.unmount();
 
       open();
-      expect(hint()).not.toBeInTheDocument();
+      expect(guide()).toBeNull();
     });
 
-    it("leads to the presets and disappears with the choice", async () => {
+    it("leads from a preset over the main figures to the result", async () => {
       open();
       const user = userEvent.setup();
-      await user.click(screen.getByRole("button", { name: "Choose a preset" }));
-      const dialog = within(await screen.findByRole("dialog"));
-      await user.click(dialog.getByRole("radio", { name: "Start blank" }));
-      await user.click(dialog.getByRole("button", { name: "Replace data" }));
-      expect(hint()).not.toBeInTheDocument();
-      expect(now("Per year")).toBe(0);
+      const dialog = () => within(screen.getByRole("dialog"));
+      expect(dialog().getAllByRole("radio")).toHaveLength(6); // no own figures yet
+      await user.click(dialog().getByRole("radio", { name: "Start blank" }));
+      await press("Next");
+
+      expect(dialog().getByText("Step 1 of 3")).toBeInTheDocument();
+      fireEvent.keyDown(dialog().getByRole("slider", { name: "Vacation days" }), { key: "Home" });
+      await press("Next");
+      fireEvent.keyDown(dialog().getByRole("slider", { name: "Gross per year" }), { key: "End" });
+      await press("Next");
+      const rent = dialog().getByRole("textbox", { name: "Amount: Rent" });
+      await user.click(rent);
+      await user.type(rent, "1000{Enter}");
+
+      // Going back and forth keeps what was entered, and now it is the visitor's own data.
+      for (let i = 0; i < 3; i++) await press("Back");
+      expect(dialog().getByRole("radio", { name: "My current figures" })).toBeInTheDocument();
+      expect(dialog().getByRole("radio", { name: "Start blank" })).toBeChecked();
+      for (let i = 0; i < 3; i++) await press("Next");
+      expect(dialog().getByRole("textbox", { name: "Amount: Rent" })).toHaveValue("1,000");
+      await press("Next");
+      expect(dialog().getByText("Recurring")).toBeInTheDocument();
+      await press("Show all figures");
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(now("Vacation days")).toBe(0);
+      expect(now("Base salary (gross)")).toBeGreaterThan(100_000);
+      expect(localStorage.getItem("worktime:sample")).toBeNull();
     });
 
-    it("does not show to users who already have data", () => {
+    it("remembers the chosen preset over a reload", async () => {
+      const first = open();
+      await userEvent.setup().click(screen.getByRole("radio", { name: "Austria" }));
+      await press("Next");
+      await autosave();
+      first.unmount();
+      open();
+      expect(screen.getByRole("radio", { name: "Austria" })).toBeChecked();
+      await press("Next");
+      await autosave();
+      expect(stored().time.region).toBe("AT");
+    });
+
+    it("asks before a preset replaces one's own figures", async () => {
       store(initial(77_000));
       open();
-      expect(hint()).not.toBeInTheDocument();
+      expect(guide()).toBeNull();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Menu" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Guided start" }));
+      expect(screen.getByRole("radio", { name: "My current figures" })).toBeChecked();
+      await user.click(screen.getByRole("radio", { name: "Austria" }));
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      await user.click(await screen.findByRole("button", { name: "Cancel" }));
+      await autosave();
+      expect(stored().earnings[0].yearlyGross).toBe(77_000);
     });
 
     it("waits while shared data is shown, and returns when that is discarded", async () => {
       window.location.hash = `s=${await encodeSharedState(initial(96_000))}`;
       open();
-      await screen.findByText(/viewing shared data/);
-      expect(hint()).not.toBeInTheDocument();
-      await userEvent.setup().click(screen.getByRole("button", { name: "Discard" }));
-      expect(hint()).toBeInTheDocument();
+      const discard = await screen.findByRole("button", { name: "Discard", hidden: true });
+      await waitFor(() => expect(guide()).toBeNull());
+      await userEvent.setup().click(discard);
+      expect(await screen.findByRole("dialog")).toBeInTheDocument();
     });
 
     it("is gone once shared data is kept", async () => {
       window.location.hash = `s=${await encodeSharedState(initial(96_000))}`;
       open();
-      await screen.findByText(/viewing shared data/);
-      await userEvent.setup().click(screen.getByRole("button", { name: "Keep as my data" }));
-      expect(hint()).not.toBeInTheDocument();
+      const keep = await screen.findByRole("button", { name: "Keep as my data", hidden: true });
+      await waitFor(() => expect(guide()).toBeNull());
+      await userEvent.setup().click(keep);
+      expect(guide()).toBeNull();
       expect(localStorage.getItem("worktime:sample")).toBeNull();
     });
   });
@@ -194,7 +242,8 @@ describe("user data", () => {
       Object.defineProperty(this, "files", { value: [new File(["{nope"], "x.json")] });
       this.dispatchEvent(new Event("change"));
     });
-    fireEvent.click(screen.getByRole("button", { name: "Importieren" }));
+    fireEvent.click(screen.getByRole("button", { name: "Menü" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Importieren" }));
     expect(await screen.findByText("Die Datei enthält kein gültiges JSON.")).toBeInTheDocument();
     click.mockRestore();
   });

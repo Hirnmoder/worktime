@@ -18,6 +18,12 @@ describe("share links", () => {
     await expect(decodeShare("")).rejects.toBeInstanceOf(ShareError);
   });
 
+  it("does not unpack endlessly", async () => {
+    const bomb = await encodeShare("0".repeat(6_000_000), 1);
+    expect(bomb.length).toBeLessThan(10_000);
+    await expect(decodeShare(bomb)).rejects.toBeInstanceOf(ShareError);
+  });
+
   it("puts the token in the fragment and reads it back", () => {
     const url = shareUrl("abc", { href: "https://example.org/app/?x=1#old" });
     expect(url).toBe("https://example.org/app/?x=1#s=abc");

@@ -15,6 +15,9 @@ export class ShareError extends Error {
   override name = "ShareError";
 }
 
+/** Far more than any real data; a small link could otherwise unpack to gigabytes. */
+const MAX_BYTES = 5_000_000;
+
 async function pipe(bytes: Uint8Array<ArrayBuffer>, stream: GenericTransformStream) {
   const input = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -22,7 +25,16 @@ async function pipe(bytes: Uint8Array<ArrayBuffer>, stream: GenericTransformStre
       controller.close();
     },
   });
-  const output = input.pipeThrough(stream);
+  let size = 0;
+  const output = input.pipeThrough(stream).pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        size += chunk.byteLength;
+        if (size > MAX_BYTES) controller.error(new Error("Too much data"));
+        else controller.enqueue(chunk);
+      },
+    }),
+  );
   return new Uint8Array(await new Response(output).arrayBuffer());
 }
 

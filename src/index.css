@@ -5,8 +5,8 @@
 @import "@fontsource-variable/geist-mono";
 
 /*
- * WorkTime theme: dark-only, cool neutral greys, vivid primary-colour accents.
- * <html class="dark"> is set permanently in index.html so shadcn's dark: variants apply.
+ * WorkTime theme: cool neutral greys, vivid primary-colour accents, dark or light.
+ * src/lib/theme.ts puts the class "dark" or "light" on <html> (saved choice or system).
  * Colours are OKLCH: oklch(lightness chroma hue).
  */
 
@@ -28,6 +28,7 @@
   --color-prime-violet: var(--prime-violet);
   --color-prime-plum: var(--prime-plum);
   --color-prime-ember: var(--prime-ember);
+  --color-warning: var(--warning);
 
   --color-chart-6: var(--chart-6);
   --color-chart-5: var(--chart-5);
@@ -73,6 +74,69 @@
 }
 
 :root {
+  color-scheme: light;
+
+  /*
+   * The same hues as in the dark theme, darker: every chart colour has a contrast of at
+   * least 3:1 with white, the ones used for text 4.5:1.
+   */
+  --prime-blue: oklch(0.53 0.19 260); /* #1f64d8 */
+  --prime-red: oklch(0.56 0.195 25); /* #cf2f32 */
+  --prime-yellow: oklch(0.66 0.136 84); /* #b98a00 */
+  --prime-green: oklch(0.55 0.13 153); /* #16864a */
+  --prime-cyan: oklch(0.555 0.108 229); /* #0b7fa6 */
+  --prime-magenta: oklch(0.535 0.205 335); /* #b0299b */
+  --prime-orange: oklch(0.675 0.17 52); /* #e8730c */
+  --prime-violet: oklch(0.545 0.21 294); /* #7c49dc */
+  --prime-plum: oklch(0.45 0.178 305); /* #6d2fa3 */
+  --prime-ember: oklch(0.55 0.172 38); /* #c2410c */
+  --accent-neutral: oklch(0.5 0.026 263); /* #5b6372 */
+  /* Notes that need attention. */
+  --warning: oklch(0.5 0.108 73); /* #8a5a00 */
+  /* Lightest shade of a chart colour, so that it stays visible on white. */
+  --shade-max: 0.84;
+
+  /* Surfaces: white cards on a faintly cool (blue) grey. */
+  --background: oklch(0.975 0.005 265);
+  --foreground: oklch(0.22 0.02 265);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --muted: oklch(0.945 0.007 265);
+  --muted-foreground: oklch(0.47 0.026 263);
+  --secondary: oklch(0.935 0.009 265);
+  --secondary-foreground: var(--foreground);
+  --accent: oklch(0.93 0.012 265);
+  --accent-foreground: var(--foreground);
+  --border: oklch(0.2 0.03 265 / 14%);
+  --input: oklch(0.2 0.03 265 / 26%);
+
+  --primary: var(--prime-blue);
+  --primary-foreground: oklch(0.99 0 0);
+  --destructive: var(--prime-red);
+  --ring: var(--prime-blue);
+
+  --chart-1: var(--prime-blue);
+  --chart-2: var(--prime-red);
+  --chart-3: var(--prime-yellow);
+  --chart-4: var(--prime-green);
+  --chart-5: var(--prime-magenta);
+  --chart-6: var(--prime-cyan);
+
+  --radius: 0.75rem;
+
+  --sidebar: var(--background);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--prime-blue);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+.dark {
   color-scheme: dark;
 
   /*
@@ -94,6 +158,10 @@
   --prime-ember: oklch(0.64 0.19 42); /* #e65909 */
   /* Cool off-white for neutral areas (global settings). */
   --accent-neutral: oklch(0.86 0.015 260); /* #cbd1db */
+  /* A little deeper than the prime blue, for white text on it. */
+  --primary: oklch(0.56 0.19 260);
+  --warning: var(--prime-yellow);
+  --shade-max: 0.95;
 
   /* Surfaces: near-black with a faint cool (blue) tint; never warm/brown. */
   --background: oklch(0.13 0.008 265);
@@ -110,40 +178,37 @@
   --accent-foreground: var(--foreground);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 14%);
-
-  --primary: var(--prime-blue);
-  --primary-foreground: oklch(0.99 0 0);
-  --destructive: var(--prime-red);
-  --ring: var(--prime-blue);
-
-  --chart-1: var(--prime-blue);
-  --chart-2: var(--prime-red);
-  --chart-3: var(--prime-yellow);
-  --chart-4: var(--prime-green);
-  --chart-5: var(--prime-magenta);
-  --chart-6: var(--prime-cyan);
-
-  --radius: 0.75rem;
-
-  --sidebar: oklch(0.16 0.01 265);
-  --sidebar-foreground: var(--foreground);
-  --sidebar-primary: var(--prime-blue);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--accent);
-  --sidebar-accent-foreground: var(--foreground);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   html {
     @apply font-sans antialiased;
   }
   body {
     @apply min-h-svh bg-background text-foreground;
+    /* Landscape phones: keep clear of the notch (viewport-fit=cover). */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+}
+
+/*
+ * Enlarges the area that reacts to a finger to at least 44 px, without changing the look.
+ * The element needs a position (e.g. `relative`).
+ */
+@utility touch-target {
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      transform: translate(-50%, -50%);
+    }
   }
 }
 
@@ -182,9 +247,9 @@
     grid-column: 1 / -1;
   }
   .item-table tbody td[data-cell="name"] {
-    padding-right: 2.25rem;
+    padding-right: 4.75rem;
   }
-  .item-table tbody td[data-cell="remove"] {
+  .item-table tbody td[data-cell="actions"] {
     position: absolute;
     top: 0.75rem;
     right: 0.25rem;

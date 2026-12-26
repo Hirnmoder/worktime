@@ -24,10 +24,13 @@ describe("parseNumber", () => {
     ["1,234", ".", 1234], // English grouping
     ["1 234,50 €", ",", 1234.5],
     ["60.000", ",", 60000],
+    ["0.125", ",", 0.125], // no group starts with a zero
+    ["0,500", ".", 0.5],
     ["-3", ".", -3],
     ["\u22123", ".", -3], // as displayed
     ["31\u202f000,5", ",", 31000.5],
     ["abc", ".", undefined],
+    ["1e9", ".", undefined],
   ])("parses %j (decimal %j) as %j", (text, decimal, expected) => {
     expect(parseNumber(text, decimal)).toBe(expected);
   });

@@ -4,7 +4,7 @@
  * locale files), marked as machine-translated.
  */
 export const LEGAL = {
-  legalTitle: "Legal notices",
+  legalTitle: "Licenses & privacy",
   legalDescription: "License, privacy and the open-source software WorkTime is built with.",
   legalTabLicense: "License",
   legalTabPrivacy: "Privacy",

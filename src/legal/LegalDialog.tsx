@@ -111,9 +111,7 @@ function Privacy() {
   const english = LOCALES.en.messages;
   return (
     <div className="flex flex-col gap-3 text-sm" lang={language}>
-      {language !== "en" && (
-        <p className="text-xs text-prime-yellow">{t("privacyMachineTranslated")}</p>
-      )}
+      {language !== "en" && <p className="text-xs text-warning">{t("privacyMachineTranslated")}</p>}
       {PRIVACY_KEYS.map((key) => (
         <p key={key}>{t(key)}</p>
       ))}

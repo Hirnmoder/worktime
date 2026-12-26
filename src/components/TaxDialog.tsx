@@ -23,17 +23,23 @@ import {
   childBenefit,
   earningGross,
   germanAssessment,
-  germanTaxesOf,
+  germanShares,
+  hasBonus,
   hasChildBenefit,
+  isHousehold,
   isChargedMinijob,
+  personOf,
+  smallJobsAddUp,
   minijobMonthlyPay,
   setTaxAuto,
 } from "@/domain/compute";
 import {
+  MIDIJOB_LIMIT,
   TAX_COMPONENTS,
   churchTaxRate,
   commuteAllowance,
   minijobContributions,
+  taxYearFor,
 } from "@/domain/germanTax";
 import {
   DISABILITY_DEGREES,
@@ -47,6 +53,7 @@ import {
   type FilingStatus,
   type GermanTaxSettings,
   type HealthInsurance,
+  type TaxPerson,
 } from "@/domain/model";
 import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/messages";
@@ -55,6 +62,7 @@ import { NBSP } from "@/lib/typography";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/state/store";
 import { DeductibleTable, DeductibleTaxNote, addDeductible } from "./DeductibleTable";
+import { HouseholdNote } from "./Household";
 import { InfoPopover } from "./InfoPopover";
 import { NumberField } from "./NumberField";
 import { RegionMismatchAlert } from "./RegionMismatchAlert";
@@ -156,10 +164,12 @@ function Row({
         strong && "mt-1 border-t pt-1.5 font-semibold",
       )}
     >
-      <span className={cn("min-w-0 wrap-anywhere", !strong && "text-muted-foreground")}>
-        {sign && <span className="inline-block w-4 font-mono">{sign}</span>}
-        {label}
-        {info && <InfoPopover label={`${t("showDetails")}: ${label}`}>{info}</InfoPopover>}
+      <span className={cn("flex min-w-0 items-baseline", !strong && "text-muted-foreground")}>
+        {sign && <span className="w-4 shrink-0 font-mono">{sign}</span>}
+        <span className="min-w-0 wrap-anywhere">
+          {label}
+          {info && <InfoPopover label={`${t("showDetails")}: ${label}`}>{info}</InfoPopover>}
+        </span>
       </span>
       <span className="font-mono whitespace-nowrap tabular-nums">{value}</span>
     </div>
@@ -212,22 +222,31 @@ export function TaxDialog({
   const { t, locale, regionName } = useI18n();
   const { year, currency } = state.settings;
   const g = state.germanTax ?? initialGermanTax(state);
-  // Taxes depend on the whole income, so all sources are assessed together.
-  const result = germanAssessment(state, time);
+  const person = personOf(earning);
+  const isPartner = person === "partner";
+  const household = isHousehold(state);
+  /** The personal data of the one who earns this. */
+  const p = isPartner ? g.partner : g;
+  // Taxes depend on the whole income of a person, so all their sources are assessed together.
+  const result = germanAssessment(state, time, person);
   const { parts } = result;
-  const ownTaxes = germanTaxesOf(state, time, earning);
-  const joint = assessedCount(state) > 1;
+  const own = germanShares(state, time, person).get(earning.id);
+  const joint = assessedCount(state, person) > 1;
   const gross = result.wages + result.otherIncome + result.capital.gross;
   const social = result.params.social;
   const auto = state.taxAuto;
   const chargedMinijob = isChargedMinijob(state, earning);
-  const isJob = earning.type === "job" || chargedMinijob;
+  const addedUp = smallJobsAddUp(state) && (earning.type === "job" || chargedMinijob);
+  const isJob = hasBonus(earning) || chargedMinijob;
   const isCapital = earning.type === "capital";
   const isMinijob = earning.type === "minijob" && !chargedMinijob;
   const several = state.earnings.length > 1;
   const name = earningName(earning, state, t);
   const personalRate =
     result.wages + result.otherIncome > 0 || result.capital.favourable || !isCapital;
+
+  // III goes with V, and IV with IV.
+  const taxClass = isPartner ? 8 - g.taxClass : g.taxClass;
 
   // Statutory figures are euros; the user's own amounts use the selected currency.
   const eur = (v: number) => formatMoney(v, "EUR", locale, 0);
@@ -240,6 +259,8 @@ export function TaxDialog({
     update((s) => {
       fn((s.germanTax ??= initialGermanTax(s)));
     });
+
+  const setPerson = (fn: (p: TaxPerson) => void) => set((x) => fn(isPartner ? x.partner : x));
 
   const edit = (fn: (e: Earning, s: AppState) => void) =>
     update((s) => {
@@ -257,9 +278,10 @@ export function TaxDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        sheet
         closeIcon={<CheckIcon />}
         closeLabel={t("done")}
-        className={isMinijob ? "sm:max-w-xl" : "sm:max-w-4xl lg:max-w-[min(72rem,calc(100%-2rem))]"}
+        className={isMinijob ? "sm:max-w-xl" : "sm:max-w-4xl lg:max-w-6xl"}
         style={{ "--accent": accent } as CSSProperties}
       >
         <DialogHeader>
@@ -269,13 +291,11 @@ export function TaxDialog({
           </DialogTitle>
           <DialogDescription>{t("taxDialogDescription", { year: String(year) })}</DialogDescription>
           {!result.exactYear && (
-            <p className="text-xs text-prime-yellow">
+            <p className="text-xs text-warning">
               {t("taxYearFallback", { year: String(year), used: String(result.paramsYear) })}
             </p>
           )}
-          {currency !== "EUR" && (
-            <p className="text-xs text-prime-yellow">{t("taxCurrencyNote")}</p>
-          )}
+          {currency !== "EUR" && <p className="text-xs text-warning">{t("taxCurrencyNote")}</p>}
         </DialogHeader>
 
         <div className="flex flex-col gap-1">
@@ -288,7 +308,10 @@ export function TaxDialog({
             <span>
               {t("taxAutomatic")}
               {several && (
-                <span className="font-normal text-muted-foreground"> ({t("personalShared")})</span>
+                <span className="font-normal text-muted-foreground">
+                  {" "}
+                  ({t(household ? "personBoth" : "personalShared")})
+                </span>
               )}
             </span>
           </Label>
@@ -297,13 +320,27 @@ export function TaxDialog({
           </p>
         </div>
 
-        {chargedMinijob && <p className="text-xs text-prime-yellow">{t("minijobCharged")}</p>}
+        <HouseholdNote taxOnly />
+
+        {addedUp ? (
+          <p className="text-xs text-warning">
+            {t("smallJobsAddUp", { amount: eur(taxYearFor(year).params.minijobLimit) })}
+          </p>
+        ) : (
+          chargedMinijob && <p className="text-xs text-warning">{t("minijobCharged")}</p>
+        )}
 
         {isMinijob ? (
           <MinijobPanel earning={earning} edit={edit} />
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <Panel title={t("personal")} hint={several ? t("personalShared") : undefined}>
+            <Panel
+              title={t("personal")}
+              hint={several && !household ? t("personalShared") : undefined}
+            >
+              {household && (
+                <h4 className="text-xs font-medium text-muted-foreground">{t("personBoth")}</h4>
+              )}
               <Field label={t("federalState")} hint={t("federalStateHint")}>
                 <Select
                   items={stateItems}
@@ -354,34 +391,45 @@ export function TaxDialog({
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label={t("taxClass")} hint={t("taxClassHint")}>
-                <Select
-                  items={classItems}
-                  value={String(g.taxClass)}
-                  disabled={TAX_CLASSES[g.filing].length < 2}
-                  onValueChange={(v) => {
-                    if (v)
-                      set((x) => {
-                        x.taxClass = Number(v);
-                      });
-                  }}
+              {(!isPartner || g.filing === "married") && (
+                <Field
+                  label={
+                    t("taxClass") +
+                    (household ? ` · ${t(isPartner ? "personPartner" : "personYou")}` : "")
+                  }
+                  hint={t("taxClassHint")}
                 >
-                  <SelectTrigger className="w-40" aria-label={t("taxClass")}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TAX_CLASSES[g.filing].map((c) => (
-                      <SelectItem key={c} value={String(c)}>
-                        {ROMAN[c]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
+                  <Select
+                    items={classItems}
+                    value={String(taxClass)}
+                    disabled={TAX_CLASSES[g.filing].length < 2}
+                    onValueChange={(v) => {
+                      if (v)
+                        set((x) => {
+                          x.taxClass = isPartner ? 8 - Number(v) : Number(v);
+                        });
+                    }}
+                  >
+                    <SelectTrigger className="w-40" aria-label={t("taxClass")}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TAX_CLASSES[g.filing].map((c) => (
+                        <SelectItem key={c} value={String(c)}>
+                          {ROMAN[c]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              )}
               {g.filing === "married" && (
-                <Field label={t("partnerIncome")} hint={t("partnerIncomeHint")}>
+                <Field
+                  label={t(household ? "partnerOtherIncome" : "partnerIncome")}
+                  hint={t(household ? "partnerOtherIncomeHint" : "partnerIncomeHint")}
+                >
                   <NumberField
-                    aria-label={t("partnerIncome")}
+                    aria-label={t(household ? "partnerOtherIncome" : "partnerIncome")}
                     value={g.partnerIncome}
                     decimals={0}
                     onCommit={(v) =>
@@ -393,22 +441,6 @@ export function TaxDialog({
                   />
                 </Field>
               )}
-              <Field label={t("birthYear")} hint={t("ageYears", { age: String(result.age) })}>
-                <NumberField
-                  aria-label={t("birthYear")}
-                  value={g.birthYear}
-                  min={1900}
-                  max={year}
-                  decimals={0}
-                  grouping={false}
-                  onCommit={(v) =>
-                    set((x) => {
-                      x.birthYear = Math.round(v);
-                    })
-                  }
-                  className="w-40"
-                />
-              </Field>
               <Field label={t("hasChildren")} hint={t("hasChildrenHint")}>
                 <Switch
                   aria-label={t("hasChildren")}
@@ -441,24 +473,33 @@ export function TaxDialog({
                   />
                 </Field>
               )}
-              {/* The assessment adds the benefit to the tax; as income it has to be counted, too. */}
-              {g.hasChildren && g.children > 0 && !hasChildBenefit(state) && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-auto min-h-7 max-w-full self-end py-1 whitespace-normal"
-                  onClick={() => update((s) => void s.earnings.push(newEarning("childBenefit")))}
-                >
-                  <PlusIcon />
-                  {t("addChildBenefit", { amount: eur(childBenefit(state).monthly) })}
-                </Button>
+              {household && (
+                <h4 className="mt-1 border-t pt-3 text-xs font-medium text-muted-foreground">
+                  {t(isPartner ? "personPartner" : "personYou")}
+                </h4>
               )}
+              <Field label={t("birthYear")} hint={t("ageYears", { age: String(result.age) })}>
+                <NumberField
+                  aria-label={t("birthYear")}
+                  value={p.birthYear}
+                  min={1900}
+                  max={year}
+                  decimals={0}
+                  grouping={false}
+                  onCommit={(v) =>
+                    setPerson((x) => {
+                      x.birthYear = Math.round(v);
+                    })
+                  }
+                  className="w-40"
+                />
+              </Field>
               <Field label={t("churchTax")} hint={formatPercent(churchTaxRate(g.state), locale)}>
                 <Switch
                   aria-label={t("churchTax")}
-                  checked={g.churchTax}
+                  checked={p.churchTax}
                   onCheckedChange={(on: boolean) =>
-                    set((x) => {
+                    setPerson((x) => {
                       x.churchTax = on;
                     })
                   }
@@ -467,10 +508,10 @@ export function TaxDialog({
               <Field label={t("disability")}>
                 <Select
                   items={disabilityItems}
-                  value={String(g.disability)}
+                  value={String(p.disability)}
                   onValueChange={(v) => {
                     if (v !== null)
-                      set((x) => {
+                      setPerson((x) => {
                         x.disability = Number(v);
                       });
                   }}
@@ -487,6 +528,18 @@ export function TaxDialog({
                   </SelectContent>
                 </Select>
               </Field>
+              {/* At the end, so that nothing moves when it appears. The assessment adds the benefit to the tax; as income it has to be counted, too. */}
+              {g.hasChildren && g.children > 0 && !hasChildBenefit(state) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-auto min-h-7 max-w-full self-end py-1 whitespace-normal"
+                  onClick={() => update((s) => void s.earnings.push(newEarning("childBenefit")))}
+                >
+                  <PlusIcon />
+                  {t("addChildBenefit", { amount: eur(childBenefit(state).monthly) })}
+                </Button>
+              )}
             </Panel>
 
             {isCapital && (
@@ -562,11 +615,11 @@ export function TaxDialog({
                 <ToggleGroup
                   variant="outline"
                   spacing={0}
-                  value={[g.health]}
+                  value={[p.health]}
                   onValueChange={(v: string[]) => {
                     const next = v[0] as HealthInsurance | undefined;
                     if (next)
-                      set((x) => {
+                      setPerson((x) => {
                         x.health = next;
                       });
                   }}
@@ -583,17 +636,17 @@ export function TaxDialog({
                   ))}
                 </ToggleGroup>
 
-                {g.health === "public" ? (
+                {p.health === "public" ? (
                   <Field
                     label={t("healthExtraRate")}
                     hint={t("averageValue", { value: pct(social.healthExtraAverage) })}
                   >
-                    {g.healthExtraRate !== null && (
+                    {p.healthExtraRate !== null && (
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() =>
-                          set((x) => {
+                          setPerson((x) => {
                             x.healthExtraRate = null;
                           })
                         }
@@ -607,7 +660,7 @@ export function TaxDialog({
                       max={10}
                       decimals={2}
                       onCommit={(v) =>
-                        set((x) => {
+                        setPerson((x) => {
                           x.healthExtraRate = v;
                         })
                       }
@@ -623,10 +676,10 @@ export function TaxDialog({
                     >
                       <NumberField
                         aria-label={t("privatePremium")}
-                        value={g.privatePremium}
+                        value={p.privatePremium}
                         decimals={2}
                         onCommit={(v) =>
-                          set((x) => {
+                          setPerson((x) => {
                             x.privatePremium = v;
                           })
                         }
@@ -634,18 +687,33 @@ export function TaxDialog({
                       />
                     </Field>
                     {result.belowPrivateThreshold && (
-                      <p className="text-xs text-prime-yellow">
+                      <p className="text-xs text-warning">
                         {t("belowPrivateThreshold", { amount: eur(social.privateThreshold) })}
                       </p>
                     )}
                   </>
                 )}
 
+                {result.midijobBase !== null && (
+                  <p className="text-xs text-warning">
+                    {t("midijobNote", {
+                      limit: eur(result.params.minijobLimit),
+                      max: eur(MIDIJOB_LIMIT),
+                      base: eur(result.midijobBase),
+                    })}
+                  </p>
+                )}
+                {result.withinMinijobLimit && p.health === "public" && (
+                  <p className="text-xs text-warning">
+                    {t("belowMinijobLimit", { amount: eur(result.params.minijobLimit) })}
+                  </p>
+                )}
+
                 <div className="mt-auto flex flex-col gap-0.5 rounded-lg bg-muted/30 p-2.5 text-xs">
                   <span className="mb-1 font-medium text-muted-foreground">
                     {t("employeeRates", { year: String(result.paramsYear) })}
                   </span>
-                  {g.health === "public" && (
+                  {p.health === "public" && (
                     <>
                       <Row
                         label={`${t("taxHealth")} · ${t("ceiling", { amount: eur(result.healthCeiling) })}`}
@@ -658,7 +726,7 @@ export function TaxDialog({
                     label={`${t("taxPension")} · ${t("ceiling", { amount: eur(result.pensionCeiling) })}`}
                     value={pct(result.rates.pensionEmployee)}
                   />
-                  {!chargedMinijob && (
+                  {(!chargedMinijob || addedUp) && (
                     <Row
                       label={t("taxUnemployment")}
                       value={pct(result.rates.unemploymentEmployee)}
@@ -670,7 +738,7 @@ export function TaxDialog({
 
             {!isCapital && (
               <Panel title={t("deductions")} className={isJob ? "md:col-span-2" : undefined}>
-                {!isJob && <p className="text-xs text-prime-yellow">{t("socialNotCovered")}</p>}
+                {!isJob && <p className="text-xs text-warning">{t("socialNotCovered")}</p>}
                 {isJob && (
                   <Field
                     label={t("commuteKm")}
@@ -701,28 +769,38 @@ export function TaxDialog({
                   </Field>
                 )}
 
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium">{t("deductibleExpenses")}</span>
-                  {!auto && <DeductibleTaxNote />}
-                  {state.expenses.deductible.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">{t("noDeductions")}</p>
-                  ) : (
-                    <DeductibleTable />
-                  )}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-fit"
-                    onClick={() => update((s) => addDeductible(s, t("deductionNew")))}
-                  >
-                    <PlusIcon />
-                    {t("add")}
-                  </Button>
-                </div>
+                {isPartner && (
+                  <p className="text-xs text-muted-foreground">{t("partnerDeductionsNote")}</p>
+                )}
+                {!isPartner && (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-sm font-medium">{t("deductibleExpenses")}</span>
+                    {!auto && <DeductibleTaxNote />}
+                    {state.expenses.deductible.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">{t("noDeductions")}</p>
+                    ) : (
+                      <DeductibleTable />
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-fit"
+                      data-add-item=""
+                      onClick={() => update((s) => addDeductible(s, t("deductionNew")))}
+                    >
+                      <PlusIcon />
+                      {t("add")}
+                    </Button>
+                  </div>
+                )}
               </Panel>
             )}
 
-            <Panel title={t("calculation")} className="md:col-span-2">
+            <Panel
+              title={t("calculation")}
+              hint={household ? t(isPartner ? "personPartner" : "personYou") : undefined}
+              className="md:col-span-2"
+            >
               <div className="grid grid-cols-1 gap-x-8 gap-y-3 text-sm md:grid-cols-2">
                 {personalRate && (
                   <div>
@@ -758,6 +836,13 @@ export function TaxDialog({
                         sign="+"
                         label={t("rowCapitalTaxable")}
                         value={money(result.capital.taxable)}
+                      />
+                    )}
+                    {result.activePension > 0 && (
+                      <Row
+                        sign="−"
+                        label={t("rowActivePension")}
+                        value={money(result.activePension)}
                       />
                     )}
                     {result.ageRelief > 0 && (
@@ -875,11 +960,38 @@ export function TaxDialog({
                   </p>
                   <Row strong label={t("rowNet")} value={money(gross - result.total)} />
                   {joint && (
-                    <Row strong label={t("rowOwnShare", { name })} value={money(ownTaxes)} />
+                    <Row strong label={t("rowOwnShare", { name })} value={money(own?.tax ?? 0)} />
                   )}
                 </div>
               </div>
+              {result.jointTaxableIncome !== null &&
+                result.taxableIncome < result.jointTaxableIncome && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("jointShareNote", {
+                      percent: formatPercent(
+                        Math.min(1, result.taxableIncome / result.jointTaxableIncome),
+                        locale,
+                      ),
+                    })}
+                  </p>
+                )}
               {joint && <p className="text-xs text-muted-foreground">{t("taxShareNote")}</p>}
+              {own && own.passedOn >= 0.5 && (
+                <p className="text-xs text-warning">
+                  {/* Without deductions of its own, it only hands on what it has received. */}
+                  {t(
+                    own.tax - own.passedOn + own.received < 0 ? "taxPassedOn" : "taxPassedThrough",
+                    {
+                      amount: money(own.passedOn),
+                    },
+                  )}
+                </p>
+              )}
+              {own && own.received >= 0.5 && own.passedOn < 0.5 && (
+                <p className="text-xs text-warning">
+                  {t("taxReceived", { amount: money(own.received) })}
+                </p>
+              )}
             </Panel>
           </div>
         )}
@@ -923,7 +1035,7 @@ function MinijobPanel({
       </div>
       {/* Half a cent of tolerance: the yearly figure may come from a rounded slider. */}
       {monthly > mini.monthlyLimit + 0.005 && (
-        <p className="text-xs text-prime-yellow">{t("minijobOverLimit", { amount: limit })}</p>
+        <p className="text-xs text-warning">{t("minijobOverLimit", { amount: limit })}</p>
       )}
     </Panel>
   );

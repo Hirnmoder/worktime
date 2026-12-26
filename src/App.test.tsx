@@ -89,7 +89,9 @@ describe("App", () => {
     expect(now("Workdays per year")).toBe(200);
     expect(now("Work hours per year")).toBe(1600);
 
-    const toggle = within(slider("Workdays per year")).getByRole("button");
+    const toggle = within(
+      slider("Workdays per year").closest<HTMLElement>("[data-slot=slider-box]")!,
+    ).getByRole("button");
     expect(toggle).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(toggle);
     expect(now("Workdays per year")).toBe(235);
@@ -154,7 +156,7 @@ describe("App", () => {
     const user = userEvent.setup();
     render(<App initial={initial()} />);
     await user.click(screen.getByRole("button", { name: "Licenses & privacy" }));
-    const dialog = await screen.findByRole("dialog", { name: "Legal notices" });
+    const dialog = await screen.findByRole("dialog", { name: "Licenses & privacy" });
     expect(within(dialog).getByText(/Copyright \(c\) 2026 Hirnmoder/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("tab", { name: "Third-party software" }));
     expect(await within(dialog).findByText("react")).toBeInTheDocument();
@@ -169,7 +171,7 @@ describe("App", () => {
     render(<App initial={initial()} />);
     await pickLanguage("Deutsch");
     await user.click(screen.getByRole("button", { name: "Lizenzen & Datenschutz" }));
-    const dialog = await screen.findByRole("dialog", { name: "Legal notices" });
+    const dialog = await screen.findByRole("dialog", { name: "Licenses & privacy" });
     await user.click(within(dialog).getByRole("tab", { name: "Privacy" }));
     expect(within(dialog).getByText(/Maschinell übersetzt/)).toBeInTheDocument();
     expect(within(dialog).getByText(/läuft vollständig in deinem Browser/)).toBeInTheDocument();
@@ -451,7 +453,8 @@ describe("App", () => {
     await pickLanguage("Deutsch");
     await user.click(screen.getByRole("button", { name: "Vorlagen" }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Daten ersetzen" }));
+    await user.click(within(dialog).getByRole("button", { name: "Vorlage verwenden" }));
+    await user.click(await screen.findByRole("button", { name: "Daten ersetzen" }));
     expect(screen.getByRole("heading", { name: "Zeit" })).toBeInTheDocument();
     expect(screen.getByDisplayValue("Miete")).toBeInTheDocument();
   });
@@ -463,9 +466,10 @@ describe("App", () => {
       await user.click(screen.getByRole("button", { name: "Presets" }));
       const dialog = within(await screen.findByRole("dialog"));
       await user.click(dialog.getByRole("radio", { name }));
-      await user.click(dialog.getByRole("button", { name: "Replace data" }));
+      await user.click(dialog.getByRole("button", { name: "Use preset" }));
     };
     await load("Family in Bavaria");
+    await user.click(await screen.findByRole("button", { name: "Replace data" }));
     expect(screen.getByRole("heading", { name: "Investment income" })).toBeInTheDocument();
     expect(screen.getByText("2 × €259")).toBeInTheDocument();
     expect(screen.getByDisplayValue("Groceries")).toBeInTheDocument();

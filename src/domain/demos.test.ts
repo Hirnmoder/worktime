@@ -34,9 +34,9 @@ describe("examples", () => {
   it("shows the whole German calculation in the Bavarian example", () => {
     const s = demo("bavaria");
     expect(computeTime(s).hoursPerWeek).toBe(40);
-    expect(s.earnings.map((e) => e.type)).toEqual(["job", "capital", "childBenefit"]);
-    expect(yearlyEarnings(s)).toBe(73_000 + 4_000 + 2 * 259 * 12);
-    expect(yearlyTaxes(s, computeTime(s)) / 77_000).toBeGreaterThan(0.25);
+    expect(s.earnings.map((e) => e.type)).toEqual(["job", "partnerJob", "capital", "childBenefit"]);
+    expect(yearlyEarnings(s)).toBe(73_000 + 34_000 + 4_000 + 2 * 259 * 12);
+    expect(yearlyTaxes(s, computeTime(s)) / 111_000).toBeGreaterThan(0.25);
   });
 
   it("sets up the other work weeks and currencies", () => {
